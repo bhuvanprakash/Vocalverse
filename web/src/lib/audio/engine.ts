@@ -1,0 +1,271 @@
+import { resolveMix } from "./mix.ts";
+import { ACTOR_IDS, type ActorId, type ActorState } from "../types.ts";
+
+export interface ActorAudioNode {
+  gain: GainNode;
+  pan: StereoPannerNode;
+  analyser: AnalyserNode;
+  filter: BiquadFilterNode;
+  data: Uint8Array<ArrayBuffer>;
+  source: AudioBufferSourceNode | null;
+  startedAt: number;
+  offset: number;
+}
+
+/**
+ * Imperative Web Audio engine kept completely outside React's render cycle.
+ * Exposes post-mute mouth levels (0..1) via a flat mutable map read inside
+ * React Three Fiber's useFrame without triggering setState.
+ */
+export class VocalAudioEngine {
+  private ctx: AudioContext | null = null;
+  private masterGain: GainNode | null = null;
+  private limiter: DynamicsCompressorNode | null = null;
+  private mediaDest: MediaStreamAudioDestinationNode | null = null;
+  private readonly nodes = new Map<ActorId, ActorAudioNode>();
+  private readonly buffers = new Map<string, AudioBuffer>();
+  private readonly mouthLevels: Record<ActorId, number>;
+  private readonly rehearsalActive = new Set<ActorId>();
+  private masterVolume = 0.85;
+  private generation = 0;
+
+  constructor() {
+    this.mouthLevels = Object.fromEntries(ACTOR_IDS.map((id) => [id, 0])) as Record<ActorId, number>;
+  }
+
+  get unlocked(): boolean {
+    return this.ctx !== null && this.ctx.state === "running";
+  }
+
+  get levels(): Record<ActorId, number> {
+    return this.mouthLevels;
+  }
+
+  async unlock(): Promise<boolean> {
+    if (typeof window === "undefined") return false;
+    try {
+      if (!this.ctx) {
+        const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        if (!AudioCtx) return false;
+        this.ctx = new AudioCtx();
+        this.limiter = this.ctx.createDynamicsCompressor();
+        this.limiter.threshold.value = -6;
+        this.limiter.knee.value = 12;
+        this.limiter.ratio.value = 8;
+        this.limiter.attack.value = 0.005;
+        this.limiter.release.value = 0.12;
+
+        this.masterGain = this.ctx.createGain();
+        this.masterGain.gain.value = this.masterVolume;
+
+        this.mediaDest = this.ctx.createMediaStreamDestination();
+        this.masterGain.connect(this.limiter);
+        this.limiter.connect(this.ctx.destination);
+        this.limiter.connect(this.mediaDest);
+
+        for (const id of ACTOR_IDS) {
+          const gain = this.ctx.createGain();
+          const pan = this.ctx.createStereoPanner();
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = "allpass";
+          const analyser = this.ctx.createAnalyser();
+          analyser.fftSize = 256;
+          gain.gain.value = 0;
+          gain.connect(filter);
+          filter.connect(pan);
+          pan.connect(analyser);
+          analyser.connect(this.masterGain);
+          this.nodes.set(id, {
+            gain,
+            pan,
+            analyser,
+            filter,
+            data: new Uint8Array(new ArrayBuffer(analyser.frequencyBinCount)),
+            source: null,
+            startedAt: 0,
+            offset: 0,
+          });
+        }
+      }
+      if (this.ctx.state === "suspended") {
+        await this.ctx.resume();
+      }
+      return this.ctx.state === "running";
+    } catch {
+      return false;
+    }
+  }
+
+  setMasterVolume(vol: number): void {
+    this.masterVolume = Number.isFinite(vol) ? Math.max(0, Math.min(1, vol)) : 0.85;
+    if (this.masterGain && this.ctx) {
+      this.masterGain.gain.setTargetAtTime(this.masterVolume, this.ctx.currentTime, 0.03);
+    }
+  }
+
+  async loadBuffer(key: string, url: string): Promise<AudioBuffer | null> {
+    if (this.buffers.has(key)) return this.buffers.get(key) ?? null;
+    if (!this.ctx) return null;
+    try {
+      const res = await fetch(url);
+      if (!res.ok) return null;
+      const arr = await res.arrayBuffer();
+      const buf = await this.ctx.decodeAudioData(arr);
+      this.buffers.set(key, buf);
+      return buf;
+    } catch {
+      return null;
+    }
+  }
+
+  async importLocalFile(actor: ActorId, file: File): Promise<{ key: string; url: string } | null> {
+    if (!this.ctx) {
+      const ok = await this.unlock();
+      if (!ok || !this.ctx) return null;
+    }
+    try {
+      const arr = await file.arrayBuffer();
+      const buf = await this.ctx.decodeAudioData(arr);
+      const key = `local:${actor}:${file.name}`;
+      this.buffers.set(key, buf);
+      const url = URL.createObjectURL(file);
+      return { key, url };
+    } catch {
+      return null;
+    }
+  }
+
+  playActor(actor: ActorId, bufferKey: string, loop = true, rate = 1): void {
+    if (!this.ctx) return;
+    const node = this.nodes.get(actor);
+    const buffer = this.buffers.get(bufferKey);
+    if (!node || !buffer) return;
+    this.stopActor(actor);
+    const src = this.ctx.createBufferSource();
+    src.buffer = buffer;
+    src.loop = loop;
+    src.playbackRate.value = Math.max(0.5, Math.min(2, rate));
+    src.connect(node.gain);
+    node.source = src;
+    node.startedAt = this.ctx.currentTime;
+    node.offset = 0;
+    src.start(0);
+  }
+
+  stopActor(actor: ActorId): void {
+    const node = this.nodes.get(actor);
+    if (!node || !node.source) return;
+    try {
+      node.source.stop();
+      node.source.disconnect();
+    } catch {
+      // Source may already be stopped.
+    }
+    node.source = null;
+  }
+
+  stopAll(): void {
+    this.generation += 1;
+    for (const id of ACTOR_IDS) {
+      this.stopActor(id);
+      this.mouthLevels[id] = 0;
+    }
+    this.rehearsalActive.clear();
+  }
+
+  syncMix(actors: readonly ActorState[], duckForActor?: ActorId | null): void {
+    const resolved = resolveMix(
+      actors.map((a) => ({
+        id: a.id,
+        gain: a.gain,
+        pan: a.pan,
+        mute: a.mute,
+        solo: a.solo,
+      }))
+    );
+    const now = this.ctx?.currentTime ?? 0;
+    for (const entry of resolved) {
+      const id = entry.id as ActorId;
+      const actor = actors.find((a) => a.id === id);
+      const node = this.nodes.get(id);
+      if (!actor || !node || !this.ctx) continue;
+
+      const ducked = duckForActor && duckForActor !== id && !actor.solo ? 0.35 : 1;
+      const targetGain = entry.gain * ducked;
+      node.gain.gain.setTargetAtTime(targetGain, now, 0.045);
+      node.pan.pan.setTargetAtTime(entry.pan, now, 0.045);
+
+      if (actor.processed) {
+        node.filter.type = id === "thunder" || id === "train" ? "lowpass" : "bandpass";
+        node.filter.frequency.setTargetAtTime(id === "rain" ? 1800 : id === "bell" ? 1200 : 620, now, 0.05);
+        node.filter.Q.setTargetAtTime(id === "rain" ? 0.8 : 1.4, now, 0.05);
+      } else {
+        node.filter.type = "allpass";
+      }
+
+      if (node.source) {
+        node.source.playbackRate.setTargetAtTime(Math.max(0.5, Math.min(2, actor.rate)), now, 0.06);
+      }
+    }
+  }
+
+  /**
+   * Called inside useFrame (no React setState).
+   * In rehearsal mode (no loaded audio clip), synthesizes silent visual mouth
+   * envelopes strictly honoring mute/solo so the stage reacts honestly.
+   */
+  sampleMouthLevels(actors: readonly ActorState[], activeCaptionActor: ActorId | null, timeSec: number): Record<ActorId, number> {
+    const resolved = resolveMix(
+      actors.map((a) => ({ id: a.id, gain: a.gain, pan: a.pan, mute: a.mute, solo: a.solo }))
+    );
+    for (const entry of resolved) {
+      const id = entry.id as ActorId;
+      const actor = actors.find((a) => a.id === id);
+      if (!actor || entry.gain <= 0) {
+        this.mouthLevels[id] = 0;
+        continue;
+      }
+      const node = this.nodes.get(id);
+      if (node && node.source && this.ctx && this.ctx.state === "running") {
+        node.analyser.getByteTimeDomainData(node.data);
+        let sum = 0;
+        for (let i = 0; i < node.data.length; i += 1) {
+          const v = (node.data[i] - 128) / 128;
+          sum += v * v;
+        }
+        const rms = Math.sqrt(sum / node.data.length);
+        this.mouthLevels[id] = Math.min(1, rms * 4.5);
+      } else if (activeCaptionActor === id) {
+        const pulse = 0.5 + 0.5 * Math.sin(timeSec * 12 * actor.rate);
+        this.mouthLevels[id] = Math.min(1, (0.28 + 0.62 * pulse) * entry.gain);
+      } else {
+        this.mouthLevels[id] *= 0.85;
+      }
+    }
+    return this.mouthLevels;
+  }
+
+  getRecordingStream(): MediaStream | null {
+    return this.mediaDest?.stream ?? null;
+  }
+
+  get hasRealAudioLoaded(): boolean {
+    return this.buffers.size > 0;
+  }
+
+  get currentGeneration(): number {
+    return this.generation;
+  }
+
+  dispose(): void {
+    this.stopAll();
+    if (this.ctx) {
+      void this.ctx.close().catch(() => {});
+      this.ctx = null;
+    }
+    this.nodes.clear();
+    this.buffers.clear();
+  }
+}
+
+export const vocalEngine = new VocalAudioEngine();
