@@ -1,0 +1,167 @@
+{
+  "title": "Platform Zero",
+  "actors": [
+    {
+      "id": "train",
+      "personality": "exhausted engine driver",
+      "gain": 0.62,
+      "pan": 0.95,
+      "mute": false,
+      "solo": false
+    },
+    {
+      "id": "rain",
+      "personality": "three whispering understudies",
+      "gain": 0.24,
+      "pan": 0,
+      "mute": false,
+      "solo": false
+    },
+    {
+      "id": "bell",
+      "personality": "grand opera diva",
+      "gain": 0.33,
+      "pan": -0.4,
+      "mute": false,
+      "solo": false
+    },
+    {
+      "id": "pigeon",
+      "personality": "ambitious extra",
+      "gain": 0.38,
+      "pan": 0.55,
+      "mute": false,
+      "solo": false
+    },
+    {
+      "id": "steps",
+      "personality": "late passenger",
+      "gain": 0.32,
+      "pan": -0.85,
+      "mute": false,
+      "solo": false
+    },
+    {
+      "id": "thunder",
+      "personality": "shy giant in tiny shoes",
+      "gain": 0.28,
+      "pan": 0.7,
+      "mute": false,
+      "solo": false
+    },
+    {
+      "id": "clock",
+      "personality": "sleepy timekeeper",
+      "gain": 0.2,
+      "pan": -0.6,
+      "mute": false,
+      "solo": false
+    },
+    {
+      "id": "wind",
+      "personality": "nervous whistler",
+      "gain": 0.15,
+      "pan": 0.4,
+      "mute": false,
+      "solo": false
+    },
+    {
+      "id": "chai",
+      "personality": "platform regular",
+      "gain": 0.42,
+      "pan": -0.6,
+      "mute": false,
+      "solo": false
+    },
+    {
+      "id": "announcer",
+      "personality": "dramatic station master",
+      "gain": 0.75,
+      "pan": 0,
+      "mute": false,
+      "solo": false
+    }
+  ],
+  "intro": [
+    {
+      "at": 0,
+      "actor": "rain",
+      "action": "loop"
+    },
+    {
+      "at": 1,
+      "actor": "clock",
+      "action": "loop"
+    },
+    {
+      "at": 2,
+      "actor": "steps",
+      "action": "approach"
+    },
+    {
+      "at": 4,
+      "actor": "chai",
+      "action": "once"
+    },
+    {
+      "at": 6,
+      "actor": "bell",
+      "action": "once"
+    },
+    {
+      "at": 7,
+      "actor": "pigeon",
+      "action": "once"
+    },
+    {
+      "at": 8,
+      "actor": "train",
+      "action": "passLeft"
+    },
+    {
+      "at": 12,
+      "actor": "announcer",
+      "action": "once"
+    },
+    {
+      "at": 15,
+      "actor": "train",
+      "action": "strike"
+    }
+  ],
+  "strike": [
+    {
+      "actor": "announcer",
+      "text": "Ladies and gentlemen, due to extremely unfortunate circumstances, our train has forgotten how to make train noises."
+    },
+    {
+      "actor": "train",
+      "text": "Bhai, main pichhle do ghante se chhuk-chhuk kar raha hoon. Meri bhi koi life hai!"
+    },
+    {
+      "actor": "rain",
+      "text": "Overtime ka paisa kaun dega?"
+    },
+    {
+      "actor": "pigeon",
+      "text": "Sir, main lead kar sakta hoon. Gutur goo."
+    }
+  ],
+  "miscast": [
+    {
+      "actor": "thunder",
+      "role": "shy",
+      "text": "Sorry ... is this a good time to go BOOM?"
+    },
+    {
+      "actor": "train",
+      "role": "stage fright",
+      "text": "I can't chhuk-chhuk under this much pressure."
+    },
+    {
+      "actor": "pigeon",
+      "role": "leading actor",
+      "text": "Platform zero. Take two. Main hoon hero!"
+    }
+  ]
+}

@@ -1,0 +1,182 @@
+[
+  {
+    "id": "train-1",
+    "actor": "train",
+    "text": "Chhuk chhuk, chhuk chhuk!",
+    "kind": "foley"
+  },
+  {
+    "id": "train-2",
+    "actor": "train",
+    "text": "छुक छुक, छुक छुक।",
+    "kind": "foley"
+  },
+  {
+    "id": "train-3",
+    "actor": "train",
+    "text": "Chhukk ... chhukk ... chhuk chhuk chhuk!",
+    "kind": "foley"
+  },
+  {
+    "id": "rain-1",
+    "actor": "rain",
+    "text": "Tip tip, tap tap.",
+    "kind": "foley"
+  },
+  {
+    "id": "rain-2",
+    "actor": "rain",
+    "text": "टिप टिप टप टप।",
+    "kind": "foley"
+  },
+  {
+    "id": "rain-3",
+    "actor": "rain",
+    "text": "Pitter patter, pitter patter.",
+    "kind": "foley"
+  },
+  {
+    "id": "bell-1",
+    "actor": "bell",
+    "text": "Tang! Tang!",
+    "kind": "foley"
+  },
+  {
+    "id": "bell-2",
+    "actor": "bell",
+    "text": "टन टन।",
+    "kind": "foley"
+  },
+  {
+    "id": "bell-3",
+    "actor": "bell",
+    "text": "Dinnng ... dong!",
+    "kind": "foley"
+  },
+  {
+    "id": "pigeon-1",
+    "actor": "pigeon",
+    "text": "Gutur goo!",
+    "kind": "foley"
+  },
+  {
+    "id": "pigeon-2",
+    "actor": "pigeon",
+    "text": "गुटर गूँ, गुटर गूँ।",
+    "kind": "foley"
+  },
+  {
+    "id": "pigeon-3",
+    "actor": "pigeon",
+    "text": "Grrr, coo coo!",
+    "kind": "foley"
+  },
+  {
+    "id": "steps-1",
+    "actor": "steps",
+    "text": "Tak tok, tak tok.",
+    "kind": "foley"
+  },
+  {
+    "id": "steps-2",
+    "actor": "steps",
+    "text": "खट खट खट।",
+    "kind": "foley"
+  },
+  {
+    "id": "steps-3",
+    "actor": "steps",
+    "text": "Tap ... tap ... tap tap!",
+    "kind": "foley"
+  },
+  {
+    "id": "thunder-1",
+    "actor": "thunder",
+    "text": "Grrrrr ... boom!",
+    "kind": "foley"
+  },
+  {
+    "id": "thunder-2",
+    "actor": "thunder",
+    "text": "गड़ गड़ धड़ाम!",
+    "kind": "foley"
+  },
+  {
+    "id": "thunder-3",
+    "actor": "thunder",
+    "text": "Brrrum ... rum rum.",
+    "kind": "foley"
+  },
+  {
+    "id": "clock-1",
+    "actor": "clock",
+    "text": "Tick tock.",
+    "kind": "foley"
+  },
+  {
+    "id": "clock-2",
+    "actor": "clock",
+    "text": "टिक टिक।",
+    "kind": "foley"
+  },
+  {
+    "id": "clock-3",
+    "actor": "clock",
+    "text": "Tik ... tak ... tik ... tak.",
+    "kind": "foley"
+  },
+  {
+    "id": "wind-1",
+    "actor": "wind",
+    "text": "Whooosh.",
+    "kind": "foley"
+  },
+  {
+    "id": "wind-2",
+    "actor": "wind",
+    "text": "हू ऊ ऊ।",
+    "kind": "foley"
+  },
+  {
+    "id": "wind-3",
+    "actor": "wind",
+    "text": "Foooo ... shhhh.",
+    "kind": "foley"
+  },
+  {
+    "id": "chai-1",
+    "actor": "chai",
+    "text": "Chai, chai!",
+    "kind": "speech"
+  },
+  {
+    "id": "chai-2",
+    "actor": "chai",
+    "text": "गरम चाय!",
+    "kind": "speech"
+  },
+  {
+    "id": "chai-3",
+    "actor": "chai",
+    "text": "चाय ले लो, गरमा गरम चाय!",
+    "kind": "speech"
+  },
+  {
+    "id": "announcer-1",
+    "actor": "announcer",
+    "text": "कृपया ध्यान दें।",
+    "kind": "speech"
+  },
+  {
+    "id": "announcer-2",
+    "actor": "announcer",
+    "text": "यात्रीगण कृपया ध्यान दें।",
+    "kind": "speech"
+  },
+  {
+    "id": "announcer-3",
+    "actor": "announcer",
+    "text": "May I have your attention, please?",
+    "kind": "speech"
+  }
+]
