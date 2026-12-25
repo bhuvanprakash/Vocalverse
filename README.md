@@ -1,12 +1,19 @@
 # VOCALVERSE
 
-*What if every object in the universe was secretly a voice actor?*
+*What if you could direct an entire movie with your eyes closed?*
 
-VOCALVERSE is a miniature Indian railway theatre rendered in the browser. Episode 01, **Platform Zero**, opens in darkness on a station that runs until the actor playing the train refuses to keep making train noises. The listener pulls the set apart, meets the cast behind the microphones, and takes over as director.
+VOCALVERSE is a spatial audio creation studio that turns imagination into editable, multilingual sound worlds, powered by Sarvam AI. Episode 01, **Platform Zero**, is the cinematic hook: a miniature Indian railway theatre that goes on strike when the actor playing the train refuses to keep making train noises. Then you keep the same world and actually *use* it.
 
-Every audible sound in the experience originates in a documented vocal performance. No music, stock sound effects, noise generators, or synthesized beeps. Silence is allowed.
+| Surface | URL | Job |
+| --- | --- | --- |
+| Experience | `/` | Platform Zero. Blackout first. Not a dashboard. |
+| Studio | `/studio` | Direct a world with words, save it on-device, export/import the mix recipe. |
+| Playground | `/playground` | Ridiculous performances on the same engine. |
+| Research | `/lab` `/research` | Blind Foley tests and honest Sarvam eval reports. |
 
-Built for the Sarvam Year-End Hackathon (Beta Testers track).
+Every sound is a documented vocal take. No music, stock SFX, noise generators, or fake beeps. Silence is allowed. ChatGPT can write a script; TTS can speak a line. This product is an **editable persistent audio world** — change one actor without regenerating the show.
+
+Built for the Sarvam Year-End Hackathon (Beta Testers track). Next.js App Router only — not SvelteKit.
 
 ---
 
@@ -20,7 +27,7 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:3000` for **Platform Zero** and `http://localhost:3000/lab` for the blind listening test.
+Open `http://localhost:3000` for **Platform Zero**, `/studio` to direct a world, `/playground` for miscasts, `/research` for evals.
 
 When `content/takes.json` has no approved clips, the app runs honestly in **silent rehearsal mode**: timed captions, the 3D miniature stage, cast reveal, per-actor mixer, six genre presets, local command matching, undo, and JSON scene recipe export all work without calling any external API.
 

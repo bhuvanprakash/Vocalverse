@@ -12,6 +12,8 @@
 - [x] Director planner (`web/src/lib/director/plan.ts`) with strict patch validation, genre defaults + exception ordering, undo history, offline matcher
 - [x] 3D miniature railway theatre (`StationScene`, `CastEnsemble`, `VoiceActor`) with striped awning, Hindi/English board, chai stall, train, puddles, backstage reveal via GSAP, and interactive SVG cutaway fallback
 - [x] UI: `Prologue`, `Stage`, `Mixer` (mobile pull-up drawer), `CastCard`, `Director` (6 presets + free-text + push-to-talk Saaras hook), and `/lab` `BlindTest` (IndexedDB + confusion matrix + CSV/JSON export)
+- [x] Usefulness layer without replacing Experience: `/studio` world briefs, `/playground` miscasts, `/research` eval report (zero fabricated votes). Next.js App Router kept; SvelteKit not used
+- [x] Studio upgrade: on-device saved worlds, four production templates, cast timeline, cue log, JSON import, story beats that refuse a fake child actor
 - [x] Unit tests (`tests/*.mjs`, `tests/*.test.ts`): 12/12 passing
 - [x] TypeScript strict check (`tsc --noEmit`): passing
 - [x] Production Next.js build: see final verification log

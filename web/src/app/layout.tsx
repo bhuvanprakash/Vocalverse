@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "VOCALVERSE — Platform Zero",
+  title: "VOCALVERSE — Direct an entire world with words",
   description:
-    "What if every object in the universe was secretly a voice actor? A handcrafted miniature railway theatre built with Next.js, React Three Fiber, and Web Audio.",
+    "Spatial audio studio that turns imagination into editable, multilingual sound worlds. Platform Zero is the cinematic episode. Powered by Sarvam AI on Next.js.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

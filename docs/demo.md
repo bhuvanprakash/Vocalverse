@@ -10,3 +10,5 @@
 | 0:42 | Type **"Make it horror but keep the train cheerful"** | Midnight horror lighting floods the stage while the train stays cheerful and unprocessed. |
 | 0:50 | Click **Pigeon** → **leading actor** | Pigeon steps up and scales larger as the new hero. |
 | 0:55 | Open `/lab` | Show honest blind-test confusion matrix and beta failure tracking (zero fake votes). |
+| 1:05 | Open `/studio` | Paste the 1998 station brief. Rain thickens, train stays distant. |
+| 1:12 | Refine | *Make the rain heavier, remove the crowd, and make the announcer sound frightened.* Export recipe. |
