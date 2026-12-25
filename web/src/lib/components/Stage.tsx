@@ -160,6 +160,9 @@ export function Stage(props: StageProps) {
         />
       )}
 
+      {/* Soft theatrical vignette framing the miniature stage */}
+      <div className="pointer-events-none absolute inset-0 z-10 theatre-vignette" />
+
       {/* Keep scene visually dim during the 0–15s audio-first intro until the strike lands */}
       {showBlackoutVeil && (
         <div className="pointer-events-none fixed inset-0 bg-[#090A12]/80 transition-opacity duration-1000 flex flex-col items-center justify-center px-6">
