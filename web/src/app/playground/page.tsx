@@ -1,10 +1,10 @@
-import { Suspense } from "react";
-import { WorldStudio } from "@/lib/components/WorldStudio";
+import { Page } from "@/lib/components/SiteNav";
+import { Playground } from "@/lib/components/playground/Playground";
 
 export default function PlaygroundPage() {
   return (
-    <Suspense fallback={<div className="h-screen bg-[#15172B]" />}>
-      <WorldStudio surface="playground" />
-    </Suspense>
+    <Page current="playground" title="Cast the wrong voice on purpose.">
+      <Playground />
+    </Page>
   );
 }

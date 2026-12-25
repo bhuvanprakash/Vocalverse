@@ -2,6 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildBlindTrials, buildResearchReport, computeLabSummary, recordTrialVote, trialsToCsv } from "../web/src/lib/lab/results.ts";
 import type { TakeEntry } from "../web/src/lib/types.ts";
+import { experimentsCsv, summarise, type Experiment } from "../web/src/lib/lab/experiments.ts";
+import { reportMarkdown } from "../web/src/lib/lab/report.ts";
 
 const sampleTakes: TakeEntry[] = [
   { id: "train-1", actor: "train", kind: "foley", role: "default", url: "/takes/t.wav", clipHash: "a1", source: "sarvam-bulbul", processing: "raw" },
@@ -29,6 +31,19 @@ test("blind trials include only foley, 4 choices including target, and one vote 
 test("research report never fabricates votes when the lab is empty", () => {
   const report = buildResearchReport([]);
   assert.equal(report.fabricatedVotes, 0);
-  assert.equal(report.suites.blindListening.totalAnswered, 0);
-  assert.match(report.suites.vocalFoley, /empty/i);
+  assert.equal(report.blindListening.totalAnswered, 0);
+  assert.equal(report.calls, 0);
+  assert.equal(report.medianLatencyMs, null);
+});
+
+test("experiments are summarised without inventing anything", () => {
+  const base = { category: "latency", text: "=cmd, \"quoted\"", model: "m", speaker: "s", language: "hi-IN", settings: { pitch: 0, pace: 1, loudness: 1, temperature: 0.6 }, trial: 1, at: "2026-12-26T10:00:00Z", requestId: "r", ok: true, error: null, cached: false, retries: 0, latencyMs: 400, seconds: 1, rating: null, failure: null, notes: "" } as const;
+  const list: Experiment[] = [{ ...base, id: "1" }, { ...base, id: "2", latencyMs: 600, rating: 4 }, { ...base, id: "3", latencyMs: 1, cached: true, failure: "drops repeats" }, { ...base, id: "4", failure: "bad trim or loop" }];
+  const [row] = summarise(list);
+  assert.deepEqual([row.runs, row.rated, row.rating, row.latencyMs], [4, 1, 4, 400]);
+  assert.match(experimentsCsv(list), /"'=cmd, ""quoted"""/);
+  const md = reportMarkdown(list, []);
+  assert.ok(md.indexOf("drops repeats") < md.indexOf("## Issues in our own pipeline") && md.indexOf("bad trim or loop") > md.indexOf("## Issues in our own pipeline"));
+  assert.match(md, /not measured/);
+  assert.match(reportMarkdown([], []), /No experiments have been run/);
 });

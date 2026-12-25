@@ -1,4 +1,4 @@
-import { ACTOR_IDS, type ActorId, type LabTrial, type TakeEntry } from "../types.ts";
+import { ACTOR_IDS, type ActorId, type LabTrial, type TakeEntry, type VoiceEvaluation } from "../types.ts";
 
 export function seededShuffle<T>(items: readonly T[], seed = 42): T[] {
   const arr = [...items];
@@ -94,35 +94,22 @@ export function computeLabSummary(trials: readonly LabTrial[]): LabSummary {
   };
 }
 
-export function buildResearchReport(trials: readonly LabTrial[]): {
-  generatedAt: string;
-  product: string;
-  track: string;
-  suites: {
-    blindListening: LabSummary;
-    personalityPreservation: string;
-    vocalFoley: string;
-    multilingualExpression: string;
-    pronunciationFailures: string;
-  };
-  fabricatedVotes: number;
-} {
-  const blind = computeLabSummary(trials);
-  const empty = blind.totalAnswered === 0;
-  const pending = "No verified clips in this environment. Suite stays empty instead of inventing scores.";
+/** Every figure comes from logged Bulbul calls or local votes; nothing is filled in when data is missing. */
+export function buildResearchReport(trials: readonly LabTrial[], evaluations: readonly VoiceEvaluation[] = []) {
+  const ok = evaluations.filter((e) => !e.error);
+  const latencies = ok.flatMap((e) => (e.latencyMs === null ? [] : [e.latencyMs])).sort((a, b) => a - b);
+  const count = (status: VoiceEvaluation["reviewStatus"]) => evaluations.filter((e) => e.reviewStatus === status).length;
   return {
     generatedAt: new Date().toISOString(),
     product: "VOCALVERSE",
     track: "Beta Testers",
-    suites: {
-      blindListening: blind,
-      personalityPreservation: empty
-        ? pending
-        : "Redirects reuse the same actor ids; compare roles before/after patches in exported recipes.",
-      vocalFoley: empty ? pending : "Foley trials only; speech controls excluded from this matrix.",
-      multilingualExpression: empty ? pending : "Record language tags from approved takes when live auditions exist.",
-      pronunciationFailures: empty ? pending : "Copy failure notes from tools/audition.py logs. Do not hide retries.",
-    },
+    blindListening: computeLabSummary(trials),
+    calls: evaluations.length,
+    models: [...new Set(evaluations.map((e) => e.model))],
+    languages: [...new Set(evaluations.map((e) => e.language))],
+    medianLatencyMs: latencies.length ? latencies[Math.floor(latencies.length / 2)] : null,
+    review: { approved: count("approved"), rejected: count("rejected"), failed: count("failed"), pending: count("pending") },
+    evaluations,
     fabricatedVotes: 0,
   };
 }
