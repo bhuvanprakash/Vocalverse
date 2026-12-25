@@ -1,10 +1,14 @@
-import { Suspense } from "react";
-import { WorldStudio } from "@/lib/components/WorldStudio";
+import { redirect } from "next/navigation";
+import { Page } from "@/lib/components/SiteNav";
+import { NewProject } from "@/lib/components/studio/NewProject";
 
-export default function StudioPage() {
+export default async function StudioPage({ searchParams }: { searchParams: Promise<{ w?: string }> }) {
+  // Mix links made before projects existed.
+  const { w } = await searchParams;
+  if (typeof w === "string") redirect(`/?w=${encodeURIComponent(w)}`);
   return (
-    <Suspense fallback={<div className="h-screen bg-[#15172B]" />}>
-      <WorldStudio surface="studio" />
-    </Suspense>
+    <Page current="studio" title="Direct an entire world with words.">
+      <NewProject />
+    </Page>
   );
 }
