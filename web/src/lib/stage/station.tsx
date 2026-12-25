@@ -2,12 +2,18 @@
 
 import React, { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { ContactShadows, OrbitControls, Sparkles } from "@react-three/drei";
+import { ContactShadows, Environment, Lightformer, OrbitControls, Sparkles } from "@react-three/drei";
 import gsap from "gsap";
 import { CanvasTexture, type Group, type Mesh } from "three";
 import { vocalEngine } from "@/lib/audio/engine";
 import { CastEnsemble } from "./cast";
 import { THEME_PALETTES } from "./reveal";
+import {
+  createBallastTextures,
+  createPlatformStoneTextures,
+  createVelvetTexture,
+  createWoodTextures,
+} from "./textures";
 import type { ActorId, ActorState, LightingTheme } from "@/lib/types";
 
 interface StationSceneProps {
@@ -156,6 +162,11 @@ export function StationScene({
     []
   );
   const backdropTexture = useMemo(() => createBackdropTexture(), []);
+  const stoneMaps = useMemo(() => createPlatformStoneTextures(3, 2), []);
+  const ballastMaps = useMemo(() => createBallastTextures(8, 1), []);
+  const sleeperMaps = useMemo(() => createWoodTextures("#4A2F23", 1, 1), []);
+  const stallWoodMaps = useMemo(() => createWoodTextures("#9E5428", 1, 1), []);
+  const velvetTex = useMemo(() => createVelvetTexture(), []);
 
   const rainSeeds = useMemo(
     () =>
@@ -173,8 +184,13 @@ export function StationScene({
       signTexture.dispose();
       chaiTexture.dispose();
       backdropTexture.dispose();
+      stoneMaps.dispose();
+      ballastMaps.dispose();
+      sleeperMaps.dispose();
+      stallWoodMaps.dispose();
+      velvetTex.dispose();
     };
-  }, [signTexture, chaiTexture, backdropTexture]);
+  }, [signTexture, chaiTexture, backdropTexture, stoneMaps, ballastMaps, sleeperMaps, stallWoodMaps, velvetTex]);
 
   useEffect(() => {
     actorsRef.current = actors;
@@ -268,6 +284,14 @@ export function StationScene({
       <color attach="background" args={[palette.bg]} />
       <fog attach="fog" args={[palette.fog, 15, 34]} />
 
+      {/* Studio softbox reflection environment for realistic brass, steel, clearcoat & clay */}
+      <Environment resolution={256} frames={1}>
+        <Lightformer form="rect" intensity={2.2} position={[0, 6, 1]} rotation={[Math.PI / 2, 0, 0]} scale={[14, 6, 1]} color="#FFF1D6" />
+        <Lightformer form="rect" intensity={2.8} position={[-7, 3.5, 4]} rotation={[0, Math.PI / 3, 0]} scale={[4, 6, 1]} color="#FFCA58" />
+        <Lightformer form="ring" intensity={2.4} position={[6, 3, -4]} rotation={[0, -Math.PI / 4, 0]} scale={5} color={palette.rim} />
+        <Lightformer form="rect" intensity={1.1} position={[0, -3, 0]} rotation={[-Math.PI / 2, 0, 0]} scale={[14, 10, 1]} color="#2B2E4A" />
+      </Environment>
+
       <ambientLight color={palette.ambient} intensity={palette.ambientIntensity} />
       <directionalLight
         castShadow
@@ -290,10 +314,30 @@ export function StationScene({
         <Sparkles count={40} scale={[10, 4.5, 5]} position={[0, 2.2, 0]} size={1.6} speed={0.28} opacity={0.42} color="#FFCA58" />
       )}
 
-      {/* Stage plinth */}
+      {/* Stage plinth with PBR stone slab texture */}
       <mesh receiveShadow position={[0, -0.35, 0]}>
         <boxGeometry args={[13.6, 0.7, 8.2]} />
-        <meshStandardMaterial color={palette.floor} roughness={0.76} metalness={0.08} />
+        <meshStandardMaterial
+          color={palette.floor}
+          map={stoneMaps.map}
+          bumpMap={stoneMaps.bumpMap}
+          bumpScale={0.03}
+          roughnessMap={stoneMaps.roughnessMap}
+          roughness={0.78}
+          metalness={0.08}
+        />
+      </mesh>
+
+      {/* Dark gravel ballast bed underneath railway tracks */}
+      <mesh receiveShadow position={[0, 0.012, 2.65]}>
+        <boxGeometry args={[13.2, 0.024, 1.45]} />
+        <meshStandardMaterial
+          map={ballastMaps.map}
+          bumpMap={ballastMaps.bumpMap}
+          bumpScale={0.06}
+          roughnessMap={ballastMaps.roughnessMap}
+          roughness={0.95}
+        />
       </mesh>
 
       {/* Soft contact shadows grounding props and cast */}
@@ -341,48 +385,63 @@ export function StationScene({
         </mesh>
       </group>
 
-      {/* Pleated velvet theatre curtains on both wings */}
+      {/* Pleated velvet theatre curtains with fabric texture & sheen */}
       {[-6.2, -5.75, -5.3, 5.3, 5.75, 6.2].map((cx, i) => (
         <mesh key={i} castShadow position={[cx, 2.35, 2.85 + (i % 2) * 0.12]}>
-          <cylinderGeometry args={[0.28, 0.34, 4.9, 14]} />
-          <meshStandardMaterial color={i % 2 === 0 ? "#8F1D2C" : "#A62334"} roughness={0.86} />
+          <cylinderGeometry args={[0.28, 0.34, 4.9, 18]} />
+          <meshPhysicalMaterial
+            map={velvetTex}
+            color={i % 2 === 0 ? "#9C1E30" : "#B02539"}
+            roughness={0.92}
+            sheen={0.85}
+            sheenRoughness={0.55}
+            sheenColor="#FF9AA2"
+          />
         </mesh>
       ))}
       {/* Top velvet valance */}
       <mesh position={[0, 4.82, 2.95]}>
         <boxGeometry args={[13.2, 0.55, 0.45]} />
-        <meshStandardMaterial color="#8F1D2C" roughness={0.85} />
+        <meshPhysicalMaterial map={velvetTex} color="#941C2D" roughness={0.9} sheen={0.8} sheenColor="#FF9AA2" />
       </mesh>
       <mesh position={[0, 4.52, 3.12]}>
         <boxGeometry args={[13.2, 0.08, 0.16]} />
         <meshStandardMaterial color="#FFCA58" metalness={0.5} roughness={0.35} />
       </mesh>
 
-      {/* Wooden railway sleepers + twin steel rails across front */}
+      {/* Wooden railway sleepers (PBR wood) + brushed steel rails */}
       {Array.from({ length: 18 }).map((_, i) => (
-        <mesh key={i} position={[-6.0 + i * 0.7, 0.02, 2.65]}>
-          <boxGeometry args={[0.16, 0.04, 1.0]} />
-          <meshStandardMaterial color="#4B3228" roughness={0.88} />
+        <mesh key={i} receiveShadow position={[-6.0 + i * 0.7, 0.032, 2.65]}>
+          <boxGeometry args={[0.16, 0.04, 1.02]} />
+          <meshStandardMaterial map={sleeperMaps.map} bumpMap={sleeperMaps.bumpMap} bumpScale={0.04} roughness={0.9} />
         </mesh>
       ))}
-      <mesh position={[0, 0.055, 2.35]}>
-        <boxGeometry args={[12.8, 0.045, 0.07]} />
-        <meshStandardMaterial color="#A9B0C4" metalness={0.78} roughness={0.28} />
+      <mesh castShadow position={[0, 0.068, 2.35]}>
+        <boxGeometry args={[12.8, 0.048, 0.072]} />
+        <meshStandardMaterial color="#CBD2E0" metalness={0.94} roughness={0.22} />
       </mesh>
-      <mesh position={[0, 0.055, 2.95]}>
-        <boxGeometry args={[12.8, 0.045, 0.07]} />
-        <meshStandardMaterial color="#A9B0C4" metalness={0.78} roughness={0.28} />
+      <mesh castShadow position={[0, 0.068, 2.95]}>
+        <boxGeometry args={[12.8, 0.048, 0.072]} />
+        <meshStandardMaterial color="#CBD2E0" metalness={0.94} roughness={0.22} />
       </mesh>
 
-      {/* Reflective rainwater puddles */}
+      {/* Mirror-wet reflective rainwater puddles */}
       {[
-        [-1.9, 0.015, 1.9, 0.72],
-        [1.05, 0.015, 2.15, 0.56],
-        [3.15, 0.015, 1.75, 0.45],
+        [-1.9, 0.016, 1.9, 0.74],
+        [1.05, 0.016, 2.02, 0.54],
+        [3.15, 0.016, 1.75, 0.44],
       ].map(([px, py, pz, r], idx) => (
         <mesh key={idx} position={[px, py, pz]} rotation={[-Math.PI / 2, 0, 0]}>
-          <circleGeometry args={[r, 26]} />
-          <meshStandardMaterial color="#54D6A5" roughness={0.1} metalness={0.72} transparent opacity={0.34} />
+          <circleGeometry args={[r, 32]} />
+          <meshPhysicalMaterial
+            color="#1E4A52"
+            roughness={0.04}
+            metalness={0.25}
+            clearcoat={1}
+            clearcoatRoughness={0.03}
+            transparent
+            opacity={0.72}
+          />
         </mesh>
       ))}
 
@@ -415,7 +474,13 @@ export function StationScene({
       <group ref={leftFacadeRef}>
         <mesh receiveShadow position={[-2.2, 0.14, 0.6]}>
           <boxGeometry args={[4.4, 0.28, 2.6]} />
-          <meshStandardMaterial color="#3A3E63" roughness={0.8} />
+          <meshStandardMaterial
+            map={stoneMaps.map}
+            bumpMap={stoneMaps.bumpMap}
+            bumpScale={0.03}
+            roughnessMap={stoneMaps.roughnessMap}
+            roughness={0.8}
+          />
         </mesh>
         {/* Gold tactile warning edge */}
         <mesh position={[-2.2, 0.285, 1.82]}>
@@ -447,28 +512,41 @@ export function StationScene({
         >
           <mesh castShadow position={[0, 0.72, 0]}>
             <boxGeometry args={[2.15, 0.88, 1.12]} />
-            <meshStandardMaterial color="#E4414C" roughness={0.44} />
+            <meshPhysicalMaterial color="#D63642" roughness={0.26} metalness={0.18} clearcoat={0.9} clearcoatRoughness={0.14} />
           </mesh>
-          {/* Boiler with brass bands */}
+          {/* Boiler with brushed brass bands */}
           <mesh castShadow position={[0.72, 1.18, 0]} rotation={[0, 0, Math.PI / 2]}>
-            <cylinderGeometry args={[0.42, 0.42, 1.28, 22]} />
-            <meshStandardMaterial color="#C8323D" roughness={0.42} />
+            <cylinderGeometry args={[0.42, 0.42, 1.28, 28]} />
+            <meshPhysicalMaterial color="#B82A36" roughness={0.24} metalness={0.22} clearcoat={0.92} clearcoatRoughness={0.12} />
           </mesh>
           {[0.32, 0.78, 1.18].map((bx, i) => (
             <mesh key={i} position={[bx, 1.18, 0]} rotation={[0, 0, Math.PI / 2]}>
-              <cylinderGeometry args={[0.435, 0.435, 0.06, 22]} />
-              <meshStandardMaterial color="#FFCA58" metalness={0.62} roughness={0.28} />
+              <cylinderGeometry args={[0.435, 0.435, 0.06, 28]} />
+              <meshPhysicalMaterial color="#E6B84C" metalness={0.92} roughness={0.2} clearcoat={0.4} />
             </mesh>
           ))}
-          {/* Headlight glow */}
+          {/* Headlight glow + soft volumetric beam cone */}
           <mesh position={[1.38, 1.18, 0]} rotation={[0, 0, Math.PI / 2]}>
-            <cylinderGeometry args={[0.14, 0.16, 0.08, 16]} />
-            <meshStandardMaterial color="#FFF1D6" emissive="#FFCA58" emissiveIntensity={1.5} />
+            <cylinderGeometry args={[0.14, 0.16, 0.08, 18]} />
+            <meshStandardMaterial color="#FFF1D6" emissive="#FFCA58" emissiveIntensity={2.1} />
           </mesh>
-          {/* Engine cab & roof */}
+          <mesh position={[2.35, 1.05, 0]} rotation={[0, 0, -Math.PI / 2 - 0.12]}>
+            <coneGeometry args={[0.78, 2.0, 20, 1, true]} />
+            <meshBasicMaterial color="#FFCA58" transparent opacity={0.07} depthWrite={false} />
+          </mesh>
+          {/* Engine cab, glowing window & roof */}
           <mesh castShadow position={[-0.55, 1.36, 0]}>
             <boxGeometry args={[0.96, 0.7, 1.06]} />
-            <meshStandardMaterial color="#FFCA58" roughness={0.48} />
+            <meshPhysicalMaterial color="#E8B84E" roughness={0.32} metalness={0.12} clearcoat={0.65} clearcoatRoughness={0.22} />
+          </mesh>
+          <mesh position={[-0.55, 1.4, 0.535]}>
+            <planeGeometry args={[0.48, 0.34]} />
+            <meshStandardMaterial color="#FFF1D6" emissive="#FFCA58" emissiveIntensity={0.85} />
+          </mesh>
+          {/* Steel wheel connecting rod */}
+          <mesh position={[0.06, 0.24, 0.69]}>
+            <boxGeometry args={[1.52, 0.06, 0.03]} />
+            <meshStandardMaterial color="#CBD2E0" metalness={0.92} roughness={0.24} />
           </mesh>
           <mesh castShadow position={[-0.55, 1.75, 0]}>
             <boxGeometry args={[1.12, 0.1, 1.22]} />
@@ -520,7 +598,7 @@ export function StationScene({
         >
           <mesh castShadow position={[0, 0.48, 0]}>
             <boxGeometry args={[1.38, 0.96, 0.92]} />
-            <meshStandardMaterial color="#C86A2E" roughness={0.74} />
+            <meshStandardMaterial map={stallWoodMaps.map} bumpMap={stallWoodMaps.bumpMap} bumpScale={0.04} roughness={0.82} />
           </mesh>
           <mesh castShadow position={[0, 1.06, 0]}>
             <boxGeometry args={[1.58, 0.14, 1.12]} />
@@ -548,7 +626,13 @@ export function StationScene({
       <group ref={rightFacadeRef}>
         <mesh receiveShadow position={[2.2, 0.14, 0.6]}>
           <boxGeometry args={[4.4, 0.28, 2.6]} />
-          <meshStandardMaterial color="#3A3E63" roughness={0.8} />
+          <meshStandardMaterial
+            map={stoneMaps.map}
+            bumpMap={stoneMaps.bumpMap}
+            bumpScale={0.03}
+            roughnessMap={stoneMaps.roughnessMap}
+            roughness={0.8}
+          />
         </mesh>
         <mesh position={[2.2, 0.285, 1.82]}>
           <boxGeometry args={[4.4, 0.025, 0.14]} />
