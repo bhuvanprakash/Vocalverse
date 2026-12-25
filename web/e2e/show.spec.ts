@@ -50,6 +50,21 @@ test("Platform Zero blackout, skip, reveal, director, undo, mixer, api & lab", a
   await page.waitForTimeout(400);
   await page.screenshot({ path: "test-results/03-mixer-horror-desktop.png" });
 
+  await page.goto("/studio");
+  await expect(page.getByText("Direct an entire world with words")).toBeVisible();
+  await page.getByRole("button", { name: "Direct the world" }).click();
+  await expect(page.getByText("Director · drama")).toBeVisible();
+
+  await page.getByLabel("World brief").fill(
+    "Make the rain heavier, remove the crowd, and make the announcer sound frightened."
+  );
+  await page.getByRole("button", { name: "Direct the world" }).click();
+  await expect(page.getByText("Director · drama")).toBeVisible();
+
+  await page.goto("/research");
+  await expect(page.getByText("Research laboratory")).toBeVisible();
+  await expect(page.getByText("Fabricated votes: 0")).toBeVisible();
+
   // Blind listening lab
   await page.goto("/lab");
   await expect(page.getByText("Blind Listening Lab")).toBeVisible();

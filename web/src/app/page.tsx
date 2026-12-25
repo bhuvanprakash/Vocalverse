@@ -2,7 +2,8 @@
 
 import React, { useCallback, useEffect } from "react";
 import Link from "next/link";
-import { FlaskConical, Subtitles } from "lucide-react";
+import { Subtitles } from "lucide-react";
+import { SiteNav } from "@/lib/components/SiteNav";
 import { Prologue } from "@/lib/components/Prologue";
 import { Stage } from "@/lib/components/Stage";
 import { Mixer } from "@/lib/components/Mixer";
@@ -89,6 +90,19 @@ export default function HomePage() {
         </div>
 
         <nav className="pointer-events-auto flex items-center gap-2">
+          {state.act !== "blackout" && (
+            <>
+              <SiteNav current="experience" />
+              {state.revealed && (
+                <Link
+                  href="/studio"
+                  className="rounded-full border border-[#54D6A5]/40 bg-[#15172B]/80 px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-widest text-[#54D6A5]"
+                >
+                  Open in Studio
+                </Link>
+              )}
+            </>
+          )}
           <button
             type="button"
             onClick={() => state.setCaptionsEnabled(!state.captionsEnabled)}
@@ -99,14 +113,6 @@ export default function HomePage() {
             <Subtitles className="w-3.5 h-3.5 text-[#54D6A5]" aria-hidden="true" />
             <span className="hidden sm:inline">CC</span>
           </button>
-
-          <Link
-            href="/lab"
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#FFF1D6]/25 bg-[#15172B]/90 px-3 py-2 text-xs font-bold text-[#FFF1D6] hover:border-[#9B78FF]"
-          >
-            <FlaskConical className="w-3.5 h-3.5 text-[#9B78FF]" aria-hidden="true" />
-            <span className="hidden sm:inline">Lab</span>
-          </Link>
 
           <Mixer
             open={state.mixerOpen}

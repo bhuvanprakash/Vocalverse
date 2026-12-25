@@ -87,6 +87,7 @@ export interface ShowStore {
   applyPatch: (patch: DirectorPatch) => void;
   undo: () => void;
   setActorLocalTake: (id: ActorId, url: string, key: string) => void;
+  hydrateWorld: (actors: ActorState[], genre: Genre, lighting: LightingTheme) => void;
 }
 
 export const useShowStore = create<ShowStore>((set, get) => ({
@@ -220,6 +221,20 @@ export const useShowStore = create<ShowStore>((set, get) => ({
       revision: prev.revision,
       canUndo: history.canUndo,
       statusMessage: "Reverted to previous cue.",
+    });
+  },
+
+  hydrateWorld: (actors, genre, lighting) => {
+    const cur = get();
+    history.push({ actors: cur.actors, genre: cur.genre, lighting: cur.lighting, revision: cur.revision });
+    vocalEngine.syncMix(actors);
+    set({
+      actors,
+      genre,
+      lighting,
+      revision: cur.revision + 1,
+      canUndo: history.canUndo,
+      statusMessage: `Loaded saved world · ${genre}.`,
     });
   },
 
