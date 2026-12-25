@@ -9,6 +9,7 @@ import type {
   ActorId,
   ActorState,
   AppMode,
+  CaptionCue,
   DirectorPatch,
   Genre,
   LightingTheme,
@@ -47,6 +48,9 @@ function makeInitialActors(): ActorState[] {
   });
 }
 
+export type CaptionLang = "original" | "en" | "hi";
+const captionText = (c: CaptionCue | null, lang: CaptionLang) => (c ? (lang !== "original" && c[lang]) || c.text : null);
+
 export interface ShowStore {
   mode: AppMode;
   act: ShowAct;
@@ -55,6 +59,7 @@ export interface ShowStore {
   revealed: boolean;
   splitProgress: number;
   captionsEnabled: boolean;
+  captionLang: CaptionLang;
   masterVolume: number;
   selectedActor: ActorId | null;
   genre: Genre;
@@ -66,6 +71,7 @@ export interface ShowStore {
   canUndo: boolean;
   mixerOpen: boolean;
   audioUnlocked: boolean;
+  voices: "off" | "loading" | "ready" | "silent";
   reducedMotion: boolean;
   activeCaptionText: string | null;
   activeCaptionLabel: string | null;
@@ -75,6 +81,7 @@ export interface ShowStore {
   syncTransport: (snap: TransportSnapshot) => void;
   setMasterVolume: (vol: number) => void;
   setCaptionsEnabled: (on: boolean) => void;
+  setCaptionLang: (lang: CaptionLang) => void;
   setMixerOpen: (open: boolean) => void;
   setSelectedActor: (id: ActorId | null) => void;
   setAudioUnlocked: (unlocked: boolean) => void;
@@ -99,6 +106,7 @@ export const useShowStore = create<ShowStore>((set, get) => ({
   revealed: false,
   splitProgress: 0,
   captionsEnabled: true,
+  captionLang: "original",
   masterVolume: 0.85,
   selectedActor: null,
   genre: "default",
@@ -110,6 +118,7 @@ export const useShowStore = create<ShowStore>((set, get) => ({
   canUndo: false,
   mixerOpen: false,
   audioUnlocked: false,
+  voices: "off",
   reducedMotion: false,
   activeCaptionText: null,
   activeCaptionLabel: null,
@@ -119,13 +128,14 @@ export const useShowStore = create<ShowStore>((set, get) => ({
   syncTransport: (snap) => {
     const prev = get();
     const caption = snap.activeCaption;
+    const text = captionText(caption, prev.captionLang);
     if (
       prev.act === snap.act &&
       prev.playing === snap.playing &&
       prev.paused === snap.paused &&
       prev.revealed === snap.revealed &&
       Math.abs(prev.splitProgress - snap.splitProgress) < 0.01 &&
-      prev.activeCaptionText === (caption?.text ?? null) &&
+      prev.activeCaptionText === text &&
       Math.floor(prev.elapsed * 4) === Math.floor(snap.elapsed * 4)
     ) {
       return;
@@ -137,7 +147,7 @@ export const useShowStore = create<ShowStore>((set, get) => ({
       revealed: snap.revealed,
       splitProgress: snap.splitProgress,
       elapsed: snap.elapsed,
-      activeCaptionText: caption?.text ?? null,
+      activeCaptionText: text,
       activeCaptionLabel: caption?.label ?? null,
       activeCaptionActor: caption?.actor ?? null,
     });
@@ -149,6 +159,7 @@ export const useShowStore = create<ShowStore>((set, get) => ({
   },
 
   setCaptionsEnabled: (on) => set({ captionsEnabled: on }),
+  setCaptionLang: (lang) => set({ captionLang: lang, activeCaptionText: captionText(transport.activeCaption(), lang) }),
   setMixerOpen: (open) => set({ mixerOpen: open }),
   setSelectedActor: (id) => set({ selectedActor: id }),
   setAudioUnlocked: (unlocked) => set({ audioUnlocked: unlocked }),
@@ -199,7 +210,7 @@ export const useShowStore = create<ShowStore>((set, get) => ({
       return;
     }
     history.push({ actors: cur.actors, genre: cur.genre, lighting: cur.lighting, revision: cur.revision });
-    const nextActors = applyDirectorPatch(cur.actors, patch);
+    const nextActors = applyDirectorPatch(cur.actors, patch, cur.genre);
     vocalEngine.syncMix(nextActors, cur.activeCaptionActor);
     set({
       actors: nextActors,
@@ -242,7 +253,7 @@ export const useShowStore = create<ShowStore>((set, get) => ({
 
   setActorLocalTake: (id, url, key) => {
     const next = get().actors.map((a) => (a.id === id ? { ...a, source: "local-import" as const, takeUrl: url } : a));
-    vocalEngine.playActor(id, key, true, next.find((a) => a.id === id)?.rate ?? 1);
+    vocalEngine.playActor(id, key, false, next.find((a) => a.id === id)?.rate ?? 1);
     vocalEngine.syncMix(next);
     set({
       actors: next,

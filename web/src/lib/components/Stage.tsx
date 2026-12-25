@@ -4,6 +4,7 @@ import React, { Component, useEffect, useState } from "react";
 import { Canvas } from "@react-three/fiber";
 import { Eye, Play, Pause, RotateCcw, FastForward } from "lucide-react";
 import { StationScene } from "@/lib/stage/station";
+import { controls } from "@/lib/audio/controls";
 import type { ActorId, ActorState, LightingTheme, ShowAct } from "@/lib/types";
 
 class WebGLErrorBoundary extends Component<
@@ -87,7 +88,7 @@ function SvgFallbackStage({
               />
               <rect x="-10" y="4" width="20" height={a.mute ? 2 : 7} rx="2" fill="#FFF1D6" />
               <text y="50" textAnchor="middle" fill="#FFF1D6" fontSize="12" fontWeight="700">
-                {a.id.toUpperCase()}
+                {a.name}
               </text>
               {revealed && (
                 <text y="64" textAnchor="middle" fill="#FFCA58" fontSize="10">
@@ -144,6 +145,7 @@ export function Stage(props: StageProps) {
               actors={props.actors}
               lighting={props.lighting}
               revealed={props.revealed}
+              revealSeconds={controls.revealSeconds}
               selectedActor={props.selectedActor}
               activeCaptionActor={props.activeCaptionActor}
               reducedMotion={props.reducedMotion}
@@ -199,15 +201,15 @@ export function Stage(props: StageProps) {
             className="inline-flex items-center gap-1.5 rounded-full border border-[#FFF1D6]/25 bg-[#15172B]/90 hover:border-[#FFCA58] px-4 py-2 text-xs font-semibold text-[#FFF1D6] focus:outline-none focus:ring-2 focus:ring-[#FFCA58]"
           >
             <FastForward className="w-3.5 h-3.5 text-[#FFCA58]" aria-hidden="true" />
-            <span>Skip to strike</span>
+            <span>{props.act === "intro" ? "Skip to the breakdown" : "Restart the breakdown"}</span>
           </button>
         )}
 
-        {!props.revealed && (
+        {!props.revealed && props.act !== "intro" && (
           <button
             type="button"
             onClick={props.onReveal}
-            className="inline-flex items-center gap-2 rounded-full bg-[#FFCA58] hover:bg-[#ffd577] px-6 py-2.5 text-xs sm:text-sm font-black uppercase tracking-[0.16em] text-[#15172B] shadow-[0_0_24px_rgba(255,202,88,0.4)] focus:outline-none focus:ring-2 focus:ring-[#FFF1D6] transition"
+            className={`inline-flex items-center gap-2 rounded-full bg-[#FFCA58] hover:bg-[#ffd577] font-black uppercase tracking-[0.16em] text-[#15172B] ${props.act === "reveal" ? "px-9 py-4 text-sm sm:text-lg shadow-[0_0_48px_rgba(255,202,88,0.65)]" : "px-5 py-2 text-xs"} focus:outline-none focus:ring-2 focus:ring-[#FFF1D6] transition`}
           >
             <Eye className="w-4 h-4" aria-hidden="true" />
             <span>Reveal the cast</span>

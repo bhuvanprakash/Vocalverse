@@ -1,4 +1,5 @@
-import type { ActorState, Genre, LightingTheme } from "../types.ts";
+import { GENRES, type ActorState, type Genre, type LightingTheme } from "../types.ts";
+import { LIGHTINGS } from "../project/schema.ts";
 
 export interface SharePayload {
   b: string;
@@ -22,7 +23,7 @@ export function decodeShare(raw: string): SharePayload | null {
     const bin = atob(padded + pad);
     const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
     const parsed = JSON.parse(new TextDecoder().decode(bytes)) as SharePayload;
-    if (!parsed || typeof parsed.b !== "string" || !parsed.g || !Array.isArray(parsed.a)) return null;
+    if (!parsed || typeof parsed.b !== "string" || !GENRES.includes(parsed.g) || !LIGHTINGS.includes(parsed.l) || !Array.isArray(parsed.a)) return null;
     return parsed;
   } catch {
     return null;

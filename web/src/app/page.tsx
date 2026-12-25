@@ -1,18 +1,20 @@
 "use client";
 
-import React, { useCallback, useEffect } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Subtitles } from "lucide-react";
 import { SiteNav } from "@/lib/components/SiteNav";
 import { Prologue } from "@/lib/components/Prologue";
 import { Mixer } from "@/lib/components/Mixer";
 import { CastCard } from "@/lib/components/CastCard";
 import { Director } from "@/lib/components/Director";
-import { showConductor } from "@/lib/audio/conductor";
-import { vocalEngine } from "@/lib/audio/engine";
-import { primeLiveFoley } from "@/lib/audio/liveCast";
-import { TAKES_MANIFEST, transport, useShowStore } from "@/lib/store/show";
+import { decodeShare } from "@/lib/director/share";
+import { SoundButton } from "@/lib/components/SoundButton";
+import { controls } from "@/lib/audio/controls";
+import { wakeVoices } from "@/lib/audio/liveCast";
+import { REVEAL_SECONDS } from "@/lib/stage/staging";
+import { TAKES_MANIFEST, transport, useShowStore, type CaptionLang } from "@/lib/store/show";
 
 const Stage = dynamic(() => import("@/lib/components/Stage").then((m) => m.Stage), {
   ssr: false,
@@ -23,6 +25,37 @@ export default function HomePage() {
   const state = useShowStore();
   const missingCount = Math.max(0, state.actors.length - TAKES_MANIFEST.approved.length);
 
+  const router = useRouter();
+  const [saving, setSaving] = useState(false);
+  const saveShow = async () => {
+    setSaving(true);
+    try {
+      const { saveShowAsProject } = await import("@/lib/project/fromShow");
+      router.push(`/studio/${await saveShowAsProject()}`);
+    } catch (err) {
+      state.setStatusMessage(err instanceof Error ? err.message : "Could not save this show.");
+      setSaving(false);
+    }
+  };
+
+  // A shared mix opens straight on the revealed stage.
+  useEffect(() => {
+    const shared = decodeShare(new URLSearchParams(window.location.search).get("w") ?? "");
+    if (!shared) return;
+    const now = useShowStore.getState();
+    now.hydrateWorld(now.actors.map((a) => ({ ...a, ...shared.a.find((r) => r.id === a.id) })), shared.g, shared.l);
+    controls.openStage();
+  }, []);
+
+  const [liveAvailable, setLiveAvailable] = useState(false);
+
+  useEffect(() => {
+    void fetch("/api/speech")
+      .then((r) => r.json())
+      .then((j: { live?: boolean }) => setLiveAvailable(Boolean(j.live)))
+      .catch(() => {});
+  }, []);
+
   useEffect(() => {
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
     state.setReducedMotion(mq.matches);
@@ -30,69 +63,29 @@ export default function HomePage() {
     mq.addEventListener("change", listener);
     return () => {
       mq.removeEventListener("change", listener);
-      vocalEngine.dispose();
+      controls.leave();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleEnter = useCallback(async () => {
-    const unlocked = await vocalEngine.unlock();
-    state.setAudioUnlocked(unlocked);
-    if (TAKES_MANIFEST.approved.length > 0) {
-      await Promise.all(
-        TAKES_MANIFEST.approved.map((take) => vocalEngine.loadBuffer(take.id, take.url))
-      );
-    } else {
-      const live = await primeLiveFoley();
-      if (live.ok > 0) {
-        for (const actor of state.actors) {
-          if (actor.id === "thunder" || actor.id === "wind") continue;
-          state.updateActor(actor.id, { source: "live" });
-        }
-        state.setMode("live");
-        state.setStatusMessage(
-          live.fail
-            ? `Cued voices ${live.ok}. ${live.errors[0] ?? ""}`
-            : "Live Bulbul on cue — rain, then clock, then the station, then the announcement."
-        );
-      } else {
-        state.setStatusMessage(live.errors[0] ?? "Silent rehearsal. Live TTS did not return audio.");
-      }
-    }
-    showConductor.reset();
-    vocalEngine.syncMix(useShowStore.getState().actors);
-    transport.enter();
-    state.syncTransport(transport.snapshot());
-    if (useShowStore.getState().mode === "live") {
-      state.setMode("live");
-    }
-  }, [state]);
+    await wakeVoices();
+    controls.enter();
+  }, []);
 
   const handleSkipToStage = useCallback(() => {
-    showConductor.reset();
-    transport.enter();
-    transport.reveal();
-    const snap = transport.snapshot();
-    state.syncTransport(snap);
-    showConductor.follow(snap, useShowStore.getState().actors, transport.getCues());
-  }, [state]);
+    void wakeVoices();
+    controls.openStage();
+  }, []);
 
-  const handleTick = useCallback(
-    (dt: number) => {
-      const snap = transport.tick(dt);
-      state.syncTransport(snap);
-      showConductor.follow(snap, useShowStore.getState().actors, transport.getCues());
-    },
-    [state]
-  );
-
+  const directing = state.revealed && (state.reducedMotion || state.elapsed - transport.totalDuration >= REVEAL_SECONDS - 0.5);
   const selected = state.actors.find((a) => a.id === state.selectedActor) ?? null;
 
   return (
     <main className="relative h-screen w-screen overflow-hidden bg-[#15172B] text-[#FFF1D6]">
       {state.act === "blackout" && (
         <Prologue
-          mode={state.mode}
+          mode={liveAvailable && state.mode === "rehearsal" ? "live" : state.mode}
           captionsEnabled={state.captionsEnabled}
           masterVolume={state.masterVolume}
           missingCount={missingCount}
@@ -106,7 +99,7 @@ export default function HomePage() {
       {/* Minimal top theatre bar */}
       <header className="absolute top-0 inset-x-0 z-30 flex items-center justify-between px-4 py-3 pointer-events-none">
         <div className="pointer-events-auto flex items-center gap-2.5">
-          <span className="rounded-full bg-[#15172B]/90 border border-[#FFCA58]/35 px-3 py-1 text-[11px] font-black uppercase tracking-[0.2em] text-[#FFCA58]">
+          <span className="hidden sm:inline rounded-full bg-[#15172B]/90 border border-[#FFCA58]/35 px-3 py-1 text-[11px] font-black uppercase tracking-[0.2em] text-[#FFCA58]">
             Vocalverse
           </span>
           <span className="hidden sm:inline rounded-full bg-[#15172B]/80 border border-[#9B78FF]/35 px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest text-[#9B78FF]">
@@ -118,14 +111,6 @@ export default function HomePage() {
           {state.act !== "blackout" && (
             <>
               <SiteNav current="experience" />
-              {state.revealed && (
-                <Link
-                  href="/studio"
-                  className="rounded-full border border-[#54D6A5]/40 bg-[#15172B]/80 px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-widest text-[#54D6A5]"
-                >
-                  Open in Studio
-                </Link>
-              )}
             </>
           )}
           <button
@@ -138,6 +123,20 @@ export default function HomePage() {
             <Subtitles className="w-3.5 h-3.5 text-[#54D6A5]" aria-hidden="true" />
             <span className="hidden sm:inline">CC</span>
           </button>
+          {state.captionsEnabled && state.act !== "blackout" && !state.revealed && (
+            <select
+              aria-label="Caption language"
+              value={state.captionLang}
+              onChange={(e) => state.setCaptionLang(e.target.value as CaptionLang)}
+              className="rounded-full border border-[#FFF1D6]/25 bg-[#15172B] px-2 py-2 text-xs font-bold"
+            >
+              <option value="original">As spoken</option>
+              <option value="en">English</option>
+              <option value="hi">हिन्दी</option>
+            </select>
+          )}
+
+          {state.act !== "blackout" && <SoundButton />}
 
           <Mixer
             open={state.mixerOpen}
@@ -168,36 +167,24 @@ export default function HomePage() {
         captionsEnabled={state.captionsEnabled}
         reducedMotion={state.reducedMotion}
         onSelectActor={(id) => state.setSelectedActor(id)}
-        onTickTransport={handleTick}
-        onReveal={() => {
-          transport.reveal();
-          const snap = transport.snapshot();
-          state.syncTransport(snap);
-          showConductor.follow(snap, useShowStore.getState().actors, transport.getCues());
-        }}
-        onSkipToStrike={() => {
-          transport.skipToStrike();
-          const snap = transport.snapshot();
-          state.syncTransport(snap);
-          showConductor.follow(snap, useShowStore.getState().actors, transport.getCues());
-        }}
-        onPauseToggle={() => {
-          if (state.paused || !state.playing) transport.resume();
-          else transport.pause();
-          const snap = transport.snapshot();
-          state.syncTransport(snap);
-          showConductor.follow(snap, useShowStore.getState().actors, transport.getCues());
-        }}
-        onReplay={() => {
-          showConductor.reset();
-          transport.replay();
-          const snap = transport.snapshot();
-          state.syncTransport(snap);
-          showConductor.follow(snap, useShowStore.getState().actors, transport.getCues());
-        }}
+        onTickTransport={controls.tick}
+        onReveal={controls.reveal}
+        onSkipToStrike={controls.skipToStrike}
+        onPauseToggle={controls.togglePause}
+        onReplay={controls.replay}
       />
 
-      {state.revealed && (
+      {state.revealed && !directing && (
+        <button
+          type="button"
+          onClick={controls.finishReveal}
+          className="absolute bottom-20 right-4 z-20 rounded-full border border-[#FFF1D6]/30 bg-[#15172B]/90 px-4 py-2 text-xs font-bold hover:border-[#FFCA58]"
+        >
+          Skip the reveal
+        </button>
+      )}
+
+      {directing && (
         <Director
           genre={state.genre}
           lighting={state.lighting}
@@ -208,11 +195,13 @@ export default function HomePage() {
           statusMessage={state.statusMessage}
           onApplyPatch={(patch) => state.applyPatch(patch)}
           onUndo={() => state.undo()}
+          onStudio={() => void saveShow()}
+          saving={saving}
           onStatus={(msg) => state.setStatusMessage(msg)}
         />
       )}
 
-      {state.revealed && (
+      {directing && (
         <CastCard
           actor={selected}
           onClose={() => state.setSelectedActor(null)}

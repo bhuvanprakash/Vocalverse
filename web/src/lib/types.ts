@@ -25,6 +25,14 @@ export const GENRES = [
 
 export type Genre = (typeof GENRES)[number];
 
+export interface VoiceSettings {
+  speaker: string;
+  pitch: number;
+  pace: number;
+  loudness: number;
+  temperature?: number;
+}
+
 export type LightingTheme =
   | "warm-platform"
   | "warm-vaudeville"
@@ -40,6 +48,9 @@ export type AppMode = "approved" | "live" | "rehearsal";
 
 export interface SceneActorSeed {
   id: ActorId;
+  /** Stage name, e.g. Raghu. */
+  name: string;
+  bio: string;
   personality: string;
   gain: number;
   pan: number;
@@ -65,12 +76,20 @@ export interface IntroCue {
 export interface StrikeLine {
   actor: ActorId;
   text: string;
+  /** Native-script text sent to TTS; captions keep `text`. */
+  speak?: string;
+  /** Subtitle translations. */
+  en?: string;
+  hi?: string;
+  /** Silence held before this line, in seconds. */
+  pause?: number;
 }
 
 export interface MiscastLine {
   actor: ActorId;
   role: string;
   text: string;
+  speak?: string;
 }
 
 export interface PlatformZeroScene {
@@ -146,6 +165,8 @@ export interface CaptionCue {
   actor: ActorId;
   label: string;
   text: string;
+  en?: string;
+  hi?: string;
   act: ShowAct;
 }
 
@@ -158,6 +179,21 @@ export interface TransportSnapshot {
   splitProgress: number;
   enterCount: number;
   activeCaption: CaptionCue | null;
+}
+
+export interface VoiceEvaluation {
+  id: string;
+  actor: ActorId;
+  kind: string;
+  model: string;
+  speaker: string;
+  language: string;
+  trial: number;
+  latencyMs: number | null;
+  durationSec: number | null;
+  reviewStatus: "pending" | "approved" | "rejected" | "failed";
+  error: string | null;
+  notes: string;
 }
 
 export interface LabTrial {

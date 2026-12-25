@@ -3,6 +3,8 @@
   "actors": [
     {
       "id": "train",
+      "name": "Raghu",
+      "bio": "Pulls the whole show and has not had a break since morning.",
       "personality": "exhausted engine driver",
       "gain": 0.62,
       "pan": 0.95,
@@ -11,6 +13,8 @@
     },
     {
       "id": "rain",
+      "name": "The Tip-Tip Department",
+      "bio": "Three performers who can never agree on the timing.",
       "personality": "three whispering understudies",
       "gain": 0.24,
       "pan": 0,
@@ -19,6 +23,8 @@
     },
     {
       "id": "bell",
+      "name": "Ghanti",
+      "bio": "A theatre diva. Every ring is opening night.",
       "personality": "grand opera diva",
       "gain": 0.33,
       "pan": -0.4,
@@ -27,6 +33,8 @@
     },
     {
       "id": "pigeon",
+      "name": "Pintu",
+      "bio": "Hired for the background. Auditioning for the lead.",
       "personality": "ambitious extra",
       "gain": 0.38,
       "pan": 0.55,
@@ -35,6 +43,8 @@
     },
     {
       "id": "steps",
+      "name": "Mr. Late",
+      "bio": "Always running, never arriving.",
       "personality": "late passenger",
       "gain": 0.32,
       "pan": -0.85,
@@ -43,6 +53,8 @@
     },
     {
       "id": "thunder",
+      "name": "Boom",
+      "bio": "Apologises before every loud noise.",
       "personality": "shy giant in tiny shoes",
       "gain": 0.28,
       "pan": 0.7,
@@ -51,6 +63,8 @@
     },
     {
       "id": "clock",
+      "name": "Tikku",
+      "bio": "Sleepy. Not sure time is real.",
       "personality": "sleepy timekeeper",
       "gain": 0.2,
       "pan": -0.6,
@@ -59,6 +73,8 @@
     },
     {
       "id": "wind",
+      "name": "Hawa",
+      "bio": "Sighs professionally. Knows everyone's secrets.",
       "personality": "nervous whistler",
       "gain": 0.15,
       "pan": 0.4,
@@ -67,6 +83,8 @@
     },
     {
       "id": "chai",
+      "name": "Chintu",
+      "bio": "Will sell you chai during your own funeral.",
       "personality": "platform regular",
       "gain": 0.42,
       "pan": -0.6,
@@ -75,6 +93,8 @@
     },
     {
       "id": "announcer",
+      "name": "Meera",
+      "bio": "A serious professional losing her patience.",
       "personality": "dramatic station master",
       "gain": 0.75,
       "pan": 0,
@@ -131,20 +151,68 @@
   ],
   "strike": [
     {
+      "actor": "train",
+      "text": "Chhuk chhuk... chhuk... chhuuuuk...",
+      "speak": "छुक छुक... छुक... छूऊऊक...",
+      "en": "(The train loses its rhythm, and stops.)",
+      "hi": "(ट्रेन की लय टूटती है, और वह रुक जाती है।)",
+      "pause": 0.6
+    },
+    {
       "actor": "announcer",
-      "text": "Ladies and gentlemen, due to extremely unfortunate circumstances, our train has forgotten how to make train noises."
+      "text": "Ladies and gentlemen, due to extremely unfortunate circumstances, our train has forgotten how to make train noises.",
+      "hi": "देवियो और सज्जनो, बेहद दुर्भाग्यपूर्ण परिस्थितियों के कारण, हमारी ट्रेन ट्रेन जैसी आवाज़ निकालना भूल गई है।",
+      "pause": 2.2
     },
     {
       "actor": "train",
-      "text": "Bhai, main pichhle do ghante se chhuk-chhuk kar raha hoon. Meri bhi koi life hai!"
+      "text": "Bhai, main pichhle do ghante se chhuk-chhuk kar raha hoon. Meri bhi koi life hai!",
+      "speak": "भाई, मैं पिछले दो घंटे से छुक-छुक कर रहा हूँ। मेरी भी कोई लाइफ है!",
+      "en": "Brother, I've been going chhuk-chhuk for two hours. I have a life too!",
+      "hi": "भाई, मैं पिछले दो घंटे से छुक-छुक कर रहा हूँ। मेरी भी कोई ज़िंदगी है!",
+      "pause": 1.1
     },
     {
       "actor": "rain",
-      "text": "Overtime ka paisa kaun dega?"
+      "text": "Aur main subah se tip-tip kar rahi hoon. Overtime ka paisa kaun dega?",
+      "speak": "और मैं सुबह से टिप-टिप कर रही हूँ। ओवरटाइम का पैसा कौन देगा?",
+      "en": "And I've been going tip-tip since morning. Who's paying overtime?",
+      "hi": "और मैं सुबह से टिप-टिप कर रही हूँ। ओवरटाइम का पैसा कौन देगा?",
+      "pause": 0.15
     },
     {
       "actor": "pigeon",
-      "text": "Sir, main lead kar sakta hoon. Gutur goo."
+      "text": "Sir, agar vacancy hai toh main train ban sakta hoon.",
+      "speak": "सर, अगर वैकेंसी है तो मैं ट्रेन बन सकता हूँ।",
+      "en": "Sir, if there's a vacancy, I can be the train.",
+      "hi": "सर, अगर जगह खाली है तो मैं ट्रेन बन सकता हूँ।",
+      "pause": 0.6
+    },
+    {
+      "actor": "pigeon",
+      "text": "Gutur goo... chhuk chhuk... gutur goo.",
+      "speak": "गुटर गूँ... छुक छुक... गुटर गूँ।",
+      "en": "(The pigeon attempts to be a train.)",
+      "hi": "(कबूतर ट्रेन बनने की कोशिश करता है।)",
+      "pause": 0.5
+    },
+    {
+      "actor": "announcer",
+      "text": "Who hired this pigeon?",
+      "hi": "इस कबूतर को किसने रखा?",
+      "pause": 1.2
+    },
+    {
+      "actor": "wind",
+      "text": "Wait. You didn't think those sounds were real, did you?",
+      "hi": "रुको। तुम्हें लगा ये आवाज़ें असली थीं?",
+      "pause": 2.4
+    },
+    {
+      "actor": "wind",
+      "text": "Let me show you who's actually running this place.",
+      "hi": "चलो, दिखाती हूँ यह जगह असल में कौन चलाता है।",
+      "pause": 1.2
     }
   ],
   "miscast": [
@@ -161,7 +229,8 @@
     {
       "actor": "pigeon",
       "role": "leading actor",
-      "text": "Platform zero. Take two. Main hoon hero!"
+      "text": "Platform zero. Take two. Main hoon hero!",
+      "speak": "प्लेटफॉर्म ज़ीरो। टेक टू। मैं हूँ हीरो!"
     }
   ]
 }

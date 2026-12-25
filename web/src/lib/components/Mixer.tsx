@@ -2,8 +2,11 @@
 
 import React from "react";
 import { RotateCcw, SlidersHorizontal, Upload, X } from "lucide-react";
+import show from "@content/platform-zero.json";
 import { vocalEngine } from "@/lib/audio/engine";
 import type { ActorId, ActorState } from "@/lib/types";
+
+const NAMES = Object.fromEntries(show.actors.map((a) => [a.id, a.name])) as Record<ActorId, string>;
 
 interface MixerProps {
   open: boolean;
@@ -101,14 +104,14 @@ export function Mixer({
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5">
                         <span className="text-xs font-black uppercase tracking-wider text-[#FFF1D6]">
-                          {a.id}
+                          {NAMES[a.id]}
                         </span>
                         <span className="rounded px-1.5 py-0.5 text-[9px] font-bold uppercase bg-[#15172B] text-[#FFCA58]">
                           {a.role}
                         </span>
                       </div>
                       <div className="text-[10px] text-[#FFF1D6]/55 truncate">
-                        {a.personality} · {a.source}
+                        {a.id}, {a.personality}
                       </div>
                     </div>
                     <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
@@ -116,6 +119,7 @@ export function Mixer({
                         type="button"
                         onClick={() => onSolo(a.id)}
                         aria-pressed={a.solo}
+                        aria-label={`Solo ${NAMES[a.id]}`}
                         className={`rounded px-2 py-1 text-[10px] font-black ${
                           a.solo ? "bg-[#FFCA58] text-[#15172B]" : "bg-[#15172B] text-[#FFF1D6]/75 hover:text-[#FFF1D6]"
                         }`}
@@ -126,6 +130,7 @@ export function Mixer({
                         type="button"
                         onClick={() => onMute(a.id)}
                         aria-pressed={a.mute}
+                        aria-label={`Mute ${NAMES[a.id]}`}
                         className={`rounded px-2 py-1 text-[10px] font-black ${
                           a.mute ? "bg-[#E4414C] text-[#FFF1D6]" : "bg-[#15172B] text-[#FFF1D6]/75 hover:text-[#FFF1D6]"
                         }`}

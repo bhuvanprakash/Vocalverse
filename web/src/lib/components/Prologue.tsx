@@ -81,7 +81,7 @@ export function Prologue({
             disabled={entering}
             className="group inline-flex items-center gap-2.5 rounded-full bg-[#E4414C] hover:bg-[#f04f5a] disabled:opacity-60 px-8 py-3.5 text-sm font-black uppercase tracking-[0.18em] text-[#FFF1D6] shadow-[0_0_32px_rgba(228,65,76,0.45)] focus:outline-none focus:ring-2 focus:ring-[#FFCA58] transition"
           >
-            <span>{entering ? "Opening..." : "Enter"}</span>
+            <span>{entering ? "Waking the cast…" : "Enter"}</span>
             <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" aria-hidden="true" />
           </button>
 

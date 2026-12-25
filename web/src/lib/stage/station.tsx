@@ -3,10 +3,10 @@
 import React, { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { ContactShadows, Environment, Lightformer, OrbitControls, Sparkles } from "@react-three/drei";
-import gsap from "gsap";
-import { CanvasTexture, type Group, type Mesh } from "three";
+import { CanvasTexture, type Group, type Mesh, type SpotLight, type Vector3 } from "three";
 import { vocalEngine } from "@/lib/audio/engine";
 import { CastEnsemble } from "./cast";
+import { closedStage, REVEAL_SECONDS, stagingAt } from "./staging";
 import { THEME_PALETTES } from "./reveal";
 import {
   createBallastTextures,
@@ -20,6 +20,10 @@ interface StationSceneProps {
   actors: ActorState[];
   lighting: LightingTheme;
   revealed: boolean;
+  /** Seconds into the reveal, from the show transport. */
+  revealSeconds: () => number;
+  /** Replaces the Platform Zero ensemble, used by Studio. */
+  cast?: React.ReactNode;
   selectedActor: ActorId | null;
   activeCaptionActor: ActorId | null;
   reducedMotion: boolean;
@@ -135,6 +139,8 @@ export function StationScene({
   actors,
   lighting,
   revealed,
+  revealSeconds,
+  cast,
   selectedActor,
   activeCaptionActor,
   reducedMotion,
@@ -151,7 +157,12 @@ export function StationScene({
   const signalLampRef = useRef<Mesh>(null);
   const actorsRef = useRef<ActorState[]>(actors);
   const captionActorRef = useRef<ActorId | null>(activeCaptionActor);
-  const revealObj = useRef({ value: revealed ? 1 : 0 });
+  const stage = useRef(closedStage());
+  const trainFrontRef = useRef<Group>(null);
+  const trainRearRef = useRef<Group>(null);
+  const spotRef = useRef<SpotLight>(null);
+  const seen = useRef(false);
+  const castRef = useRef<Group>(null);
 
   const signTexture = useMemo(
     () => createSignTexture("प्लेटफ़ॉर्म ज़ीरो", "PLATFORM ZERO", "#FFCA58", "#15172B", "#15172B"),
@@ -200,32 +211,34 @@ export function StationScene({
     captionActorRef.current = activeCaptionActor;
   }, [activeCaptionActor]);
 
-  useEffect(() => {
-    if (reducedMotion) {
-      revealObj.current.value = revealed ? 1 : 0;
-      if (leftFacadeRef.current) leftFacadeRef.current.position.x = revealed ? -2.35 : 0;
-      if (rightFacadeRef.current) rightFacadeRef.current.position.x = revealed ? 2.35 : 0;
-      return;
-    }
-    const tween = gsap.to(revealObj.current, {
-      value: revealed ? 1 : 0,
-      duration: 1.05,
-      ease: "power3.inOut",
-      onUpdate: () => {
-        const v = revealObj.current.value;
-        if (leftFacadeRef.current) leftFacadeRef.current.position.x = -v * 2.35;
-        if (rightFacadeRef.current) rightFacadeRef.current.position.x = v * 2.35;
-      },
-    });
-    return () => {
-      tween.kill();
-    };
-  }, [revealed, reducedMotion]);
+  useFrame(({ clock, camera, size, controls }, delta) => {
+    const dt = Math.min(delta, 0.1);
+    onTickTransport(dt);
 
-  useFrame(({ clock }, delta) => {
-    onTickTransport(Math.min(delta, 0.1));
+    // The reveal runs on show time: pause freezes it, replay closes the set.
+    const since = revealed && reducedMotion ? REVEAL_SECONDS : revealSeconds();
+    const s = stagingAt(since, stage.current);
+    if (castRef.current) castRef.current.visible = s.open > 0.01;
+    if (leftFacadeRef.current) leftFacadeRef.current.position.x = -s.open * 2.35;
+    if (rightFacadeRef.current) rightFacadeRef.current.position.x = s.open * 2.35;
+    if (trainPropRef.current) trainPropRef.current.position.x = -2.5 + s.open * 1.5;
+    if (trainFrontRef.current) trainFrontRef.current.position.x = s.train * 0.52;
+    if (trainRearRef.current) trainRearRef.current.position.x = -s.train * 0.52;
+    if (spotRef.current) spotRef.current.intensity = palette.spotIntensity * (1 + 1.6 * s.spot * (1 - s.camera));
+
+    // Close on the station, then pull back to show who was making the noise. Afterwards the user owns the camera.
+    if (since < REVEAL_SECONDS || !seen.current) {
+      seen.current = since >= REVEAL_SECONDS;
+      const narrow = Math.min(1.75, Math.max(1, 1.5 / (size.width / size.height)));
+      const c = s.camera;
+      camera.position.set(0, 2.9 + c * 1.55, (9.4 + c * 2.9) * narrow);
+      camera.lookAt(0, 0.95 + c * 0.35, 0);
+      const orbit = controls as unknown as { target: Vector3; update(): void } | null;
+      orbit?.target?.set(0, 0.95 + c * 0.35, 0);
+    }
+
     const t = clock.getElapsedTime();
-    vocalEngine.sampleMouthLevels(actorsRef.current, captionActorRef.current, t);
+    if (!cast) vocalEngine.sampleMouthLevels(actorsRef.current, captionActorRef.current, t);
 
     const trainActor = actorsRef.current.find((a) => a.id === "train");
     const rainActor = actorsRef.current.find((a) => a.id === "rain");
@@ -302,6 +315,7 @@ export function StationScene({
       />
       <directionalLight position={[-6, 5, -5]} color={palette.rim} intensity={1.15} />
       <spotLight
+        ref={spotRef}
         position={[1.3, 6.8, 1.8]}
         angle={0.48}
         penumbra={0.7}
@@ -460,15 +474,14 @@ export function StationScene({
       ))}
 
       {/* Backstage cast ensemble revealed when the set splits */}
-      <CastEnsemble
+      {cast ?? <CastEnsemble
+        groupRef={castRef}
         actors={actors}
         selectedActor={selectedActor}
         onSelect={onSelectActor}
-        actorsRef={actorsRef}
-        captionActorRef={captionActorRef}
-        revealOffset={revealed ? 1 : 0}
+        stage={stage}
         reducedMotion={reducedMotion}
-      />
+      />}
 
       {/* LEFT HALF of front station set */}
       <group ref={leftFacadeRef}>
@@ -510,8 +523,9 @@ export function StationScene({
             onSelectActor("train");
           }}
         >
-          <mesh castShadow position={[0, 0.72, 0]}>
-            <boxGeometry args={[2.15, 0.88, 1.12]} />
+          <group ref={trainFrontRef}>
+          <mesh castShadow position={[0.54, 0.72, 0]}>
+            <boxGeometry args={[1.07, 0.88, 1.12]} />
             <meshPhysicalMaterial color="#D63642" roughness={0.26} metalness={0.18} clearcoat={0.9} clearcoatRoughness={0.14} />
           </mesh>
           {/* Boiler with brushed brass bands */}
@@ -534,24 +548,6 @@ export function StationScene({
             <coneGeometry args={[0.78, 2.0, 20, 1, true]} />
             <meshBasicMaterial color="#FFCA58" transparent opacity={0.07} depthWrite={false} />
           </mesh>
-          {/* Engine cab, glowing window & roof */}
-          <mesh castShadow position={[-0.55, 1.36, 0]}>
-            <boxGeometry args={[0.96, 0.7, 1.06]} />
-            <meshPhysicalMaterial color="#E8B84E" roughness={0.32} metalness={0.12} clearcoat={0.65} clearcoatRoughness={0.22} />
-          </mesh>
-          <mesh position={[-0.55, 1.4, 0.535]}>
-            <planeGeometry args={[0.48, 0.34]} />
-            <meshStandardMaterial color="#FFF1D6" emissive="#FFCA58" emissiveIntensity={0.85} />
-          </mesh>
-          {/* Steel wheel connecting rod */}
-          <mesh position={[0.06, 0.24, 0.69]}>
-            <boxGeometry args={[1.52, 0.06, 0.03]} />
-            <meshStandardMaterial color="#CBD2E0" metalness={0.92} roughness={0.24} />
-          </mesh>
-          <mesh castShadow position={[-0.55, 1.75, 0]}>
-            <boxGeometry args={[1.12, 0.1, 1.22]} />
-            <meshStandardMaterial color="#15172B" roughness={0.55} />
-          </mesh>
           {/* Chimney */}
           <mesh castShadow position={[1.02, 1.7, 0]}>
             <cylinderGeometry args={[0.18, 0.12, 0.46, 16]} />
@@ -570,7 +566,7 @@ export function StationScene({
             </mesh>
           ))}
           {/* Wheels with gold hubs */}
-          {[-0.65, 0.05, 0.78].map((wx, i) => (
+          {[0.32, 0.86].map((wx, i) => (
             <group key={i}>
               <mesh position={[wx, 0.28, 0.59]} rotation={[Math.PI / 2, 0, 0]}>
                 <cylinderGeometry args={[0.26, 0.26, 0.12, 18]} />
@@ -586,6 +582,48 @@ export function StationScene({
               </mesh>
             </group>
           ))}
+          </group>
+          <group ref={trainRearRef}>
+          <mesh castShadow position={[-0.54, 0.72, 0]}>
+            <boxGeometry args={[1.07, 0.88, 1.12]} />
+            <meshPhysicalMaterial color="#D63642" roughness={0.26} metalness={0.18} clearcoat={0.9} clearcoatRoughness={0.14} />
+          </mesh>
+          {/* Engine cab, glowing window & roof */}
+          <mesh castShadow position={[-0.55, 1.36, 0]}>
+            <boxGeometry args={[0.96, 0.7, 1.06]} />
+            <meshPhysicalMaterial color="#E8B84E" roughness={0.32} metalness={0.12} clearcoat={0.65} clearcoatRoughness={0.22} />
+          </mesh>
+          <mesh position={[-0.55, 1.4, 0.535]}>
+            <planeGeometry args={[0.48, 0.34]} />
+            <meshStandardMaterial color="#FFF1D6" emissive="#FFCA58" emissiveIntensity={0.85} />
+          </mesh>
+          {/* Steel wheel connecting rod */}
+          <mesh position={[-0.54, 0.24, 0.69]}>
+            <boxGeometry args={[0.8, 0.06, 0.03]} />
+            <meshStandardMaterial color="#CBD2E0" metalness={0.92} roughness={0.24} />
+          </mesh>
+          <mesh castShadow position={[-0.55, 1.75, 0]}>
+            <boxGeometry args={[1.12, 0.1, 1.22]} />
+            <meshStandardMaterial color="#15172B" roughness={0.55} />
+          </mesh>
+          {/* Wheels with gold hubs */}
+          {[-0.82, -0.26].map((wx, i) => (
+            <group key={i}>
+              <mesh position={[wx, 0.28, 0.59]} rotation={[Math.PI / 2, 0, 0]}>
+                <cylinderGeometry args={[0.26, 0.26, 0.12, 18]} />
+                <meshStandardMaterial color="#15172B" roughness={0.5} />
+              </mesh>
+              <mesh position={[wx, 0.28, 0.66]} rotation={[Math.PI / 2, 0, 0]}>
+                <cylinderGeometry args={[0.09, 0.09, 0.04, 12]} />
+                <meshStandardMaterial color="#FFCA58" metalness={0.6} roughness={0.3} />
+              </mesh>
+              <mesh position={[wx, 0.28, -0.59]} rotation={[Math.PI / 2, 0, 0]}>
+                <cylinderGeometry args={[0.26, 0.26, 0.12, 18]} />
+                <meshStandardMaterial color="#15172B" roughness={0.5} />
+              </mesh>
+            </group>
+          ))}
+          </group>
         </group>
 
         {/* Detailed Chai Stall with glowing sign & kulhads */}
@@ -741,12 +779,12 @@ export function StationScene({
         makeDefault
         enablePan={false}
         minDistance={6.8}
-        maxDistance={15.5}
+        maxDistance={22}
         minPolarAngle={Math.PI / 5}
         maxPolarAngle={Math.PI / 2.2}
         minAzimuthAngle={-Math.PI / 3}
         maxAzimuthAngle={Math.PI / 3}
-        target={[0, 0.85, 0]}
+        target={[0, 1.3, 0]}
       />
     </>
   );

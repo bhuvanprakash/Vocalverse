@@ -205,11 +205,18 @@ export function validateDirectorPatch(input: unknown, expectedMinRevision = 0): 
  * requests like "Make it horror but keep the train cheerful" always preserve
  * the cheerful train override.
  */
-export function applyDirectorPatch(actors: readonly ActorState[], patch: DirectorPatch): ActorState[] {
-  const defaults = GENRE_DEFAULTS[patch.genre] ?? [];
+export function applyDirectorPatch(
+  actors: readonly ActorState[],
+  patch: DirectorPatch,
+  currentGenre?: Genre
+): ActorState[] {
+  // Refining the current genre must not re-cast anyone the direction did not mention.
+  // A new genre (or a preset button) starts from neutral so old genre effects do not leak through.
+  const recast = patch.genre !== currentGenre || patch.origin === "local-preset";
+  const defaults = recast ? [...GENRE_DEFAULTS.default, ...GENRE_DEFAULTS[patch.genre]] : [];
   const merged = new Map<ActorId, DirectorChange>();
   for (const def of defaults) {
-    merged.set(def.id, { ...def });
+    merged.set(def.id, { ...merged.get(def.id), ...def });
   }
   for (const exc of patch.changes) {
     merged.set(exc.id, { ...(merged.get(exc.id) ?? { id: exc.id }), ...exc });
@@ -231,6 +238,57 @@ export function applyDirectorPatch(actors: readonly ActorState[], patch: Directo
   });
 }
 
+export type MixRow = Pick<ActorState, "id" | "role" | "gain" | "pan" | "rate" | "density" | "mute" | "solo">;
+
+const ACTOR_WORDS: Record<ActorId, RegExp> = {
+  train: /\b(train|engine)\b|ट्रेन|रेल/,
+  rain: /\brain|\bbaarish\b|बारिश/,
+  bell: /\bbell|घंटी/,
+  pigeon: /\bpigeon|\bkabootar\b|कबूतर/,
+  steps: /\b(foot)?steps\b|कदम/,
+  thunder: /\bthunder|बादल/,
+  clock: new RegExp("\\bclock|घड़ी".normalize("NFC")),
+  wind: /\bwind\b|हवा/,
+  chai: /\b(chai|tea)\b|चाय/,
+  announcer: /\bannounce|\bstation master\b|अनाउंसर/,
+};
+
+const nfc = (source: string) => new RegExp(source.normalize("NFC"));
+const INTENTS: [RegExp, (now: MixRow | undefined) => Omit<DirectorChange, "id">][] = [
+  [nfc("\\b(unmute|bring back)\\b|वापस"), () => ({ mute: false })],
+  [nfc("\\b(mute|remove|silence)\\b|चुप|बंद"), () => ({ mute: true, solo: false })],
+  [nfc("\\b(solo|only)\\b|सिर्फ|केवल"), () => ({ solo: true, mute: false })],
+  [nfc("\\b(louder|heavier|turn up)\\b|तेज़|तेज|ज़ोर"), (n) => ({ gain: Math.min(1, (n?.gain ?? 0.5) + 0.25), mute: false })],
+  [nfc("\\b(quieter|softer|turn down)\\b|धीम|धीरे|कम कर"), (n) => ({ gain: Math.max(0.08, (n?.gain ?? 0.5) - 0.2) })],
+  [nfc("\\bfaster\\b|जल्दी"), (n) => ({ rate: Math.min(2, (n?.rate ?? 1) + 0.2) })],
+  [nfc("\\bslower\\b"), (n) => ({ rate: Math.max(0.5, (n?.rate ?? 1) - 0.2) })],
+  [nfc("\\b(sad|sadder|melancholy)\\b|उदास|दुखी"), () => ({ role: "melancholy", rate: 0.84 })],
+  [nfc("\\b(happy|cheerful)\\b|खुश"), () => ({ role: "cheerful", rate: 1.08, processed: false })],
+  [nfc("\\b(scared|afraid|frightened|panicked)\\b|डर"), () => ({ role: "panicked", rate: 1.15 })],
+  [nfc("\\b(tired|sleepy|exhausted)\\b|थक"), () => ({ role: "exhausted", rate: 0.78 })],
+  [nfc("\\bwhisper"), () => ({ role: "whispering", gain: 0.3, rate: 0.9 })],
+  [nfc("\\b(opera|diva)\\b"), () => ({ role: "opera diva", gain: 0.6, rate: 0.85 })],
+  [nfc("\\bleft\\b|बाएँ|बाएं"), () => ({ pan: -0.8 })],
+  [nfc("\\bright\\b|दाएँ|दाएं"), () => ({ pan: 0.8 })],
+];
+
+/** "<actor> <change>" per clause, relative to the current mix. */
+function matchActorClauses(text: string, mix: readonly MixRow[]): DirectorChange[] {
+  const out: DirectorChange[] = [];
+  for (const clause of text.split(/[,.;।]|\b(?:and|but|then)\b|\s(?:और|लेकिन)\s/)) {
+    for (const id of ACTOR_IDS) {
+      if (!ACTOR_WORDS[id].test(clause)) continue;
+      const now = mix.find((row) => row.id === id);
+      const change = INTENTS.filter(([re]) => re.test(clause)).reduce<DirectorChange>(
+        (acc, [, make]) => ({ ...acc, ...make(now) }),
+        { id }
+      );
+      if (Object.keys(change).length > 1) out.push(change);
+    }
+  }
+  return out;
+}
+
 /**
  * Deterministic offline matcher for documented commands.
  * Always marks unsupported free text honestly instead of faking an LLM call.
@@ -238,9 +296,10 @@ export function applyDirectorPatch(actors: readonly ActorState[], patch: Directo
 export function matchLocalCommand(
   command: string,
   nextRevision: number,
-  currentGenre: Genre = "default"
+  currentGenre: Genre = "default",
+  mix: readonly MixRow[] = []
 ): DirectorPatch {
-  const text = command.trim().toLowerCase();
+  const text = command.trim().toLowerCase().normalize("NFC");
   let genre: Genre = currentGenre;
   if (/\bhorror|scary|spooky|ghost|creepy\b/.test(text)) genre = "horror";
   else if (/\bcomedy|funny|silly|goofy|comic\b/.test(text)) genre = "comedy";
@@ -248,9 +307,10 @@ export function matchLocalCommand(
   else if (/\bsci[- ]?fi|science fiction|space|orbit|saturn|future\b/.test(text)) genre = "scifi";
   else if (/\bdetective|noir|mystery|crime|investigat\b/.test(text)) genre = "detective";
   else if (/\bchaos|chaotic|wild|crazy|mayhem\b/.test(text)) genre = "chaos";
+  const genreNamed = genre !== "default" && new RegExp(genre).test(text);
 
-  const exceptions: DirectorChange[] = [];
-  if (/heav(y|ier).{0,16}rain|rain.{0,16}heav|rainfall/.test(text)) {
+  const exceptions: DirectorChange[] = matchActorClauses(text, mix);
+  if (/heav(y|ier).{0,16}\brain|\brain.{0,16}heav|\brainfall/.test(text)) {
     exceptions.push({ id: "rain", role: "melancholy", gain: 0.86, density: 1.85, processed: true });
   }
   if (/remove.{0,20}crowd|no crowd|quiet crowd|empty (station|platform)|quiet platform/.test(text)) {
@@ -272,7 +332,7 @@ export function matchLocalCommand(
   if (/loud(er)? chai|chai stall/.test(text)) {
     exceptions.push({ id: "chai", mute: false, gain: 0.78, role: "heckling" });
   }
-  if (/soft rain/.test(text) && !/heav(y|ier).{0,16}rain/.test(text)) {
+  if (/soft rain/.test(text) && !/heav(y|ier).{0,16}\brain/.test(text)) {
     exceptions.push({ id: "rain", gain: 0.32, density: 0.85, role: "whispering" });
   }
   if (/announcer.{0,24}theatrical|teacher/.test(text)) {
@@ -293,25 +353,18 @@ export function matchLocalCommand(
   if (/thunder.*stage fright|shy.*thunder|thunder.*shy/.test(text)) {
     exceptions.push({ id: "thunder", role: "stage fright", gain: 0.18, rate: 1.12 });
   }
-  if (/solo.*rain|only.*rain/.test(text)) {
-    exceptions.push({ id: "rain", solo: true, mute: false, gain: 0.75 });
-  }
-  if (/mute.*train/.test(text)) {
-    exceptions.push({ id: "train", mute: true });
-  }
-  if (/unmute.*train/.test(text)) {
-    exceptions.push({ id: "train", mute: false });
-  }
-
-  const matched = genre !== "default" || exceptions.length > 0;
+  const byActor = new Map<ActorId, DirectorChange>();
+  for (const ch of exceptions) byActor.set(ch.id, { ...byActor.get(ch.id), ...ch });
+  const changes = [...byActor.values()];
+  const matched = genre !== currentGenre || genreNamed || changes.length > 0;
   return {
     revision: nextRevision,
     genre,
     lighting: GENRE_LIGHTING[genre],
     summary: matched
-      ? `Local rule match: ${genre}${exceptions.length ? ` + ${exceptions.length} exception(s)` : ""}`
+      ? `Local rule match: ${genre}${changes.length ? ` + ${changes.length} actor change(s)` : ""}`
       : "No local rule matched.",
-    changes: exceptions,
+    changes,
     origin: "local-match",
     unsupportedNote: matched
       ? undefined
