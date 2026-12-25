@@ -235,17 +235,52 @@ export function applyDirectorPatch(actors: readonly ActorState[], patch: Directo
  * Deterministic offline matcher for documented commands.
  * Always marks unsupported free text honestly instead of faking an LLM call.
  */
-export function matchLocalCommand(command: string, nextRevision: number): DirectorPatch {
+export function matchLocalCommand(
+  command: string,
+  nextRevision: number,
+  currentGenre: Genre = "default"
+): DirectorPatch {
   const text = command.trim().toLowerCase();
-  let genre: Genre = "default";
+  let genre: Genre = currentGenre;
   if (/\bhorror|scary|spooky|ghost|creepy\b/.test(text)) genre = "horror";
   else if (/\bcomedy|funny|silly|goofy|comic\b/.test(text)) genre = "comedy";
-  else if (/\bdrama|dramatic|tragic|soap|emotional\b/.test(text)) genre = "drama";
+  else if (/\bdrama|dramatic|tragic|soap|emotional|intense\b/.test(text)) genre = "drama";
   else if (/\bsci[- ]?fi|science fiction|space|orbit|saturn|future\b/.test(text)) genre = "scifi";
   else if (/\bdetective|noir|mystery|crime|investigat\b/.test(text)) genre = "detective";
   else if (/\bchaos|chaotic|wild|crazy|mayhem\b/.test(text)) genre = "chaos";
 
   const exceptions: DirectorChange[] = [];
+  if (/heav(y|ier).{0,16}rain|rain.{0,16}heav|rainfall/.test(text)) {
+    exceptions.push({ id: "rain", role: "melancholy", gain: 0.86, density: 1.85, processed: true });
+  }
+  if (/remove.{0,20}crowd|no crowd|quiet crowd|empty (station|platform)|quiet platform/.test(text)) {
+    exceptions.push({ id: "chai", mute: true, gain: 0.05 });
+    exceptions.push({ id: "steps", mute: true, gain: 0.05 });
+  }
+  if (/announcer.{0,24}(fright|scared|afraid|fear|panic)|frightened announcer/.test(text)) {
+    exceptions.push({ id: "announcer", role: "panicked", gain: 0.88, rate: 1.12 });
+  }
+  if (/train.{0,40}(distance|distant|approach)|distant.{0,20}train/.test(text)) {
+    exceptions.push({ id: "train", role: "distant", gain: 0.38, pan: 0.55, rate: 0.92, density: 0.7 });
+  }
+  if (/distant thunder|thunder.{0,16}distant/.test(text)) {
+    exceptions.push({ id: "thunder", role: "distant", gain: 0.34, pan: -0.4, rate: 0.7, processed: true });
+  }
+  if (/mute.{0,12}wind|no wind/.test(text)) {
+    exceptions.push({ id: "wind", mute: true, gain: 0.04 });
+  }
+  if (/loud(er)? chai|chai stall/.test(text)) {
+    exceptions.push({ id: "chai", mute: false, gain: 0.78, role: "heckling" });
+  }
+  if (/soft rain/.test(text) && !/heav(y|ier).{0,16}rain/.test(text)) {
+    exceptions.push({ id: "rain", gain: 0.32, density: 0.85, role: "whispering" });
+  }
+  if (/announcer.{0,24}theatrical|teacher/.test(text)) {
+    exceptions.push({ id: "announcer", role: "theatrical", gain: 0.84, rate: 0.9 });
+  }
+  if (/\bnight\b|monsoon/.test(text) && genre === "default") {
+    genre = "horror";
+  }
   if (/train.*cheerful|cheerful.*train/.test(text)) {
     exceptions.push({ id: "train", role: "cheerful", gain: 0.72, rate: 1.08, processed: false });
   }

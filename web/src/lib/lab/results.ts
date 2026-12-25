@@ -94,6 +94,39 @@ export function computeLabSummary(trials: readonly LabTrial[]): LabSummary {
   };
 }
 
+export function buildResearchReport(trials: readonly LabTrial[]): {
+  generatedAt: string;
+  product: string;
+  track: string;
+  suites: {
+    blindListening: LabSummary;
+    personalityPreservation: string;
+    vocalFoley: string;
+    multilingualExpression: string;
+    pronunciationFailures: string;
+  };
+  fabricatedVotes: number;
+} {
+  const blind = computeLabSummary(trials);
+  const empty = blind.totalAnswered === 0;
+  const pending = "No verified clips in this environment. Suite stays empty instead of inventing scores.";
+  return {
+    generatedAt: new Date().toISOString(),
+    product: "VOCALVERSE",
+    track: "Beta Testers",
+    suites: {
+      blindListening: blind,
+      personalityPreservation: empty
+        ? pending
+        : "Redirects reuse the same actor ids; compare roles before/after patches in exported recipes.",
+      vocalFoley: empty ? pending : "Foley trials only; speech controls excluded from this matrix.",
+      multilingualExpression: empty ? pending : "Record language tags from approved takes when live auditions exist.",
+      pronunciationFailures: empty ? pending : "Copy failure notes from tools/audition.py logs. Do not hide retries.",
+    },
+    fabricatedVotes: 0,
+  };
+}
+
 export function trialsToCsv(trials: readonly LabTrial[]): string {
   const header = "id,takeId,processing,target,guess,correct,timestamp";
   const rows = trials

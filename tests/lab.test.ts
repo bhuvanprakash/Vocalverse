@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildBlindTrials, computeLabSummary, recordTrialVote, trialsToCsv } from "../web/src/lib/lab/results.ts";
+import { buildBlindTrials, buildResearchReport, computeLabSummary, recordTrialVote, trialsToCsv } from "../web/src/lib/lab/results.ts";
 import type { TakeEntry } from "../web/src/lib/types.ts";
 
 const sampleTakes: TakeEntry[] = [
@@ -24,4 +24,11 @@ test("blind trials include only foley, 4 choices including target, and one vote 
   assert.equal(summary.totalAnswered, 1);
   assert.equal(summary.accuracy, 1);
   assert.match(trialsToCsv([revoted]), /true/);
+});
+
+test("research report never fabricates votes when the lab is empty", () => {
+  const report = buildResearchReport([]);
+  assert.equal(report.fabricatedVotes, 0);
+  assert.equal(report.suites.blindListening.totalAnswered, 0);
+  assert.match(report.suites.vocalFoley, /empty/i);
 });

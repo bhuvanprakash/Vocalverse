@@ -33,6 +33,33 @@ test("validator rejects extra keys, stale revisions, unknown actors and out-of-r
   assert.equal(validateDirectorPatch({ revision: 2, genre: "horror", changes: [{ id: "train", gain: 99 }] }, 1).ok, false);
 });
 
+test("studio brief maps rainfall, distant train and drama without inventing a child actor", () => {
+  const patch = matchLocalCommand(
+    "A railway station in India, 1998. Heavy rainfall. A little girl is waiting for her father. A train approaches from the distance. Make it emotionally intense.",
+    1
+  );
+  assert.equal(patch.genre, "drama");
+  const rain = patch.changes.find((c) => c.id === "rain");
+  const train = patch.changes.find((c) => c.id === "train");
+  assert.ok(rain && (rain.density ?? 0) > 1);
+  assert.equal(train?.role, "distant");
+  assert.equal(patch.changes.some((c) => String(c.id) === "girl"), false);
+});
+
+test("production redirect keeps genre, heavies rain, mutes crowd, panics announcer", () => {
+  const patch = matchLocalCommand(
+    "Make the rain heavier, remove the crowd, and make the announcer sound frightened.",
+    4,
+    "drama"
+  );
+  assert.equal(patch.genre, "drama");
+  const next = applyDirectorPatch(baseActors, patch);
+  assert.ok((next.find((a) => a.id === "rain")?.density ?? 0) > 1.2);
+  assert.equal(next.find((a) => a.id === "chai")?.mute, true);
+  assert.equal(next.find((a) => a.id === "steps")?.mute, true);
+  assert.equal(next.find((a) => a.id === "announcer")?.role, "panicked");
+});
+
 test("history stack undoes snapshots cleanly", () => {
   const h = new HistoryStack<string>(2);
   h.push("a");

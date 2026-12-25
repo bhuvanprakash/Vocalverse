@@ -50,7 +50,7 @@ export function Director({
         body: JSON.stringify({ command: trimmed, revision }),
       });
       if (!res.ok) {
-        onApplyPatch(matchLocalCommand(trimmed, revision + 1));
+        onApplyPatch(matchLocalCommand(trimmed, revision + 1, genre));
         return;
       }
       const json = await res.json();
@@ -59,12 +59,12 @@ export function Director({
         onApplyPatch(validated.patch);
       } else {
         onApplyPatch({
-          ...matchLocalCommand(trimmed, revision + 1),
+          ...matchLocalCommand(trimmed, revision + 1, genre),
           unsupportedNote: `Server patch rejected (${validated.error}); applied local rule matcher.`,
         });
       }
     } catch {
-      onApplyPatch(matchLocalCommand(trimmed, revision + 1));
+      onApplyPatch(matchLocalCommand(trimmed, revision + 1, genre));
     } finally {
       setBusy(false);
       setCommand("");

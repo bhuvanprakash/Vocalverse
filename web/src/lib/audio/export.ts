@@ -14,11 +14,12 @@ export function buildSceneRecipe(
   genre: Genre,
   lighting: LightingTheme,
   mode: string,
-  actors: readonly ActorState[]
+  actors: readonly ActorState[],
+  title = "Platform Zero"
 ): SceneRecipe {
   return {
     version: 1,
-    title: "Platform Zero",
+    title,
     genre,
     lighting,
     exportedAt: new Date().toISOString(),

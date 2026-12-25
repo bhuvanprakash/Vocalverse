@@ -4,7 +4,7 @@ import { ALLOWED_ROLES } from "@/lib/director/plan";
 
 export const DirectRequestSchema = z
   .object({
-    command: z.string().trim().min(1).max(320),
+    command: z.string().trim().min(1).max(800),
     revision: z.number().int().min(0).max(100000),
   })
   .strict();
