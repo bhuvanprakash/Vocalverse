@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" role="img" aria-label="Platform Zero cutaway theatre illustration">
+  <rect width="960" height="540" fill="#15172B"/>
+  <ellipse cx="480" cy="450" rx="400" ry="44" fill="#242742"/>
+  <!-- Curtains -->
+  <rect x="0" y="0" width="76" height="540" fill="#8F1D2C"/>
+  <rect x="884" y="0" width="76" height="540" fill="#8F1D2C"/>
+  <!-- Striped Awning -->
+  <g transform="translate(240 120)">
+    <rect x="0" y="0" width="60" height="32" fill="#E4414C"/>
+    <rect x="60" y="0" width="60" height="32" fill="#FFF1D6"/>
+    <rect x="120" y="0" width="60" height="32" fill="#E4414C"/>
+    <rect x="180" y="0" width="60" height="32" fill="#FFF1D6"/>
+    <rect x="240" y="0" width="60" height="32" fill="#E4414C"/>
+    <rect x="300" y="0" width="60" height="32" fill="#FFF1D6"/>
+    <rect x="360" y="0" width="60" height="32" fill="#E4414C"/>
+    <rect x="420" y="0" width="60" height="32" fill="#FFF1D6"/>
+  </g>
+  <!-- Sign board -->
+  <rect x="355" y="176" width="250" height="62" rx="8" fill="#FFCA58" stroke="#15172B" stroke-width="5"/>
+  <text x="480" y="203" font-family="sans-serif" font-size="18" font-weight="800" fill="#15172B" text-anchor="middle">प्लेटफ़ॉर्म ज़ीरो</text>
+  <text x="480" y="226" font-family="sans-serif" font-size="14" font-weight="800" fill="#15172B" text-anchor="middle" letter-spacing="2">PLATFORM ZERO</text>
+  <!-- Train engine -->
+  <g transform="translate(150 280)">
+    <rect x="0" y="40" width="200" height="90" rx="12" fill="#E4414C"/>
+    <rect x="12" y="-12" width="76" height="58" rx="8" fill="#FFCA58"/>
+    <rect x="160" y="-4" width="24" height="44" fill="#15172B"/>
+    <circle cx="44" cy="136" r="22" fill="#15172B"/>
+    <circle cx="106" cy="136" r="22" fill="#15172B"/>
+    <circle cx="168" cy="136" r="22" fill="#15172B"/>
+  </g>
+  <!-- Exhausted voice actor behind mic -->
+  <g transform="translate(460 285)">
+    <ellipse cx="20" cy="110" rx="28" ry="42" fill="#9B78FF"/>
+    <circle cx="20" cy="48" r="22" fill="#FFE2C2"/>
+    <rect x="10" y="54" width="20" height="8" rx="4" fill="#E4414C"/>
+    <rect x="52" y="58" width="6" height="82" fill="#C8CBD9"/>
+    <circle cx="55" cy="54" r="10" fill="#FFCA58"/>
+  </g>
+  <!-- Pigeon in spotlight -->
+  <g transform="translate(650 305)">
+    <ellipse cx="20" cy="90" rx="22" ry="32" fill="#54D6A5"/>
+    <circle cx="20" cy="42" r="18" fill="#FFE2C2"/>
+    <polygon points="10,28 30,28 20,10" fill="#FFCA58"/>
+  </g>
+</svg>

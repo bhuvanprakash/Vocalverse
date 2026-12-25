@@ -1,0 +1,189 @@
+"use client";
+
+import React, { useCallback, useEffect } from "react";
+import Link from "next/link";
+import { FlaskConical, Subtitles } from "lucide-react";
+import { Prologue } from "@/lib/components/Prologue";
+import { Stage } from "@/lib/components/Stage";
+import { Mixer } from "@/lib/components/Mixer";
+import { CastCard } from "@/lib/components/CastCard";
+import { Director } from "@/lib/components/Director";
+import { vocalEngine } from "@/lib/audio/engine";
+import { TAKES_MANIFEST, transport, useShowStore } from "@/lib/store/show";
+
+export default function HomePage() {
+  const state = useShowStore();
+  const missingCount = Math.max(0, state.actors.length - TAKES_MANIFEST.approved.length);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    state.setReducedMotion(mq.matches);
+    const listener = (ev: MediaQueryListEvent) => state.setReducedMotion(ev.matches);
+    mq.addEventListener("change", listener);
+    return () => {
+      mq.removeEventListener("change", listener);
+      vocalEngine.dispose();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleEnter = useCallback(async () => {
+    const unlocked = await vocalEngine.unlock();
+    state.setAudioUnlocked(unlocked);
+    if (TAKES_MANIFEST.approved.length > 0) {
+      await Promise.all(
+        TAKES_MANIFEST.approved.map((take) => vocalEngine.loadBuffer(take.id, take.url))
+      );
+      for (const take of TAKES_MANIFEST.approved) {
+        const actor = state.actors.find((a) => a.id === take.actor);
+        if (actor && take.kind === "foley") {
+          vocalEngine.playActor(take.actor, take.id, true, actor.rate);
+        }
+      }
+    }
+    vocalEngine.syncMix(state.actors);
+    transport.enter();
+    state.syncTransport(transport.snapshot());
+  }, [state]);
+
+  const handleSkipToStage = useCallback(() => {
+    transport.enter();
+    transport.reveal();
+    state.syncTransport(transport.snapshot());
+  }, [state]);
+
+  const handleTick = useCallback(
+    (dt: number) => {
+      const snap = transport.tick(dt);
+      state.syncTransport(snap);
+    },
+    [state]
+  );
+
+  const selected = state.actors.find((a) => a.id === state.selectedActor) ?? null;
+
+  return (
+    <main className="relative h-screen w-screen overflow-hidden bg-[#15172B] text-[#FFF1D6]">
+      {state.act === "blackout" && (
+        <Prologue
+          mode={state.mode}
+          captionsEnabled={state.captionsEnabled}
+          masterVolume={state.masterVolume}
+          missingCount={missingCount}
+          onToggleCaptions={() => state.setCaptionsEnabled(!state.captionsEnabled)}
+          onVolumeChange={(v) => state.setMasterVolume(v)}
+          onEnter={handleEnter}
+          onSkipToStage={handleSkipToStage}
+        />
+      )}
+
+      {/* Minimal top theatre bar */}
+      <header className="absolute top-0 inset-x-0 z-30 flex items-center justify-between px-4 py-3 pointer-events-none">
+        <div className="pointer-events-auto flex items-center gap-2.5">
+          <span className="rounded-full bg-[#15172B]/90 border border-[#FFCA58]/35 px-3 py-1 text-[11px] font-black uppercase tracking-[0.2em] text-[#FFCA58]">
+            Vocalverse
+          </span>
+          <span className="hidden sm:inline rounded-full bg-[#15172B]/80 border border-[#9B78FF]/35 px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest text-[#9B78FF]">
+            {state.mode === "rehearsal" ? "Silent rehearsal" : state.mode}
+          </span>
+        </div>
+
+        <nav className="pointer-events-auto flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => state.setCaptionsEnabled(!state.captionsEnabled)}
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#FFF1D6]/25 bg-[#15172B]/90 px-3 py-2 text-xs font-bold text-[#FFF1D6] hover:border-[#54D6A5]"
+            aria-pressed={state.captionsEnabled}
+            aria-label="Toggle captions"
+          >
+            <Subtitles className="w-3.5 h-3.5 text-[#54D6A5]" aria-hidden="true" />
+            <span className="hidden sm:inline">CC</span>
+          </button>
+
+          <Link
+            href="/lab"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#FFF1D6]/25 bg-[#15172B]/90 px-3 py-2 text-xs font-bold text-[#FFF1D6] hover:border-[#9B78FF]"
+          >
+            <FlaskConical className="w-3.5 h-3.5 text-[#9B78FF]" aria-hidden="true" />
+            <span className="hidden sm:inline">Lab</span>
+          </Link>
+
+          <Mixer
+            open={state.mixerOpen}
+            actors={state.actors}
+            selectedActor={state.selectedActor}
+            onToggleOpen={() => state.setMixerOpen(!state.mixerOpen)}
+            onSelect={(id) => state.setSelectedActor(id)}
+            onUpdate={(id, partial) => state.updateActor(id, partial)}
+            onSolo={(id) => state.soloActor(id)}
+            onMute={(id) => state.muteActor(id)}
+            onReset={() => state.resetActors()}
+            onLocalImport={(id, url, key) => state.setActorLocalTake(id, url, key)}
+          />
+        </nav>
+      </header>
+
+      <Stage
+        act={state.act}
+        playing={state.playing}
+        paused={state.paused}
+        revealed={state.revealed}
+        lighting={state.lighting}
+        actors={state.actors}
+        selectedActor={state.selectedActor}
+        activeCaptionActor={state.activeCaptionActor}
+        activeCaptionLabel={state.activeCaptionLabel}
+        activeCaptionText={state.activeCaptionText}
+        captionsEnabled={state.captionsEnabled}
+        reducedMotion={state.reducedMotion}
+        onSelectActor={(id) => state.setSelectedActor(id)}
+        onTickTransport={handleTick}
+        onReveal={() => {
+          transport.reveal();
+          state.syncTransport(transport.snapshot());
+        }}
+        onSkipToStrike={() => {
+          transport.skipToStrike();
+          state.syncTransport(transport.snapshot());
+        }}
+        onPauseToggle={() => {
+          if (state.paused || !state.playing) transport.resume();
+          else transport.pause();
+          state.syncTransport(transport.snapshot());
+        }}
+        onReplay={() => {
+          transport.replay();
+          state.syncTransport(transport.snapshot());
+        }}
+      />
+
+      {state.revealed && (
+        <Director
+          genre={state.genre}
+          lighting={state.lighting}
+          mode={state.mode}
+          revision={state.revision}
+          actors={state.actors}
+          canUndo={state.canUndo}
+          statusMessage={state.statusMessage}
+          onApplyPatch={(patch) => state.applyPatch(patch)}
+          onUndo={() => state.undo()}
+          onStatus={(msg) => state.setStatusMessage(msg)}
+        />
+      )}
+
+      {state.revealed && (
+        <CastCard
+          actor={selected}
+          onClose={() => state.setSelectedActor(null)}
+          onSolo={() => selected && state.soloActor(selected.id)}
+          onMute={() => selected && state.muteActor(selected.id)}
+          onToggleProcessed={() =>
+            selected && state.updateActor(selected.id, { processed: !selected.processed })
+          }
+          onRoleChange={(role) => selected && state.updateActor(selected.id, { role })}
+        />
+      )}
+    </main>
+  );
+}

@@ -1,0 +1,23 @@
+@import "tailwindcss";
+
+:root {
+  --vv-midnight: #15172B;
+  --vv-red: #E4414C;
+  --vv-ivory: #FFF1D6;
+  --vv-lavender: #9B78FF;
+  --vv-gold: #FFCA58;
+  --vv-mint: #54D6A5;
+}
+
+html,
+body {
+  height: 100%;
+  background: var(--vv-midnight);
+  color: var(--vv-ivory);
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  overflow-x: hidden;
+}
+
+button {
+  cursor: pointer;
+}
