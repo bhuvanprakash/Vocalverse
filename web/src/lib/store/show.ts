@@ -1,0 +1,235 @@
+import { create } from "zustand";
+import sceneSeed from "@content/platform-zero.json";
+import takesSeed from "@content/takes.json";
+import { TransportMachine } from "@/lib/audio/transport";
+import { vocalEngine } from "@/lib/audio/engine";
+import { HistoryStack } from "@/lib/director/history";
+import { applyDirectorPatch, GENRE_LIGHTING } from "@/lib/director/plan";
+import type {
+  ActorId,
+  ActorState,
+  AppMode,
+  DirectorPatch,
+  Genre,
+  LightingTheme,
+  PlatformZeroScene,
+  ShowAct,
+  TakesManifest,
+  TransportSnapshot,
+} from "@/lib/types";
+
+export const PLATFORM_ZERO = sceneSeed as PlatformZeroScene;
+export const TAKES_MANIFEST = takesSeed as TakesManifest;
+
+interface SnapshotState {
+  actors: ActorState[];
+  genre: Genre;
+  lighting: LightingTheme;
+  revision: number;
+}
+
+const history = new HistoryStack<SnapshotState>(30);
+export const transport = new TransportMachine(PLATFORM_ZERO);
+
+function makeInitialActors(): ActorState[] {
+  const hasApproved = TAKES_MANIFEST.approved.length > 0;
+  return PLATFORM_ZERO.actors.map((seed) => {
+    const match = TAKES_MANIFEST.approved.find((t) => t.actor === seed.id);
+    return {
+      ...seed,
+      rate: 1,
+      density: 1,
+      role: "default",
+      processed: false,
+      source: match ? "approved" : hasApproved ? "approved" : "rehearsal",
+      takeUrl: match?.url,
+    };
+  });
+}
+
+export interface ShowStore {
+  mode: AppMode;
+  act: ShowAct;
+  playing: boolean;
+  paused: boolean;
+  revealed: boolean;
+  splitProgress: number;
+  captionsEnabled: boolean;
+  masterVolume: number;
+  selectedActor: ActorId | null;
+  genre: Genre;
+  lighting: LightingTheme;
+  revision: number;
+  actors: ActorState[];
+  statusMessage: string | null;
+  lastPatchOrigin: string | null;
+  canUndo: boolean;
+  mixerOpen: boolean;
+  audioUnlocked: boolean;
+  reducedMotion: boolean;
+  activeCaptionText: string | null;
+  activeCaptionLabel: string | null;
+  activeCaptionActor: ActorId | null;
+  elapsed: number;
+
+  syncTransport: (snap: TransportSnapshot) => void;
+  setMasterVolume: (vol: number) => void;
+  setCaptionsEnabled: (on: boolean) => void;
+  setMixerOpen: (open: boolean) => void;
+  setSelectedActor: (id: ActorId | null) => void;
+  setAudioUnlocked: (unlocked: boolean) => void;
+  setReducedMotion: (rm: boolean) => void;
+  setStatusMessage: (msg: string | null) => void;
+  updateActor: (id: ActorId, partial: Partial<ActorState>) => void;
+  soloActor: (id: ActorId) => void;
+  muteActor: (id: ActorId) => void;
+  resetActors: () => void;
+  applyPatch: (patch: DirectorPatch) => void;
+  undo: () => void;
+  setActorLocalTake: (id: ActorId, url: string, key: string) => void;
+}
+
+export const useShowStore = create<ShowStore>((set, get) => ({
+  mode: TAKES_MANIFEST.approved.length > 0 ? "approved" : "rehearsal",
+  act: "blackout",
+  playing: false,
+  paused: false,
+  revealed: false,
+  splitProgress: 0,
+  captionsEnabled: true,
+  masterVolume: 0.85,
+  selectedActor: null,
+  genre: "default",
+  lighting: "warm-platform",
+  revision: 1,
+  actors: makeInitialActors(),
+  statusMessage: null,
+  lastPatchOrigin: null,
+  canUndo: false,
+  mixerOpen: false,
+  audioUnlocked: false,
+  reducedMotion: false,
+  activeCaptionText: null,
+  activeCaptionLabel: null,
+  activeCaptionActor: null,
+  elapsed: 0,
+
+  syncTransport: (snap) => {
+    const prev = get();
+    const caption = snap.activeCaption;
+    if (
+      prev.act === snap.act &&
+      prev.playing === snap.playing &&
+      prev.paused === snap.paused &&
+      prev.revealed === snap.revealed &&
+      Math.abs(prev.splitProgress - snap.splitProgress) < 0.01 &&
+      prev.activeCaptionText === (caption?.text ?? null) &&
+      Math.floor(prev.elapsed * 4) === Math.floor(snap.elapsed * 4)
+    ) {
+      return;
+    }
+    set({
+      act: snap.act,
+      playing: snap.playing,
+      paused: snap.paused,
+      revealed: snap.revealed,
+      splitProgress: snap.splitProgress,
+      elapsed: snap.elapsed,
+      activeCaptionText: caption?.text ?? null,
+      activeCaptionLabel: caption?.label ?? null,
+      activeCaptionActor: caption?.actor ?? null,
+    });
+  },
+
+  setMasterVolume: (vol) => {
+    vocalEngine.setMasterVolume(vol);
+    set({ masterVolume: vol });
+  },
+
+  setCaptionsEnabled: (on) => set({ captionsEnabled: on }),
+  setMixerOpen: (open) => set({ mixerOpen: open }),
+  setSelectedActor: (id) => set({ selectedActor: id }),
+  setAudioUnlocked: (unlocked) => set({ audioUnlocked: unlocked }),
+  setReducedMotion: (rm) => set({ reducedMotion: rm }),
+  setStatusMessage: (msg) => set({ statusMessage: msg }),
+
+  updateActor: (id, partial) => {
+    const next = get().actors.map((a) => (a.id === id ? { ...a, ...partial } : a));
+    vocalEngine.syncMix(next, get().activeCaptionActor);
+    set({ actors: next });
+  },
+
+  soloActor: (id) => {
+    const cur = get().actors;
+    const target = cur.find((a) => a.id === id);
+    const nextSolo = !(target?.solo ?? false);
+    const next = cur.map((a) => (a.id === id ? { ...a, solo: nextSolo, mute: nextSolo ? false : a.mute } : a));
+    vocalEngine.syncMix(next, get().activeCaptionActor);
+    set({ actors: next });
+  },
+
+  muteActor: (id) => {
+    const next = get().actors.map((a) => (a.id === id ? { ...a, mute: !a.mute } : a));
+    vocalEngine.syncMix(next, get().activeCaptionActor);
+    set({ actors: next });
+  },
+
+  resetActors: () => {
+    const cur = get();
+    history.push({ actors: cur.actors, genre: cur.genre, lighting: cur.lighting, revision: cur.revision });
+    const next = makeInitialActors();
+    vocalEngine.syncMix(next);
+    set({
+      actors: next,
+      genre: "default",
+      lighting: "warm-platform",
+      revision: cur.revision + 1,
+      canUndo: history.canUndo,
+      statusMessage: "Mix reset to Platform Zero baseline.",
+    });
+  },
+
+  applyPatch: (patch) => {
+    const cur = get();
+    if (patch.revision < cur.revision) {
+      set({ statusMessage: `Ignored stale patch (rev ${patch.revision} < ${cur.revision}).` });
+      return;
+    }
+    history.push({ actors: cur.actors, genre: cur.genre, lighting: cur.lighting, revision: cur.revision });
+    const nextActors = applyDirectorPatch(cur.actors, patch);
+    vocalEngine.syncMix(nextActors, cur.activeCaptionActor);
+    set({
+      actors: nextActors,
+      genre: patch.genre,
+      lighting: patch.lighting ?? GENRE_LIGHTING[patch.genre],
+      revision: patch.revision,
+      canUndo: history.canUndo,
+      lastPatchOrigin: patch.origin ?? "local-match",
+      statusMessage: patch.unsupportedNote ?? patch.summary ?? `Applied ${patch.genre}.`,
+    });
+  },
+
+  undo: () => {
+    const prev = history.pop();
+    if (!prev) return;
+    vocalEngine.syncMix(prev.actors);
+    set({
+      actors: prev.actors,
+      genre: prev.genre,
+      lighting: prev.lighting,
+      revision: prev.revision,
+      canUndo: history.canUndo,
+      statusMessage: "Reverted to previous cue.",
+    });
+  },
+
+  setActorLocalTake: (id, url, key) => {
+    const next = get().actors.map((a) => (a.id === id ? { ...a, source: "local-import" as const, takeUrl: url } : a));
+    vocalEngine.playActor(id, key, true, next.find((a) => a.id === id)?.rate ?? 1);
+    vocalEngine.syncMix(next);
+    set({
+      actors: next,
+      statusMessage: `Loaded private local voice import for ${id} (provenance: local-import).`,
+    });
+  },
+}));
