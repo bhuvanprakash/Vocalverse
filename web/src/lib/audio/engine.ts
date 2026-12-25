@@ -24,7 +24,9 @@ export class VocalAudioEngine {
   private mediaDest: MediaStreamAudioDestinationNode | null = null;
   private readonly nodes = new Map<ActorId, ActorAudioNode>();
   private readonly buffers = new Map<string, AudioBuffer>();
-  private readonly mouthLevels: Record<ActorId, number>;
+  private readonly takes = new Map<ActorId, string>();
+  private readonly encoded = new Map<string, Blob>();
+  private readonly mouthLevels: Record<string, number>;
   private readonly rehearsalActive = new Set<ActorId>();
   private masterVolume = 0.85;
   private generation = 0;
@@ -37,8 +39,22 @@ export class VocalAudioEngine {
     return this.ctx !== null && this.ctx.state === "running";
   }
 
-  get levels(): Record<ActorId, number> {
+  get levels(): Record<string, number> {
     return this.mouthLevels;
+  }
+
+  /** Audio clock and master bus, shared with the Studio player so there is only ever one context. */
+  get now(): number {
+    return this.ctx?.currentTime ?? 0;
+  }
+
+  get output(): GainNode | null {
+    return this.masterGain;
+  }
+
+  /** Original encoded clip, so a performance can be copied into a project. */
+  sourceOf(key: string): Blob | undefined {
+    return this.encoded.get(key);
   }
 
   async unlock(): Promise<boolean> {
@@ -110,6 +126,7 @@ export class VocalAudioEngine {
       const binary = atob(audioBase64);
       const bytes = new Uint8Array(binary.length);
       for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+      this.encoded.set(key, new Blob([bytes], { type: "audio/wav" }));
       const buf = await this.ctx.decodeAudioData(bytes.buffer.slice(0));
       this.buffers.set(key, buf);
       return buf;
@@ -125,6 +142,7 @@ export class VocalAudioEngine {
       const res = await fetch(url);
       if (!res.ok) return null;
       const arr = await res.arrayBuffer();
+      this.encoded.set(key, new Blob([arr.slice(0)]));
       const buf = await this.ctx.decodeAudioData(arr);
       this.buffers.set(key, buf);
       return buf;
@@ -140,14 +158,33 @@ export class VocalAudioEngine {
     }
     try {
       const arr = await file.arrayBuffer();
+      this.encoded.set(`local:${actor}:${file.name}`, file);
       const buf = await this.ctx.decodeAudioData(arr);
       const key = `local:${actor}:${file.name}`;
       this.buffers.set(key, buf);
+      this.setTake(actor, key);
       const url = URL.createObjectURL(file);
       return { key, url };
     } catch {
       return null;
     }
+  }
+
+  /** The buffer this actor performs with: private import, approved take, or live line. */
+  setTake(actor: ActorId, key: string): void {
+    this.takes.set(actor, key);
+  }
+
+  takeFor(actor: ActorId): string | undefined {
+    return this.takes.get(actor);
+  }
+
+  hasBuffer(key: string): boolean {
+    return this.buffers.has(key);
+  }
+
+  durationOf(key: string | undefined): number {
+    return (key && this.buffers.get(key)?.duration) || 0;
   }
 
   playActor(actor: ActorId, bufferKey: string, loop = true, rate = 1): void {
@@ -229,7 +266,7 @@ export class VocalAudioEngine {
    * In rehearsal mode (no loaded audio clip), synthesizes silent visual mouth
    * envelopes strictly honoring mute/solo so the stage reacts honestly.
    */
-  sampleMouthLevels(actors: readonly ActorState[], activeCaptionActor: ActorId | null, timeSec: number): Record<ActorId, number> {
+  sampleMouthLevels(actors: readonly ActorState[], activeCaptionActor: ActorId | null, timeSec: number): Record<string, number> {
     const resolved = resolveMix(
       actors.map((a) => ({ id: a.id, gain: a.gain, pan: a.pan, mute: a.mute, solo: a.solo }))
     );
@@ -280,6 +317,8 @@ export class VocalAudioEngine {
     }
     this.nodes.clear();
     this.buffers.clear();
+    this.encoded.clear();
+    this.takes.clear();
   }
 }
 
