@@ -1,25 +1,24 @@
 # VOCALVERSE
 
-*What if you could direct an entire movie with your eyes closed?*
+**Direct an entire world with words.** Every sound has a character. Every character has a voice.
 
-VOCALVERSE is a spatial audio creation studio that turns imagination into editable, multilingual sound worlds, powered by Sarvam AI. Episode 01, **Platform Zero**, is the cinematic hook: a miniature Indian railway theatre that goes on strike when the actor playing the train refuses to keep making train noises. Then you keep the same world and actually *use* it.
+VOCALVERSE is a sound theatre where nothing is a sound effect. The train, the rain and the bell are all performed by voices, and you direct them: "make it horror, but keep the train cheerful". Built for the Sarvam Year-End Hackathon, Beta Testers track.
 
-| Surface | URL | Job |
-| --- | --- | --- |
-| Experience | `/` | Platform Zero. Blackout first. Not a dashboard. |
-| Studio | `/studio` | Direct a world with words, save it on-device, export/import the mix recipe. |
-| Playground | `/playground` | Ridiculous performances on the same engine. |
-| Research | `/lab` `/research` | Blind Foley tests and honest Sarvam eval reports. |
+**The problem.** Making a scene with sound today means hunting for effects, recording lines and learning an audio editor. Text to speech gives you a line, not a scene, and changing one thing means starting again. Here a sentence becomes a cast, a script and a timeline, and each change touches only what you asked for.
 
-Every sound is a documented vocal take. No music, stock SFX, noise generators, or fake beeps. Silence is allowed. ChatGPT can write a script; TTS can speak a line. This product is an **editable persistent audio world** — change one actor without regenerating the show.
+**Who it is for.** People who tell stories in Indian languages without a studio: podcasters, teachers, audio-drama and short-video makers. And people testing what a voice model can really perform.
 
-Built for the Sarvam Year-End Hackathon (Beta Testers track). Next.js App Router only — not SvelteKit.
+| Page | What you do there |
+| --- | --- |
+| `/` | Watch *Platform Zero*: a railway station goes on strike and the cast is revealed. Then direct it. |
+| `/studio` | Describe a world, check the script, voice it, edit it on a timeline, export it. |
+| `/playground` | *Miscast*: a pressure cooker as a motivational speaker. *Mouth Machine*: ten voices on ten faders. |
+| `/projects` | Everything you saved, in this browser. |
+| `/lab` | Run voice experiments, take the blind listening test, export a beta report. |
 
----
+## Run it
 
-## Quick start
-
-Requires [Bun](https://bun.sh) 1.4+ and Python 3.10+. No API key is needed to run the app locally.
+You need [Bun](https://bun.sh) 1.4 or later.
 
 ```sh
 cd web
@@ -27,47 +26,25 @@ bun install
 bun run dev
 ```
 
-Open `http://localhost:3000` for **Platform Zero**, `/studio` to direct a world, `/playground` for miscasts, `/research` for evals.
+Open http://localhost:3000. Without a key the show runs as a silent rehearsal with captions, and the offline director still understands common commands.
 
-When `content/takes.json` has no approved clips, the app runs honestly in **silent rehearsal mode**: timed captions, the 3D miniature stage, cast reveal, per-actor mixer, six genre presets, local command matching, undo, and JSON scene recipe export all work without calling any external API.
+For voices, copy `.env.example` to `web/.env.local`, add your Sarvam key and set `ENABLE_LIVE=true`. The key stays on the server.
 
----
+## Sarvam products
 
-## Architecture
-
-One repository, one origin, one Vercel deployment. FastAPI was removed in favor of Next.js Route Handlers so the web app and Sarvam API proxies share strict TypeScript validation and deploy together.
-
-| Layer | Technology |
+| Product | What it does here |
 | --- | --- |
-| Framework | Next.js 15 (App Router) |
-| Language | TypeScript (strict mode) |
-| Styling | Tailwind CSS v4 |
-| 3D stage | React Three Fiber, Drei, Three.js |
-| Animation | GSAP (set reveal), Motion (UI transitions) |
-| State | Zustand |
-| Audio | Web Audio API, AudioWorklet RMS meter |
-| Backend | Next.js Route Handlers (`/api/direct`, `/api/speech`, `/api/audition`) |
-| AI integration | Sarvam Bulbul (TTS), Saaras (STT), Sarvam director model |
-| Storage | IndexedDB (local `/lab` votes) |
-| Deployment | Vercel |
+| Bulbul v4 / v3 | Performs every sound and line |
+| Sarvam 105B | Writes scenes and turns directions into edits |
+| Prism | Rejects requests that are not directions, and casts each performer's emotion |
+| Saaras | Push to talk |
+| Mayura | Translates lines when you change a performer's language |
 
-### Render isolation
+Details and request shapes: [docs/sarvam-integrations.md](docs/sarvam-integrations.md).
 
-The audio engine and real-time 3D mouth animation run outside React's render cycle. `useFrame` reads post-mute RMS levels from a mutable map via refs and updates Three.js meshes directly, so continuous audio and animation updates do not trigger React re-renders.
+## How it is built
 
----
-
-## The show
-
-1. **Blackout.** Headphones prompt, captions toggle, volume control, Enter (unlocks `AudioContext`), and Skip to stage.
-2. **Station, 0 to 15 seconds.** Rain, ticking clock, footsteps from the left, chai seller, bell, pigeon, train moving right to left, announcer.
-3. **Strike.** Engine cuts out with a comic beat. The train refuses to keep performing. Rain asks for overtime. The pigeon auditions for the lead.
-4. **Reveal.** One control slides the miniature station apart with GSAP. Behind the props stand the human voice actors: an exhausted train actor over a tiny microphone, three rain understudies, a tiny thunder actor behind a huge mic, and the pigeon in the spotlight.
-5. **Direct.** Click any actor or prop to solo, mute, toggle raw vs DSP filtering, or change its role. Switch across six genres or type a rule with exceptions such as: *"Make it horror but keep the train cheerful."* Genre defaults apply first and explicit actor exceptions apply last.
-
-If WebGL is unavailable, the stage degrades to an interactive SVG cutaway. On mobile (`390x844`), the mixer opens as a pull-up drawer.
-
----
+Next.js 15, strict TypeScript, React Three Fiber, Web Audio, Zustand, Zod, IndexedDB. One audio graph plays the scene live and renders the export, so the file matches what you heard. See [docs/architecture.md](docs/architecture.md) and [docs/audio-engine.md](docs/audio-engine.md).
 
 ## Auditioning real vocal takes
 
@@ -78,62 +55,49 @@ If WebGL is unavailable, the stage degrades to an interactive SVG cutaway. On mo
 python3 tools/audition.py --subset core
 ```
 
-To call Sarvam APIs live, copy `.env.example` to `.env.local` (server-only, never prefix with `NEXT_PUBLIC_`) and set your confirmed beta credentials:
+To call Sarvam APIs live, copy `.env.example` to `web/.env.local` (server-only, never prefix with `NEXT_PUBLIC_`) and set your confirmed beta credentials:
 
 ```sh
-cp .env.example .env.local
+cp .env.example web/.env.local
 ```
 
 ```sh
 # Live audition with an explicit budget cap
 python3 tools/audition.py --subset core --live --budget 6
 
+# The 17 lines the app plays
+python3 tools/audition.py --subset show --live --budget 17
+
 # Approve a cleared clip and register it in content/takes.json
-python3 tools/approve.py \
-  --id train-1 \
-  --actor train \
-  --src .cache/auditions/<clip>.wav \
-  --kind foley
+python3 tools/approve.py train-2 --notes "clean rhythm"
+python3 tools/approve.py thunder-2 --reject --notes "reads it as a word"
 ```
+
+Each actor has its own speaker, pitch and pace in `content/voices.json`. Live clips are cached in `web/.cache/bulbul`, so each line is paid for once. Every audition is logged to `content/evaluations.json` and counted in the report at `/lab`.
 
 Approved clips are served locally from `web/public/takes/`. Public deployments keep `ENABLE_LIVE=false` and `ENABLE_AUDITION_ROUTE=false`.
 
 ---
 
-## Verification
+## Tests
 
 ```sh
-# Seed, transport, director, lab & offline matcher unit tests
-bun --cwd web test ../tests
-
-# Strict TypeScript check
-bun --cwd web run typecheck
-
-# Production build
-bun --cwd web run build
-
-# End-to-end tests at 1440x900 and 390x844
-bun --cwd web run test:e2e
-
-# Confirm no server key leaked into client bundles
-grep -rn "SARVAM_API_KEY" web/.next/static || echo "clean"
+cd web
+bun run typecheck
+bun run test:unit
+bun run build && bun run test:e2e
 ```
 
----
+Tests use a mock voice and never spend credits. The browser tests need a build first.
 
-## Blind listening lab
+## More
 
-`/lab` tests approved Foley clips only. File names and source labels stay hidden until a vote is cast. Trials are balanced across four choices including the target, stored locally in IndexedDB, and exportable as JSON or CSV. The confusion matrix distinguishes local trials from unique listeners and shows zero fabricated votes when no approved clips exist.
+- [Demo script](docs/demo.md), 60 seconds and 3 minutes
+- [Implementation status](docs/implementation-status.md)
+- [Known limitations](docs/known-limitations.md)
+- [Beta feedback for Sarvam](docs/beta-feedback.md)
+- [Deployment](docs/deployment.md)
 
----
+## Next
 
-## Deployment
-
-Deploy on Vercel with **Root Directory** set to `web`. Keep `ENABLE_LIVE=false` on public demos to prevent unauthenticated credit spend. Full environment variable and security notes live in [docs/deployment.md](docs/deployment.md).
-
-## Documentation
-
-- [docs/status.md](docs/status.md) — completed items and external blockers
-- [docs/demo.md](docs/demo.md) — 60-second demo script
-- [docs/beta-feedback.md](docs/beta-feedback.md) — Sarvam beta evaluation template
-- [docs/deployment.md](docs/deployment.md) — Vercel setup and secret hygiene
+Shared projects, video export, and approved recordings of the full cast so the public site needs no live calls.

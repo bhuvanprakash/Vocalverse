@@ -2,35 +2,46 @@
 
 import Link from "next/link";
 
-export type SurfaceId = "experience" | "studio" | "playground" | "research";
+export type SurfaceId = "experience" | "studio" | "playground" | "projects" | "lab";
 
 const LINKS: { id: SurfaceId; href: string; label: string }[] = [
-  { id: "experience", href: "/", label: "Experience" },
+  { id: "experience", href: "/", label: "Platform Zero" },
   { id: "studio", href: "/studio", label: "Studio" },
   { id: "playground", href: "/playground", label: "Playground" },
-  { id: "research", href: "/research", label: "Research" },
+  { id: "projects", href: "/projects", label: "Projects" },
+  { id: "lab", href: "/lab", label: "Lab" },
 ];
 
 export function SiteNav({ current }: { current: SurfaceId }) {
   return (
-    <nav aria-label="VOCALVERSE surfaces" className="flex flex-wrap items-center gap-1">
-      {LINKS.map((link) => {
-        const active = link.id === current;
-        return (
-          <Link
-            key={link.id}
-            href={link.href}
-            aria-current={active ? "page" : undefined}
-            className={`rounded-full border px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-widest ${
-              active
-                ? "border-[#FFCA58] bg-[#FFCA58]/15 text-[#FFCA58]"
-                : "border-[#FFF1D6]/20 bg-[#15172B]/80 text-[#FFF1D6] hover:border-[#9B78FF]"
-            }`}
-          >
-            {link.label}
-          </Link>
-        );
-      })}
+    <nav aria-label="VOCALVERSE" className="flex max-w-[62vw] items-center gap-1 overflow-x-auto rounded-md bg-[#15172B]/85 sm:max-w-none">
+      {LINKS.map((l) => (
+        <Link
+          key={l.id}
+          href={l.href}
+          aria-current={l.id === current ? "page" : undefined}
+          className={`whitespace-nowrap rounded-md px-2.5 py-2 text-xs font-bold focus-visible:outline-2 focus-visible:outline-[#FFCA58] ${l.id === current ? "bg-[#FFCA58] text-[#15172B]" : "text-[#FFF1D6]/80 hover:text-[#FFF1D6]"}`}
+        >
+          {l.label}
+        </Link>
+      ))}
     </nav>
+  );
+}
+
+/** Frame for every page that is not a full-screen stage. */
+export function Page({ current, title, intro, children }: { current: SurfaceId; title: string; intro?: string; children: React.ReactNode }) {
+  return (
+    <div className="mx-auto min-h-dvh max-w-5xl px-4 pb-20 sm:px-8">
+      <header className="flex items-center justify-between gap-3 py-4">
+        <Link href="/" className="font-display text-xl font-extrabold text-[#FFCA58]">VOCALVERSE</Link>
+        <SiteNav current={current} />
+      </header>
+      <main className="pt-6">
+        <h1 className="max-w-3xl font-display text-4xl font-extrabold leading-[1.05] sm:text-5xl">{title}</h1>
+        {intro && <p className="mt-3 max-w-2xl text-[#FFF1D6]/75">{intro}</p>}
+        <div className="mt-8">{children}</div>
+      </main>
+    </div>
   );
 }

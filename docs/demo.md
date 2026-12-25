@@ -1,14 +1,29 @@
-# Platform Zero — 60-Second Demo Script
+# Demo script
 
-| Time | Action | What the audience sees & hears |
-|---|---|---|
-| 0:00 | Open `/` | Pitch-black curtain. *"Put on your headphones. Everything you're about to hear is a voice."* |
-| 0:06 | Click **Enter** | Audio-first darkness (rain, clock, footsteps, chai, bell, pigeon, train right-to-left). Timed captions roll cleanly. |
-| 0:18 | **Skip to strike** | Silence. Comic beat. Train refuses: *"Bhai, main pichhle do ghante se chhuk-chhuk kar raha hoon."* |
-| 0:26 | Click **Reveal the cast** | Front station splits apart smoothly. Exhausted train actor, 3 rain understudies, tiny thunder actor behind a huge mic, pigeon in spotlight. |
-| 0:34 | Open **Mixer** → Solo **Rain** | Rain isolates cleanly; other actors close their mouths. |
-| 0:42 | Type **"Make it horror but keep the train cheerful"** | Midnight horror lighting floods the stage while the train stays cheerful and unprocessed. |
-| 0:50 | Click **Pigeon** → **leading actor** | Pigeon steps up and scales larger as the new hero. |
-| 0:55 | Open `/lab` | Show honest blind-test confusion matrix and beta failure tracking (zero fake votes). |
-| 1:05 | Open `/studio` | Paste the 1998 station brief. Rain thickens, train stays distant. |
-| 1:12 | Refine | *Make the rain heavier, remove the crowd, and make the announcer sound frightened.* Export recipe. |
+Before you start: live voices on, headphones or good speakers, Platform Zero played once so its voices are cached, and one Studio project already voiced as a backup.
+
+## 60 seconds
+
+| Time | Do | Say or show |
+| --- | --- | --- |
+| 0:00 | Open `/`, press **Enter** | "Everything you are about to hear is a voice." Let the dark station play. |
+| 0:12 | **Skip to the breakdown** | The train quits. Rain wants overtime. A pigeon was hired by mistake. |
+| 0:25 | **Reveal the cast** | The train splits and Raghu is inside. |
+| 0:36 | Type *Make it horror but keep the train cheerful* | Everyone changes except the train. |
+| 0:45 | **Edit in Studio** | The show is now a timeline you can edit. |
+| 0:52 | Type or say *बारिश को पाँच सेकंड बाद रोक दो* | The rain clip gets shorter. Nothing else moves. |
+
+## 3 minutes
+
+| Time | Do | Say or show |
+| --- | --- | --- |
+| 0:00 | The 60 second version, without rushing the breakdown | |
+| 1:20 | `/studio`, describe *a wedding where the dhol and the fan are fighting*, **Write the scene** | 105B writes it, Prism casts the emotions. You see the script before spending anything. |
+| 1:45 | Change a line, **Build this world**, **Voice** | One Bulbul request per line. Lines never overlap. |
+| 2:05 | Drag a performer across the stage while it plays | The sound moves with them. |
+| 2:15 | **Export**, full mix | A clean WAV, checked for clipping. |
+| 2:25 | `/playground`, **Surprise me**, **Write the line**, **Perform it** | A pressure cooker as a motivational speaker. |
+| 2:40 | `/lab`, blind challenge, let a judge guess | "Can you recognize a world made entirely of voices?" |
+| 2:55 | Beta report | Every number comes from a real call or a real answer. |
+
+If the network fails: the offline director still handles the horror command, and voiced projects play without a connection.

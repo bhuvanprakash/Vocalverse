@@ -1,6 +1,6 @@
 # Deployment Guide (Vercel)
 
-VOCALVERSE ships as a single Next.js App Router app with integrated Route Handlers (`/api/direct`, `/api/speech`, `/api/audition`). No separate FastAPI service is required initially.
+VOCALVERSE ships as a single Next.js App Router app with integrated Route Handlers under `/api`.
 
 ## Vercel Settings
 
@@ -17,10 +17,10 @@ VOCALVERSE ships as a single Next.js App Router app with integrated Route Handle
 | `ENABLE_LIVE` | `false` | Keep `false` on public demos to prevent accidental credit spend |
 | `ENABLE_AUDITION_ROUTE` | `false` | Always `false` in production; run `tools/audition.py` locally |
 | `SARVAM_API_KEY` | unset | Never expose with `NEXT_PUBLIC_` |
-| `BULBUL_MODEL` | unset | Confirmed preview model ID |
-| `BULBUL_SPEAKER` | unset | Confirmed speaker ID |
-| `SAARAS_MODEL` | unset | Optional STT model ID |
-| `SARVAM_DIRECTOR_MODEL` | unset | Optional Sarvam 105B director model ID |
+| `BULBUL_MODEL` | `bulbul:v4-flash` | Voices per actor are in `content/voices.json` |
+| `SAARAS_MODEL` | `saaras:v4` | Speech direction |
+| `SARVAM_DIRECTOR_MODEL` | `sarvam-105b-conversations` | Free-text direction |
+| `SARVAM_MAX_CALLS_PER_DAY` | `400` | Counted per server process, so it is a brake and not a guarantee. Set a spending limit with Sarvam too |
 
 ## Secret Hygiene
 
@@ -29,3 +29,9 @@ Client bundles under `web/src/lib/components/`, `web/src/lib/stage/`, and `web/s
 ```bash
 grep -rn "SARVAM_API_KEY" web/.next/static || echo "Clean: no secrets in client bundle"
 ```
+
+## Before a live public demo
+
+With `ENABLE_LIVE=true`, anyone with the URL can spend your credits. Rate limits are per process and per address. Either keep it off and ship approved clips from `content/takes.json`, or put the deployment behind Vercel password protection.
+
+The generated-voice cache lives on disk (`web/.cache/bulbul`). On Vercel that disk is not kept, so repeat visitors pay again. Approved clips avoid this.

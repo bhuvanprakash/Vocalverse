@@ -1,6 +1,6 @@
 # VOCALVERSE · Master coding prompt
 
-Act as the lead creative developer, audio engineer and QA engineer. Build VOCALVERSE for the Sarvam Year-End Hackathon, **Beta Testers** track. Work in this repository until the experience runs locally. Implement, run, inspect and fix it. **Preserve existing work. Do not degrade Platform Zero.** Make reversible design decisions yourself. Keep a checklist in docs/status.md. Never publish, spend credits or commit credentials without authorization.
+Act as the lead creative developer, audio engineer and QA engineer. Build VOCALVERSE for the Sarvam Year-End Hackathon, **Beta Testers** track. Work in this repository until the experience runs locally. Implement, run, inspect and fix it. **Preserve existing work. Do not degrade Platform Zero.** Make reversible design decisions yourself. Keep a checklist in docs/implementation-status.md. Never publish, spend credits or commit credentials without authorization.
 
 **Stack lock:** This product is **Next.js App Router + React Three Fiber + Web Audio API + strict TypeScript**. Route Handlers are the backend. **Do not migrate to SvelteKit, FastAPI, or a second origin.** If an older starter mentioned SvelteKit, ignore that path; keep `content/` fixtures and mixer logic, keep the Next.js app.
 
