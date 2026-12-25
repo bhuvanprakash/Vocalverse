@@ -16,23 +16,23 @@ export async function synthesizeWithBulbul(params: {
 }): Promise<{ ok: true; data: BulbulResult } | { ok: false; status: number; error: string }> {
   const enableLive = process.env.ENABLE_LIVE === "true";
   const apiKey = process.env.SARVAM_API_KEY?.trim();
-  const model = process.env.BULBUL_MODEL?.trim();
-  const speaker = (params.speaker || process.env.BULBUL_SPEAKER || "").trim();
+  const model = process.env.BULBUL_MODEL?.trim() || "bulbul:v3";
+  const speaker = (params.speaker || process.env.BULBUL_SPEAKER || "shubh").trim();
   const language = (params.language || process.env.BULBUL_LANGUAGE || "en-IN").trim();
   const baseUrl = (process.env.SARVAM_BASE_URL || "https://api.sarvam.ai").replace(/\/$/, "");
 
   if (!enableLive) {
     return { ok: false, status: 503, error: "Live generation disabled (ENABLE_LIVE=false)." };
   }
-  if (!apiKey || !model) {
-    return { ok: false, status: 503, error: "Sarvam credentials or BULBUL_MODEL missing on server." };
+  if (!apiKey) {
+    return { ok: false, status: 503, error: "SARVAM_API_KEY missing on server. Put it in web/.env.local." };
   }
 
   const payload = {
-    inputs: [params.text],
-    target_language_code: language,
+    text: params.text,
+    language_code: language,
     model,
-    ...(speaker ? { speaker } : {}),
+    speaker,
   };
   const key = `bulbul:${hashRequest(payload)}`;
   const cached = cacheGet<BulbulResult>(key);

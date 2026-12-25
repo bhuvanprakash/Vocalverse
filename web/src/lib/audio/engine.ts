@@ -103,6 +103,21 @@ export class VocalAudioEngine {
     }
   }
 
+  async loadBufferFromBase64(key: string, audioBase64: string): Promise<AudioBuffer | null> {
+    if (this.buffers.has(key)) return this.buffers.get(key) ?? null;
+    if (!this.ctx) return null;
+    try {
+      const binary = atob(audioBase64);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+      const buf = await this.ctx.decodeAudioData(bytes.buffer.slice(0));
+      this.buffers.set(key, buf);
+      return buf;
+    } catch {
+      return null;
+    }
+  }
+
   async loadBuffer(key: string, url: string): Promise<AudioBuffer | null> {
     if (this.buffers.has(key)) return this.buffers.get(key) ?? null;
     if (!this.ctx) return null;

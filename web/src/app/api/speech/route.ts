@@ -5,7 +5,7 @@ import { SpeechRequestSchema } from "@/lib/server/schemas";
 
 export async function POST(request: Request) {
   const ip = request.headers.get("x-forwarded-for") ?? "local";
-  if (!allowRequest(`speech:${ip}`, 10, 60_000)) {
+  if (!allowRequest(`speech:${ip}`, 40, 60_000)) {
     return NextResponse.json({ error: "Rate limit exceeded." }, { status: 429 });
   }
 
