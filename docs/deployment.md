@@ -6,8 +6,9 @@ VOCALVERSE ships as a single Next.js App Router app with integrated Route Handle
 
 - **Framework Preset:** Next.js
 - **Root Directory:** `web`
-- **Build Command:** `npm run build`
-- **Install Command:** `npm install`
+- **Build Command:** `bun run build`
+- **Install Command:** `bun install`
+- **Package manager:** Bun (`web/bun.lock`)
 
 ## Environment Variables (Server-Only)
 

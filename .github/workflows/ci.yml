@@ -12,11 +12,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
+      - uses: oven-sh/setup-bun@v2
         with:
-          node-version: "24"
-          cache: npm
-          cache-dependency-path: web/package-lock.json
+          bun-version: "1.4.4"
 
       - uses: actions/setup-python@v5
         with:
@@ -25,20 +23,21 @@ jobs:
       - name: Dry-run audition CLI
         run: python3 tools/audition.py --subset core
 
-      - name: Unit tests
-        run: node --test tests/*.mjs tests/*.test.ts
-
       - name: Install web dependencies
         working-directory: web
-        run: npm ci
+        run: bun install --frozen-lockfile
+
+      - name: Unit tests
+        working-directory: web
+        run: bun run test:unit
 
       - name: Typecheck
         working-directory: web
-        run: npm run typecheck
+        run: bun run typecheck
 
       - name: Production build
         working-directory: web
-        run: npm run build
+        run: bun run build
 
       - name: Scan client bundle for server secrets
         run: |
@@ -50,8 +49,8 @@ jobs:
 
       - name: Install Playwright Chromium
         working-directory: web
-        run: npx playwright install --with-deps chromium
+        run: bunx playwright install --with-deps chromium
 
       - name: End-to-end tests
         working-directory: web
-        run: npm run test:e2e
+        run: bun run test:e2e

@@ -36,6 +36,7 @@ Files marked + existed in the starter. Create remaining files as needed. One rep
 | Layer | Technology |
 |---|---|
 | Framework | Next.js App Router (not SvelteKit) |
+| Package manager | Bun (`bun.lock`) |
 | Language | TypeScript |
 | Styling | Tailwind CSS |
 | 3D rendering | React Three Fiber |
@@ -97,7 +98,7 @@ vocalverse/
 
 ## 01 · Prove the sound first
 
-Read the fixtures before editing. Run `node --test tests/*.mjs` with Node 24. Scaffold in place, retaining the mixer and fixtures. Lock dependencies. Verify the actual preview model, supported languages, speaker IDs, encoding and request syntax against the supplied Sarvam beta guide and current official docs. Never guess a private endpoint or style tag. Keep preview documentation and keys private. Ask for missing access only after completing independent work.
+Read the fixtures before editing. Run `bun --cwd web test ../tests`. Scaffold in place, retaining the mixer and fixtures. Lock dependencies with Bun (`bun.lock`), not npm. Verify the actual preview model, supported languages, speaker IDs, encoding and request syntax against the supplied Sarvam beta guide and current official docs. Never guess a private endpoint or style tag. Keep preview documentation and keys private. Ask for missing access only after completing independent work.
 
 Build a local audition CLI with dry run as default. Start with three train and three rain variants. Generate only with explicit live opt-in, budget limit and valid settings. Audition raw clips before processing. Test alternate spellings and syllable spacing, then try all 30 inputs across train, rain, bell, pigeon, footsteps, thunder, clock, wind, chai seller and announcer. The last two are speech controls. Generate strike dialogue and miscast lines separately. Give each line a stable ID. Include a dedicated cheerful train take. Reuse the same speaker for each actor across dialogue and Foley where possible.
 
@@ -181,7 +182,7 @@ At `/lab` offer a blind listening test using approved Foley only. Hide file name
 
 ## 08 · Definition of done
 
-- Supply exact install, dev, test, build and **Vercel** deployment commands in README. Include one local startup command for the Next.js app, dependency locks, `.env.example` and a no-key rehearsal path. Document `/`, `/studio`, `/playground`, `/lab`, `/research`.
+- Supply exact install, dev, test, build and **Vercel** deployment commands in README using **Bun** (`bun install`, `bun run dev`, `bun.lock`). Include `.env.example` and a no-key rehearsal path. Document `/`, `/studio`, `/playground`, `/lab`, `/research`.
 - Run type checks, Next.js production build, unit tests, Route Handler tests and Playwright at 390×844 and 1440×900. Exercise blocked mic, denied autoplay, missing asset, slow generation, malformed model output, undo, double Enter, pause/resume, replay, export, no WebGL, reduced motion, **studio world brief**, **crowd-remove redirect**, and research empty-state honesty. Check the browser bundle for secrets.
 - Verify with approved clips that solo rain isolates its voice, mute stops the train mouth, replay never doubles playback, director exceptions survive, and a downloaded recording is audible. If real clips are unavailable mark these checks blocked. Automated mocks belong only in tests.
 - Demo script: blackout → strike → split station → solo rain → horror with cheerful train → pigeon lead → **studio brief (1998 station) → rain heavier / crowd off / frightened announcer → export recipe** → research report with no fake votes. Keep extra cinematic episodes out of scope; extra **tools** (studio/playground/research) are in scope.

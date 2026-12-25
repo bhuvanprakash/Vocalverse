@@ -19,12 +19,12 @@ Built for the Sarvam Year-End Hackathon (Beta Testers track). Next.js App Router
 
 ## Quick start
 
-Requires Node.js 24+ and Python 3.10+. No API key is needed to run the app locally.
+Requires [Bun](https://bun.sh) 1.4+ and Python 3.10+. No API key is needed to run the app locally.
 
 ```sh
 cd web
-npm install
-npm run dev
+bun install
+bun run dev
 ```
 
 Open `http://localhost:3000` for **Platform Zero**, `/studio` to direct a world, `/playground` for miscasts, `/research` for evals.
@@ -104,16 +104,16 @@ Approved clips are served locally from `web/public/takes/`. Public deployments k
 
 ```sh
 # Seed, transport, director, lab & offline matcher unit tests
-node --test tests/*.mjs tests/*.test.ts
+bun --cwd web test ../tests
 
 # Strict TypeScript check
-npm --prefix web run typecheck
+bun --cwd web run typecheck
 
 # Production build
-npm --prefix web run build
+bun --cwd web run build
 
 # End-to-end tests at 1440x900 and 390x844
-npm --prefix web run test:e2e
+bun --cwd web run test:e2e
 
 # Confirm no server key leaked into client bundles
 grep -rn "SARVAM_API_KEY" web/.next/static || echo "clean"

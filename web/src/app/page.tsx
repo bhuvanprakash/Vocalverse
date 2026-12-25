@@ -4,8 +4,13 @@ import React, { useCallback, useEffect } from "react";
 import Link from "next/link";
 import { Subtitles } from "lucide-react";
 import { SiteNav } from "@/lib/components/SiteNav";
+import dynamic from "next/dynamic";
 import { Prologue } from "@/lib/components/Prologue";
-import { Stage } from "@/lib/components/Stage";
+
+const Stage = dynamic(() => import("@/lib/components/Stage").then((m) => m.Stage), {
+  ssr: false,
+  loading: () => <div className="h-full w-full bg-[#15172B]" aria-hidden="true" />,
+});
 import { Mixer } from "@/lib/components/Mixer";
 import { CastCard } from "@/lib/components/CastCard";
 import { Director } from "@/lib/components/Director";

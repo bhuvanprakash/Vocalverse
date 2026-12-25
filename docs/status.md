@@ -14,6 +14,7 @@
 - [x] UI: `Prologue`, `Stage`, `Mixer` (mobile pull-up drawer), `CastCard`, `Director` (6 presets + free-text + push-to-talk Saaras hook), and `/lab` `BlindTest` (IndexedDB + confusion matrix + CSV/JSON export)
 - [x] Usefulness layer without replacing Experience: `/studio` world briefs, `/playground` miscasts, `/research` eval report (zero fabricated votes). Next.js App Router kept; SvelteKit not used
 - [x] Studio upgrade: on-device saved worlds, four production templates, cast timeline, cue log, JSON import, story beats that refuse a fake child actor
+- [x] Package manager is Bun (not npm). Lazy-load 3D stage. Studio share links + ⌘Enter / ⌘S
 - [x] Unit tests (`tests/*.mjs`, `tests/*.test.ts`): 12/12 passing
 - [x] TypeScript strict check (`tsc --noEmit`): passing
 - [x] Production Next.js build: see final verification log

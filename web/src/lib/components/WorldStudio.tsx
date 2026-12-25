@@ -1,8 +1,14 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
+import { useSearchParams } from "next/navigation";
 import { Clapperboard, Sparkles } from "lucide-react";
-import { Stage } from "@/lib/components/Stage";
+
+const Stage = dynamic(() => import("@/lib/components/Stage").then((m) => m.Stage), {
+  ssr: false,
+  loading: () => <div className="h-full w-full bg-[#15172B]" aria-hidden="true" />,
+});
 import { Mixer } from "@/lib/components/Mixer";
 import { CastCard } from "@/lib/components/CastCard";
 import { Director } from "@/lib/components/Director";
@@ -13,6 +19,7 @@ import { buildSceneRecipe, downloadJson, type SceneRecipe } from "@/lib/audio/ex
 import { matchLocalCommand } from "@/lib/director/plan";
 import { deriveStoryBeats, WORLD_TEMPLATES } from "@/lib/director/briefs";
 import { deleteWorld, listWorlds, saveWorld, type SavedWorld } from "@/lib/director/worlds";
+import { decodeShare, encodeShare } from "@/lib/director/share";
 import { TAKES_MANIFEST, transport, useShowStore } from "@/lib/store/show";
 import type { ActorState } from "@/lib/types";
 
@@ -30,6 +37,7 @@ interface WorldStudioProps {
 
 export function WorldStudio({ surface }: WorldStudioProps) {
   const state = useShowStore();
+  const searchParams = useSearchParams();
   const [brief, setBrief] = useState(WORLD_TEMPLATES[0]?.brief ?? "");
   const [worlds, setWorlds] = useState<SavedWorld[]>([]);
   const [log, setLog] = useState<string[]>([]);
@@ -41,6 +49,19 @@ export function WorldStudio({ surface }: WorldStudioProps) {
     transport.reveal();
     state.syncTransport(transport.snapshot());
     setWorlds(listWorlds());
+    const token = searchParams.get("w");
+    if (token) {
+      const decoded = decodeShare(token);
+      if (decoded) {
+        setBrief(decoded.b);
+        const next = state.actors.map((a) => {
+          const row = decoded.a.find((p) => p.id === a.id);
+          return row ? { ...a, ...row } : a;
+        });
+        state.hydrateWorld(next, decoded.g, decoded.l);
+        state.setStatusMessage("Opened a shared world. Edit any lane without regenerating.");
+      }
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -59,6 +80,32 @@ export function WorldStudio({ surface }: WorldStudioProps) {
     setLog((prev) => [`${new Date().toLocaleTimeString()} · ${patch.summary ?? trimmed.slice(0, 72)}`, ...prev].slice(0, 8));
   };
 
+  const copyShareLink = async () => {
+    const token = encodeShare({
+      b: brief,
+      g: state.genre,
+      l: state.lighting,
+      a: state.actors.map((a) => ({
+        id: a.id,
+        role: a.role,
+        gain: a.gain,
+        pan: a.pan,
+        rate: a.rate,
+        density: a.density,
+        mute: a.mute,
+        solo: a.solo,
+        processed: a.processed,
+      })),
+    });
+    const url = `${window.location.origin}/studio?w=${token}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      state.setStatusMessage("Share link copied. Same mix, no account.");
+    } catch {
+      state.setStatusMessage(url);
+    }
+  };
+
   const persist = () => {
     const saved = saveWorld({
       title: beats.kicker,
@@ -70,6 +117,23 @@ export function WorldStudio({ surface }: WorldStudioProps) {
     setWorlds(listWorlds());
     state.setStatusMessage(`Saved “${saved.title}” on this device.`);
   };
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey)) return;
+      if (e.key === "Enter") {
+        e.preventDefault();
+        runBrief(brief);
+      }
+      if (e.key === "s") {
+        e.preventDefault();
+        persist();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [brief, state.revision]);
 
   const loadSaved = (world: SavedWorld) => {
     setBrief(world.brief);
@@ -239,6 +303,13 @@ export function WorldStudio({ surface }: WorldStudioProps) {
                 className="rounded-full border border-[#FFF1D6]/25 px-3 py-1.5 text-xs font-bold"
               >
                 Export recipe
+              </button>
+              <button
+                type="button"
+                onClick={() => void copyShareLink()}
+                className="rounded-full border border-[#9B78FF]/40 px-3 py-1.5 text-xs font-bold text-[#9B78FF]"
+              >
+                Copy share link
               </button>
               <label className="cursor-pointer rounded-full border border-[#FFF1D6]/25 px-3 py-1.5 text-xs font-bold">
                 Import
