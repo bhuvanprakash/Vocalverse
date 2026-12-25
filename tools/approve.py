@@ -1,64 +1,62 @@
-"""Approve a local audition take for distribution in web/public/takes/."""
+"""Record a listening verdict on an audition. Approved clips ship in web/public/takes/.
+
+python3 tools/approve.py train-2 --notes "clean rhythm"
+python3 tools/approve.py thunder-2 --reject --notes "reads it as a word"
+"""
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import shutil
 import sys
-from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+from audition import ROOT, load_log, save_log
+
 MANIFEST = ROOT / "content" / "takes.json"
 PUBLIC_TAKES = ROOT / "web" / "public" / "takes"
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Copy an approved clip into web/public/takes/ and update content/takes.json")
-    parser.add_argument("--id", required=True, help="Stable cue/script id (e.g. train-1)")
-    parser.add_argument("--actor", required=True, help="Actor id (e.g. train)")
-    parser.add_argument("--src", required=True, help="Source audio file path")
-    parser.add_argument("--kind", default="foley", choices=["foley", "speech", "dialogue", "miscast"])
-    parser.add_argument("--role", default="default")
-    parser.add_argument("--source", default="sarvam-bulbul", choices=["sarvam-bulbul", "local-human-import"])
-    parser.add_argument("--model", default="")
-    parser.add_argument("--speaker", default="")
-    parser.add_argument("--language", default="en-IN")
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("id", help="script id, e.g. train-2")
+    parser.add_argument("--trial", type=int, default=1)
+    parser.add_argument("--reject", action="store_true")
     parser.add_argument("--notes", default="")
     args = parser.parse_args()
 
-    src = Path(args.src).expanduser().resolve()
-    if not src.exists():
-        print(f"Source file not found: {src}", file=sys.stderr)
+    log = load_log()
+    entry = next((e for e in reversed(log) if e["id"] == args.id and e["trial"] == args.trial and e.get("file")), None)
+    if not entry:
+        print(f"No generated clip for {args.id} trial {args.trial}. Run tools/audition.py first.", file=sys.stderr)
         return 1
+    entry["reviewStatus"] = "rejected" if args.reject else "approved"
+    entry["notes"] = args.notes
 
-    PUBLIC_TAKES.mkdir(parents=True, exist_ok=True)
-    ext = src.suffix.lower() or ".wav"
-    dest_name = f"{args.actor}__{args.id}{ext}"
-    dest = PUBLIC_TAKES / dest_name
-    shutil.copy2(src, dest)
-    clip_hash = hashlib.sha256(dest.read_bytes()).hexdigest()[:16]
-
-    manifest = json.loads(MANIFEST.read_text(encoding="utf8")) if MANIFEST.exists() else {"approved": []}
-    manifest["approved"] = [e for e in manifest["approved"] if e["id"] != args.id]
-    manifest["approved"].append(
-        {
-            "id": args.id,
-            "actor": args.actor,
-            "kind": args.kind,
-            "role": args.role,
-            "url": f"/takes/{dest_name}",
-            "clipHash": clip_hash,
-            "source": args.source,
-            "model": args.model,
-            "speaker": args.speaker,
-            "language": args.language,
-            "processing": "raw",
-            "notes": args.notes,
-        }
-    )
-    MANIFEST.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf8")
-    print(f"Approved {args.id} -> web/public/takes/{dest_name} (hash={clip_hash}, source={args.source})")
+    takes = json.loads(MANIFEST.read_text(encoding="utf8"))["approved"]
+    takes = [t for t in takes if t["id"] != args.id]
+    if not args.reject:
+        PUBLIC_TAKES.mkdir(parents=True, exist_ok=True)
+        name = f"{args.id}.wav"
+        shutil.copy2(ROOT / entry["file"], PUBLIC_TAKES / name)
+        takes.append(
+            {
+                "id": args.id,
+                "actor": entry["actor"],
+                "kind": entry["kind"],
+                "role": "default",
+                "url": f"/takes/{name}",
+                "clipHash": entry["clipHash"],
+                "source": "sarvam-bulbul",
+                "model": entry["model"],
+                "speaker": entry["speaker"],
+                "language": entry["language"],
+                "processing": "raw",
+                "notes": args.notes,
+            }
+        )
+    MANIFEST.write_text(json.dumps({"approved": takes}, indent=2, ensure_ascii=False) + "\n", encoding="utf8")
+    save_log(log)
+    print(f"{entry['reviewStatus']}: {args.id}")
     return 0
 
 

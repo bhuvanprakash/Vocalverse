@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { allowRequest } from "@/lib/server/cache";
+import { SarvamError } from "@/lib/server/sarvam";
 import { transcribeWithSaaras } from "@/lib/server/saaras";
 
 export async function GET() {
@@ -16,6 +18,10 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const ip = request.headers.get("x-forwarded-for") ?? "local";
+  if (!allowRequest(`stt:${ip}`, 10, 60_000)) {
+    return NextResponse.json({ error: "Rate limit exceeded." }, { status: 429 });
+  }
   const contentType = request.headers.get("content-type") ?? "";
   if (contentType.includes("multipart/form-data")) {
     const form = await request.formData();
@@ -23,9 +29,13 @@ export async function POST(request: Request) {
     if (!(audio instanceof Blob)) {
       return NextResponse.json({ error: "Missing audio blob." }, { status: 400 });
     }
-    const res = await transcribeWithSaaras(audio);
-    if (!res.ok) return NextResponse.json({ error: res.error }, { status: res.status });
-    return NextResponse.json({ transcript: res.transcript }, { status: 200 });
+    if (audio.size > 5_000_000) return NextResponse.json({ error: "Recording too long." }, { status: 413 });
+    try {
+      return NextResponse.json({ transcript: await transcribeWithSaaras(audio) });
+    } catch (err) {
+      const status = err instanceof SarvamError ? err.status : 500;
+      return NextResponse.json({ error: err instanceof SarvamError ? err.message : "Transcription failed." }, { status });
+    }
   }
   return NextResponse.json({ error: "Unsupported request." }, { status: 400 });
 }

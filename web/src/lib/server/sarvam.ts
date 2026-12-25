@@ -1,0 +1,116 @@
+const DAY_MS = 24 * 60 * 60 * 1000;
+const usage = { since: Date.now(), calls: 0, byProduct: {} as Record<string, number> };
+
+export class SarvamError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+  }
+}
+
+const budget = () => Number(process.env.SARVAM_MAX_CALLS_PER_DAY) || 400;
+
+/** Why live calls are off, or null when they are allowed. */
+export function liveBlocked(): string | null {
+  if (process.env.ENABLE_LIVE !== "true") return "Live generation disabled (ENABLE_LIVE=false).";
+  if (!process.env.SARVAM_API_KEY?.trim()) return "SARVAM_API_KEY missing on server. Put it in web/.env.local.";
+  return null;
+}
+
+export function usageReport() {
+  if (Date.now() - usage.since > DAY_MS) Object.assign(usage, { since: Date.now(), calls: 0, byProduct: {} });
+  return { ...usage, budget: budget() };
+}
+
+/**
+ * The only place that talks to Sarvam: key stays here, every call has a timeout,
+ * a per-process daily budget and one retry for rate limits and server faults.
+ */
+export async function sarvam<T>(
+  product: string,
+  path: string,
+  body: object | FormData,
+  { timeoutMs = 20_000, retries = 1, signal, onRetry }: { timeoutMs?: number; retries?: number; signal?: AbortSignal; onRetry?: () => void } = {}
+): Promise<T> {
+  const blocked = liveBlocked();
+  if (blocked) throw new SarvamError(blocked, 503);
+  const base = (process.env.SARVAM_BASE_URL || "https://api.sarvam.ai").replace(/\/$/, "");
+  const isForm = body instanceof FormData;
+  for (let attempt = 0; ; attempt += 1) {
+    if (usageReport().calls >= budget()) throw new SarvamError("Daily Sarvam call budget reached (SARVAM_MAX_CALLS_PER_DAY).", 429);
+    usage.calls += 1;
+    usage.byProduct[product] = (usage.byProduct[product] ?? 0) + 1;
+    let res: Response;
+    try {
+      const timeout = AbortSignal.timeout(timeoutMs);
+      res = await fetch(base + path, {
+        method: "POST",
+        headers: {
+          "api-subscription-key": process.env.SARVAM_API_KEY!.trim(),
+          ...(isForm ? {} : { "Content-Type": "application/json" }),
+        },
+        body: isForm ? body : JSON.stringify(body),
+        signal: signal ? AbortSignal.any([timeout, signal]) : timeout,
+      });
+    } catch (err) {
+      if (signal?.aborted) throw new SarvamError("Cancelled.", 499);
+      const timedOut = err instanceof Error && err.name === "TimeoutError";
+      throw new SarvamError(timedOut ? `${product} timed out.` : `${product} could not be reached.`, 504);
+    }
+    if (res.ok) return (await res.json()) as T;
+    if (attempt < retries && (res.status === 429 || res.status >= 500)) {
+      onRetry?.();
+      await new Promise((r) => setTimeout(r, 600 * (attempt + 1)));
+      continue;
+    }
+    const detail = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
+    throw new SarvamError(`${product} returned HTTP ${res.status}${detail?.error?.message ? `: ${detail.error.message.slice(0, 160)}` : "."}`, res.status);
+  }
+}
+
+/** Sarvam 105B in JSON mode. The caller must validate the result. */
+export async function chatJson(system: string, user: string, signal?: AbortSignal): Promise<unknown> {
+  const body = await sarvam<{ choices?: { message?: { content?: string } }[] }>(
+    "Sarvam 105B",
+    "/v1/chat/completions",
+    {
+      model: process.env.SARVAM_DIRECTOR_MODEL?.trim() || "sarvam-105b-conversations",
+      temperature: 0.3,
+      max_tokens: 4000,
+      response_format: { type: "json_object" },
+      messages: [
+        { role: "system", content: system },
+        { role: "user", content: user },
+      ],
+    },
+    { timeoutMs: 45_000, signal }
+  );
+  const text = (body.choices?.[0]?.message?.content ?? "").trim().replace(/^```(?:json)?|```$/g, "");
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new SarvamError("Sarvam 105B did not return valid JSON.", 502);
+  }
+}
+
+export interface PrismChoice {
+  choice: string;
+  confidence: number;
+}
+
+/** Sarvam Prism: pick one option per question, with calibrated confidence. */
+export async function prismChoose(
+  state: string,
+  questions: Record<string, { instructions: string; criteria: Record<string, string> }>
+): Promise<Record<string, PrismChoice>> {
+  const body = await sarvam<{ answers: Record<string, PrismChoice> }>(
+    "Sarvam Prism",
+    "/v2/systemone",
+    {
+      model: "sarvam-prism",
+      state,
+      questions: Object.fromEntries(Object.entries(questions).map(([id, q]) => [id, { type: "choice", ...q }])),
+    },
+    { timeoutMs: 8_000, retries: 0 }
+  );
+  return body.answers;
+}

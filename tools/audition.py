@@ -16,6 +16,8 @@ import sys
 import time
 import urllib.error
 import urllib.request
+import io
+import wave
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -27,7 +29,7 @@ CORE_TRAIN_RAIN = ["train-1", "train-2", "train-3", "rain-1", "rain-2", "rain-3"
 CHEERFUL_TRAIN = {
     "id": "train-cheerful",
     "actor": "train",
-    "text": "Chhuk-chhuk! Sab badhiya hai, chalo chalo!",
+    "text": "छुक-छुक! सब बढ़िया है, चलो चलो!",
     "kind": "foley",
 }
 
@@ -36,20 +38,47 @@ def load_scripts(subset: str) -> list[dict]:
     auditions = json.loads((CONTENT / "auditions.json").read_text(encoding="utf8"))
     scene = json.loads((CONTENT / "platform-zero.json").read_text(encoding="utf8"))
     strike = [
-        {"id": f"strike-{i+1}", "actor": row["actor"], "text": row["text"], "kind": "dialogue"}
+        {"id": f"strike-{i}-{row['actor']}", "actor": row["actor"], "text": row.get("speak") or row["text"], "kind": "dialogue"}
         for i, row in enumerate(scene["strike"])
     ]
     miscast = [
-        {"id": f"miscast-{i+1}", "actor": row["actor"], "text": row["text"], "kind": "miscast", "role": row["role"]}
+        {"id": f"miscast-{i}-{row['actor']}", "actor": row["actor"], "text": row.get("speak") or row["text"], "kind": "miscast", "role": row["role"]}
         for i, row in enumerate(scene["miscast"])
     ]
     if subset == "core":
         return [t for t in auditions if t["id"] in CORE_TRAIN_RAIN]
     if subset == "all":
         return auditions + [CHEERFUL_TRAIN] + strike + miscast
+    if subset == "show":
+        return [t for t in auditions if t["id"].endswith("-2")] + strike + miscast
     if subset == "strike":
         return strike + miscast
     return [t for t in auditions if t["actor"] == subset or t["id"] == subset]
+
+
+def payload_for(item: dict, model: str) -> dict:
+    """Same request the app sends, so auditions match what listeners hear."""
+    voices = json.loads((CONTENT / "voices.json").read_text(encoding="utf8"))
+    family = "bulbul:v3" if model.startswith("bulbul:v3") else "bulbul:v4"
+    text = item.get("speak") or item["text"]
+    hindi = any("\u0900" <= ch <= "\u097f" for ch in text)
+    return {"text": text, "language_code": "hi-IN" if hindi else "en-IN", "model": model, **voices[family][item["actor"]]}
+
+
+def load_env() -> None:
+    for path in (ROOT / ".env", ROOT / "web" / ".env.local"):
+        if path.exists():
+            for line in path.read_text(encoding="utf8").splitlines():
+                key, sep, value = line.strip().partition("=")
+                if sep and value and not key.startswith("#"):
+                    os.environ.setdefault(key, value.strip().strip("\"'"))
+
+
+def publish_evaluations(log: list[dict]) -> None:
+    """Shareable subset for /research: no audio, no paths."""
+    keys = ["id", "actor", "kind", "model", "speaker", "language", "trial", "latencyMs", "durationSec", "reviewStatus", "error", "notes"]
+    rows = [{k: e.get(k, "" if k == "notes" else None) for k in keys} for e in log]
+    (CONTENT / "evaluations.json").write_text(json.dumps(rows, indent=2, ensure_ascii=False) + "\n", encoding="utf8")
 
 
 def request_hash(payload: dict) -> str:
@@ -66,6 +95,7 @@ def load_log() -> list[dict]:
 def save_log(entries: list[dict]) -> None:
     LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
     LOG_PATH.write_text(json.dumps(entries, indent=2, ensure_ascii=False) + "\n", encoding="utf8")
+    publish_evaluations(entries)
 
 
 def call_bulbul(base_url: str, api_key: str, payload: dict, timeout: float = 30.0) -> tuple[bytes, float]:
@@ -91,14 +121,13 @@ def call_bulbul(base_url: str, api_key: str, payload: dict, timeout: float = 30.
 
 
 def main() -> int:
+    load_env()
     parser = argparse.ArgumentParser(description="VOCALVERSE local audition CLI (dry run default)")
-    parser.add_argument("--subset", default="core", help="core (3 train + 3 rain), all, strike, actor id, or script id")
+    parser.add_argument("--subset", default="core", help="core (3 train + 3 rain), show (17 lines the app plays), all, strike, actor id, or script id")
     parser.add_argument("--live", action="store_true", help="Actually call Sarvam API (requires ENABLE_LIVE=true & key)")
     parser.add_argument("--budget", type=int, default=6, help="Max live requests allowed in this run")
     parser.add_argument("--repeat", type=int, default=1, help="Repeat trials per script for variability")
-    parser.add_argument("--speaker", default=os.environ.get("BULBUL_SPEAKER", ""))
-    parser.add_argument("--language", default=os.environ.get("BULBUL_LANGUAGE", "en-IN"))
-    parser.add_argument("--model", default=os.environ.get("BULBUL_MODEL", ""))
+    parser.add_argument("--model", default=os.environ.get("BULBUL_MODEL") or "bulbul:v4-flash")
     args = parser.parse_args()
 
     scripts = load_scripts(args.subset)
@@ -110,14 +139,9 @@ def main() -> int:
 
     if not args.live:
         for item in scripts:
-            payload = {
-                "text": item["text"],
-                "target_language_code": args.language,
-                "model": args.model or "<BULBUL_MODEL_UNSET>",
-                "speaker": args.speaker or "<BULBUL_SPEAKER_UNSET>",
-            }
+            payload = payload_for(item, args.model)
             h = request_hash(payload)
-            print(f"[DRY-RUN] {item['id']:16s} actor={item['actor']:10s} kind={item['kind']:8s} hash={h} text={item['text']!r}")
+            print(f"[DRY-RUN] {item['id']:16s} actor={item['actor']:10s} kind={item['kind']:8s} hash={h} voice={payload['speaker']} text={payload['text']!r}")
         print("Dry run complete. No API calls made.")
         return 0
 
@@ -134,15 +158,10 @@ def main() -> int:
 
     for item in scripts:
         for trial in range(1, args.repeat + 1):
-            payload = {
-                "inputs": [item["text"]],
-                "target_language_code": args.language,
-                "model": args.model,
-                **({"speaker": args.speaker} if args.speaker else {}),
-            }
+            payload = payload_for(item, args.model)
             h = request_hash({**payload, "trial": trial})
             out_file = CACHE_DIR / f"{item['id']}__{h}.wav"
-            if out_file.exists() and trial == 1:
+            if out_file.exists():
                 print(f"[CACHE] {item['id']} hash={h} -> {out_file.relative_to(ROOT)}")
                 continue
             if spent >= args.budget:
@@ -154,16 +173,18 @@ def main() -> int:
                 "id": item["id"],
                 "actor": item["actor"],
                 "kind": item["kind"],
-                "text": item["text"],
+                "text": payload["text"],
                 "model": args.model,
-                "speaker": args.speaker,
-                "language": args.language,
+                "speaker": payload["speaker"],
+                "language": payload["language_code"],
                 "trial": trial,
                 "hash": h,
                 "reviewStatus": "pending",
                 "retries": 0,
                 "latencyMs": None,
                 "clipHash": None,
+                "durationSec": None,
+                "notes": "",
                 "error": None,
                 "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             }
@@ -172,9 +193,11 @@ def main() -> int:
                 out_file.write_bytes(audio_bytes)
                 entry["latencyMs"] = latency
                 entry["clipHash"] = hashlib.sha256(audio_bytes).hexdigest()[:16]
+                with wave.open(io.BytesIO(audio_bytes)) as wav:
+                    entry["durationSec"] = round(wav.getnframes() / wav.getframerate(), 2)
                 entry["file"] = str(out_file.relative_to(ROOT))
                 print(f"[OK] {item['id']} trial={trial} latency={latency}ms hash={entry['clipHash']}")
-            except (urllib.error.HTTPError, urllib.error.URLError, ValueError) as exc:
+            except (urllib.error.HTTPError, urllib.error.URLError, ValueError, wave.Error, EOFError) as exc:
                 entry["error"] = str(exc)
                 entry["reviewStatus"] = "failed"
                 print(f"[FAIL] {item['id']} trial={trial}: {exc}", file=sys.stderr)
