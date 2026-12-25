@@ -5,14 +5,14 @@ export interface TransportOptions {
   strikeLineDuration?: number;
 }
 
-const DEFAULT_INTRO_DURATION = 15;
+export const INTRO_DURATION = 15;
 const DEFAULT_STRIKE_LINE_DURATION = 4.2;
 
 export function buildCaptionTimeline(
   scene: PlatformZeroScene,
   options: TransportOptions = {}
 ): CaptionCue[] {
-  const strikeStart = options.introDuration ?? DEFAULT_INTRO_DURATION;
+  const strikeStart = options.introDuration ?? INTRO_DURATION;
   const lineDur = options.strikeLineDuration ?? DEFAULT_STRIKE_LINE_DURATION;
   const cues: CaptionCue[] = [];
 
@@ -61,7 +61,7 @@ export function buildCaptionTimeline(
   return cues;
 }
 
-export function actAtTime(elapsed: number, revealed: boolean, introDuration = DEFAULT_INTRO_DURATION, strikeEnd = 33.6): ShowAct {
+export function actAtTime(elapsed: number, revealed: boolean, introDuration = INTRO_DURATION, strikeEnd = 33.6): ShowAct {
   if (revealed && elapsed >= strikeEnd - 0.1) return "direct";
   if (elapsed < introDuration) return "intro";
   if (elapsed < strikeEnd) return "strike";
@@ -81,7 +81,7 @@ export class TransportMachine {
   private readonly strikeEnd: number;
 
   constructor(scene: PlatformZeroScene, options: TransportOptions = {}) {
-    this.introDuration = options.introDuration ?? DEFAULT_INTRO_DURATION;
+    this.introDuration = options.introDuration ?? INTRO_DURATION;
     this.cues = buildCaptionTimeline(scene, options);
     const last = this.cues[this.cues.length - 1];
     this.strikeEnd = last ? last.at + last.duration : this.introDuration + 16;

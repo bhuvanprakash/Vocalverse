@@ -88,6 +88,7 @@ export interface ShowStore {
   undo: () => void;
   setActorLocalTake: (id: ActorId, url: string, key: string) => void;
   hydrateWorld: (actors: ActorState[], genre: Genre, lighting: LightingTheme) => void;
+  setMode: (mode: AppMode) => void;
 }
 
 export const useShowStore = create<ShowStore>((set, get) => ({
@@ -153,6 +154,7 @@ export const useShowStore = create<ShowStore>((set, get) => ({
   setAudioUnlocked: (unlocked) => set({ audioUnlocked: unlocked }),
   setReducedMotion: (rm) => set({ reducedMotion: rm }),
   setStatusMessage: (msg) => set({ statusMessage: msg }),
+  setMode: (mode) => set({ mode }),
 
   updateActor: (id, partial) => {
     const next = get().actors.map((a) => (a.id === id ? { ...a, ...partial } : a));

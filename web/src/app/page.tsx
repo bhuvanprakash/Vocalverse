@@ -1,21 +1,23 @@
 "use client";
 
 import React, { useCallback, useEffect } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { Subtitles } from "lucide-react";
 import { SiteNav } from "@/lib/components/SiteNav";
-import dynamic from "next/dynamic";
 import { Prologue } from "@/lib/components/Prologue";
+import { Mixer } from "@/lib/components/Mixer";
+import { CastCard } from "@/lib/components/CastCard";
+import { Director } from "@/lib/components/Director";
+import { showConductor } from "@/lib/audio/conductor";
+import { vocalEngine } from "@/lib/audio/engine";
+import { primeLiveFoley } from "@/lib/audio/liveCast";
+import { TAKES_MANIFEST, transport, useShowStore } from "@/lib/store/show";
 
 const Stage = dynamic(() => import("@/lib/components/Stage").then((m) => m.Stage), {
   ssr: false,
   loading: () => <div className="h-full w-full bg-[#15172B]" aria-hidden="true" />,
 });
-import { Mixer } from "@/lib/components/Mixer";
-import { CastCard } from "@/lib/components/CastCard";
-import { Director } from "@/lib/components/Director";
-import { vocalEngine } from "@/lib/audio/engine";
-import { TAKES_MANIFEST, transport, useShowStore } from "@/lib/store/show";
 
 export default function HomePage() {
   const state = useShowStore();
@@ -40,28 +42,46 @@ export default function HomePage() {
       await Promise.all(
         TAKES_MANIFEST.approved.map((take) => vocalEngine.loadBuffer(take.id, take.url))
       );
-      for (const take of TAKES_MANIFEST.approved) {
-        const actor = state.actors.find((a) => a.id === take.actor);
-        if (actor && take.kind === "foley") {
-          vocalEngine.playActor(take.actor, take.id, true, actor.rate);
+    } else {
+      const live = await primeLiveFoley();
+      if (live.ok > 0) {
+        for (const actor of state.actors) {
+          if (actor.id === "thunder" || actor.id === "wind") continue;
+          state.updateActor(actor.id, { source: "live" });
         }
+        state.setMode("live");
+        state.setStatusMessage(
+          live.fail
+            ? `Cued voices ${live.ok}. ${live.errors[0] ?? ""}`
+            : "Live Bulbul on cue — rain, then clock, then the station, then the announcement."
+        );
+      } else {
+        state.setStatusMessage(live.errors[0] ?? "Silent rehearsal. Live TTS did not return audio.");
       }
     }
-    vocalEngine.syncMix(state.actors);
+    showConductor.reset();
+    vocalEngine.syncMix(useShowStore.getState().actors);
     transport.enter();
     state.syncTransport(transport.snapshot());
+    if (useShowStore.getState().mode === "live") {
+      state.setMode("live");
+    }
   }, [state]);
 
   const handleSkipToStage = useCallback(() => {
+    showConductor.reset();
     transport.enter();
     transport.reveal();
-    state.syncTransport(transport.snapshot());
+    const snap = transport.snapshot();
+    state.syncTransport(snap);
+    showConductor.follow(snap, useShowStore.getState().actors, transport.getCues());
   }, [state]);
 
   const handleTick = useCallback(
     (dt: number) => {
       const snap = transport.tick(dt);
       state.syncTransport(snap);
+      showConductor.follow(snap, useShowStore.getState().actors, transport.getCues());
     },
     [state]
   );
@@ -151,20 +171,29 @@ export default function HomePage() {
         onTickTransport={handleTick}
         onReveal={() => {
           transport.reveal();
-          state.syncTransport(transport.snapshot());
+          const snap = transport.snapshot();
+          state.syncTransport(snap);
+          showConductor.follow(snap, useShowStore.getState().actors, transport.getCues());
         }}
         onSkipToStrike={() => {
           transport.skipToStrike();
-          state.syncTransport(transport.snapshot());
+          const snap = transport.snapshot();
+          state.syncTransport(snap);
+          showConductor.follow(snap, useShowStore.getState().actors, transport.getCues());
         }}
         onPauseToggle={() => {
           if (state.paused || !state.playing) transport.resume();
           else transport.pause();
-          state.syncTransport(transport.snapshot());
+          const snap = transport.snapshot();
+          state.syncTransport(snap);
+          showConductor.follow(snap, useShowStore.getState().actors, transport.getCues());
         }}
         onReplay={() => {
+          showConductor.reset();
           transport.replay();
-          state.syncTransport(transport.snapshot());
+          const snap = transport.snapshot();
+          state.syncTransport(snap);
+          showConductor.follow(snap, useShowStore.getState().actors, transport.getCues());
         }}
       />
 
