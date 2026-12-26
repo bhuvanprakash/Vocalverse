@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Play } from "lucide-react";
 import auditions from "@content/auditions.json";
 import { Button, Modal } from "@/lib/components/ui";
-import { TAKES_MANIFEST } from "@/lib/store/show";
+import { SHOW_TAKES } from "@/lib/store/show";
 import { addAsset, assetBuffers, previewBuffer, requestSpeech } from "@/lib/project/assets";
 import { stationPerformer, voiceRequest } from "@/lib/project/cast";
 import { connectEffect } from "@/lib/audio/graph";
@@ -57,7 +57,7 @@ export function Challenge() {
     const got: Sound[] = [];
     await Promise.all(SOUNDS.map(async (actor) => {
       try {
-        const approved = TAKES_MANIFEST.approved.find((t) => t.actor === actor && t.kind === "foley");
+        const approved = SHOW_TAKES.find((t) => t.actor === actor && t.kind === "foley");
         const cast = stationPerformer(actor);
         if (!approved && !live) return;
         const said = approved ? null : await requestSpeech({ text: LINES[actor], language: "hi-IN", voice: voiceRequest(cast) });
@@ -97,8 +97,8 @@ export function Challenge() {
         {!now ? (
           <div className="mt-4 space-y-3">
             <p className="max-w-xl text-[#FFF1D6]/75">Eight sounds, each made by a person&apos;s voice. Some are raw, some went through an effect. Guess what they are playing.</p>
-            <Button tone="main" disabled={loading || (!live && !TAKES_MANIFEST.approved.length)} onClick={() => void prepare()}>{loading ? "Warming up…" : live ? "Start (up to 8 Bulbul requests)" : "Start"}</Button>
-            {!live && !TAKES_MANIFEST.approved.length && <p className="text-sm text-[#FFCA58]">There are no recorded sounds in this build, and live voices are off, so the challenge cannot start.</p>}
+            <Button tone="main" disabled={loading || (!live && !SHOW_TAKES.length)} onClick={() => void prepare()}>{loading ? "Warming up…" : live ? "Start (up to 8 Bulbul requests)" : "Start"}</Button>
+            {!live && !SHOW_TAKES.length && <p className="text-sm text-[#FFCA58]">There are no recorded sounds in this build, and live voices are off, so the challenge cannot start.</p>}
           </div>
         ) : (
           <div className="mt-6 max-w-xl space-y-5">

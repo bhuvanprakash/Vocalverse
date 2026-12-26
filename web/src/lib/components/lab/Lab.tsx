@@ -2,19 +2,21 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { db } from "@/lib/project/db";
-import type { Experiment } from "@/lib/lab/experiments";
+import { upgradeRun, type Experiment } from "@/lib/lab/experiments";
 import { studio } from "@/lib/project/store";
 import { Experiments } from "./Experiments";
 import { Challenge } from "./Challenge";
+import { FoleyLab } from "./FoleyLab";
+import { VoiceDna } from "./VoiceDna";
 import { Report } from "./Report";
 
-const TABS = [["experiments", "Experiments"], ["challenge", "Blind challenge"], ["report", "Beta report"]] as const;
+const TABS = [["experiments", "Experiments"], ["foley", "Foley Lab"], ["voices", "Voice DNA"], ["challenge", "Blind challenge"], ["report", "Beta report"]] as const;
 
 export function Lab() {
   const [tab, setTab] = useState<(typeof TABS)[number][0]>("experiments");
   const [list, setList] = useState<Experiment[]>([]);
   const [error, setError] = useState("");
-  const refresh = useCallback(() => db.all<Experiment>("experiments").then((l) => setList(l.sort((a, b) => b.at.localeCompare(a.at))), (e: Error) => setError(e.message)), []);
+  const refresh = useCallback(() => db.all<Experiment>("experiments").then((l) => setList(l.map(upgradeRun).sort((a, b) => b.at.localeCompare(a.at))), (e: Error) => setError(e.message)), []);
   useEffect(() => { void studio.checkLive(); void refresh(); }, [refresh]);
   return (
     <div>
@@ -25,6 +27,8 @@ export function Lab() {
       </div>
       {error && <p role="alert" className="mb-4 text-sm text-[#FF8B92]">{error}</p>}
       {tab === "experiments" && <Experiments list={list} refresh={refresh} />}
+      {tab === "foley" && <FoleyLab list={list} refresh={refresh} />}
+      {tab === "voices" && <VoiceDna list={list} refresh={refresh} />}
       {tab === "challenge" && <Challenge />}
       {tab === "report" && <Report list={list} />}
     </div>

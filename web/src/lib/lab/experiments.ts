@@ -14,11 +14,25 @@ export const CATEGORIES = [
 ] as const;
 export type Category = (typeof CATEGORIES)[number]["id"];
 
-/** Who is at fault matters: the first group is the model, the second is us. */
+/** Who is at fault matters: the voice, the service, or us. */
 export const FAILURES = {
-  model: ["reads it as a word", "drops repeats", "wrong pronunciation", "flat delivery", "voice changed", "adds extra sound", "cut off"],
-  pipeline: ["bad trim or loop", "effect hid the detail", "request failed", "wrong settings chosen"],
+  model: [
+    "unexpected pronunciation", "extra words", "missing syllables", "unstable repetition", "excessive silence", "truncated", "clipping", "inconsistent voice", "language switching", "incorrect pacing",
+    "reads a sound as a word", "flat delivery", "other",
+  ],
+  service: ["unsupported request", "API failure"],
+  pipeline: ["bad trim or loop", "effect hid the detail", "wrong settings chosen"],
 } as const;
+const RENAMED: Record<string, string> = {
+  "reads it as a word": "reads a sound as a word", "drops repeats": "missing syllables", "wrong pronunciation": "unexpected pronunciation", "voice changed": "inconsistent voice",
+  "adds extra sound": "extra words", "cut off": "truncated", "request failed": "API failure",
+};
+/** Runs saved with the first, shorter list of labels keep their meaning. */
+export const upgradeRun = (e: Experiment): Experiment => (e.failure && RENAMED[e.failure] ? { ...e, failure: RENAMED[e.failure] } : e);
+
+/** What only a listener can say. */
+export const SCALES = ["naturalness", "expressiveness", "comedy", "narration", "dialogue", "vocal Foley", "pronunciation", "consistency"] as const;
+export type Scale = (typeof SCALES)[number];
 
 export interface Experiment {
   id: string;
@@ -41,6 +55,11 @@ export interface Experiment {
   rating: number | null;
   failure: string | null;
   notes: string;
+  /** Which Foley Lab sound this was an attempt at. */
+  item?: string;
+  /** Where in the recording the problem is, and what should have been there. */
+  problem?: { from: number; to: number; expected: string; suggestion: string };
+  scales?: Partial<Record<Scale, number>>;
 }
 
 const median = (values: number[]) => {
@@ -69,9 +88,9 @@ const cell = (v: unknown) => {
   return /[",\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
 };
 export function experimentsCsv(list: readonly Experiment[]): string {
-  const head = ["id", "at", "category", "trial", "text", "model", "speaker", "language", "pitch", "pace", "loudness", "temperature", "ok", "cached", "retries", "latencyMs", "seconds", "rating", "failure", "requestId", "error", "notes"];
+  const head = ["id", "at", "category", "trial", "text", "model", "speaker", "language", "pitch", "pace", "loudness", "temperature", "ok", "cached", "retries", "latencyMs", "seconds", "rating", "failure", "problemFrom", "problemTo", "item", "requestId", "error", "notes"];
   return [
     head.join(","),
-    ...list.map((e) => [e.id, e.at, e.category, e.trial, e.text, e.model, e.speaker, e.language, e.settings.pitch, e.settings.pace, e.settings.loudness, e.settings.temperature, e.ok, e.cached, e.retries, e.latencyMs, e.seconds, e.rating, e.failure, e.requestId, e.error, e.notes].map(cell).join(",")),
+    ...list.map((e) => [e.id, e.at, e.category, e.trial, e.text, e.model, e.speaker, e.language, e.settings.pitch, e.settings.pace, e.settings.loudness, e.settings.temperature, e.ok, e.cached, e.retries, e.latencyMs, e.seconds, e.rating, e.failure, e.problem?.from, e.problem?.to, e.item, e.requestId, e.error, e.notes].map(cell).join(",")),
   ].join("\n");
 }
