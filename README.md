@@ -1,24 +1,42 @@
-# VOCALVERSE
+<div align="center">
 
-**Direct an entire world with words.** Every sound has a character. Every character has a voice.
+<img src="docs/playbill.svg" alt="VOCALVERSE — a railway night, every sound a voice" width="100%" />
 
-VOCALVERSE is a sound theatre where nothing is a sound effect. The train, the rain and the bell are all performed by voices, and you direct them: "make it horror, but keep the train cheerful". Built for the Sarvam Year-End Hackathon, Beta Testers track.
+**Direct an entire world with words.**  
+Headphones on. The train, the rain, and the bell are people.
 
-**The problem.** Making a scene with sound today means hunting for effects, recording lines and learning an audio editor. Text to speech gives you a line, not a scene, and changing one thing means starting again. Here a sentence becomes a cast, a script and a timeline, and each change touches only what you asked for.
+[Live show](https://vocalverse-iota.vercel.app) · [Studio](https://vocalverse-iota.vercel.app/studio) · [Lab](https://vocalverse-iota.vercel.app/lab)
 
-**Who it is for.** People who tell stories in Indian languages without a studio: podcasters, teachers, audio-drama and short-video makers. And people testing what a voice model can really perform.
+</div>
 
-| Page | What you do there |
+---
+
+A sound theatre where nothing is a sound effect. You type a direction — *make it horror, but keep the train cheerful* — and only the people you named change. Built for the Sarvam Year-End Hackathon, Beta Testers track.
+
+Hunting clips and learning a DAW is the old job. Text-to-speech gives a line, not a scene. Here one sentence becomes a cast, a script, and a timeline.
+
+For people who tell stories in Indian languages without a studio — and for anyone who wants to hear what a voice model can actually perform.
+
+| Door | What happens |
 | --- | --- |
-| `/` | Watch *Platform Zero*: a railway station goes on strike and the cast is revealed. Then direct it. |
-| `/studio` | Describe a world, check the script, voice it, edit it on a timeline, export it. |
-| `/playground` | *Miscast*: a pressure cooker as a motivational speaker. *Mouth Machine*: ten voices on ten faders. |
-| `/projects` | Everything you saved, in this browser. |
-| `/lab` | Run voice experiments, take the blind listening test, export a beta report. |
+| [`/`](https://vocalverse-iota.vercel.app) | *Platform Zero.* A station goes on strike. Then you direct it. |
+| [`/studio`](https://vocalverse-iota.vercel.app/studio) | Paste a script or describe a world. Voice it. Retake one line. Export. |
+| [`/playground`](https://vocalverse-iota.vercel.app/playground) | A pressure cooker as a motivational speaker. Ten voices on ten faders. |
+| [`/projects`](https://vocalverse-iota.vercel.app/projects) | What you saved. Stays in this browser. |
+| [`/lab`](https://vocalverse-iota.vercel.app/lab) | Foley experiments, Voice DNA, blind listening, numbers for Sarvam. |
 
-## Run it
+```
+blackout ── rain ── clock ── chai ── bell ── train ── announcer ── strike
+   0s        1s      2s       4s      6s      8s        12s         15s
+```
 
-You need [Bun](https://bun.sh) 1.4 or later.
+Voices enter on cue. They do not pile on at once.
+
+---
+
+## Run it here
+
+[Bun](https://bun.sh) 1.4 or later.
 
 ```sh
 cd web
@@ -26,56 +44,45 @@ bun install
 bun run dev
 ```
 
-Open http://localhost:3000. Without a key the show runs as a silent rehearsal with captions, and the offline director still understands common commands.
+http://localhost:3000
 
-For voices, copy `.env.example` to `web/.env.local`, add your Sarvam key and set `ENABLE_LIVE=true`. The key stays on the server.
+No key: silent rehearsal, captions still run, offline director still hears common commands.
 
-## Sarvam products
+Voices: copy `.env.example` to `web/.env.local`, set `SARVAM_API_KEY`, `ENABLE_LIVE=true`. The key never goes to the browser.
 
-| Product | What it does here |
+---
+
+## What Sarvam does
+
+| Product | On this stage |
 | --- | --- |
-| Bulbul v4 / v3 | Performs every sound and line |
-| Sarvam 105B | Writes scenes and turns directions into edits |
-| Prism | Rejects requests that are not directions, and casts each performer's emotion |
+| Bulbul v4 / v3 | Performs every sound and every line |
+| Sarvam 105B | Writes scenes. Turns a direction into edits |
+| Prism | Throws out non-directions. Casts each emotion |
 | Saaras | Push to talk |
-| Mayura | Translates lines when you change a performer's language |
+| Mayura | Translates a line when a performer changes language |
 
-Details and request shapes: [docs/sarvam-integrations.md](docs/sarvam-integrations.md).
+Request shapes: [docs/sarvam-integrations.md](docs/sarvam-integrations.md).
 
-## How it is built
+Next.js 15, strict TypeScript, React Three Fiber, Web Audio, Zustand, Zod, IndexedDB. One graph plays the scene and writes the export, so the file is what you heard. [Architecture](docs/architecture.md) · [Audio engine](docs/audio-engine.md).
 
-Next.js 15, strict TypeScript, React Three Fiber, Web Audio, Zustand, Zod, IndexedDB. One audio graph plays the scene live and renders the export, so the file matches what you heard. See [docs/architecture.md](docs/architecture.md) and [docs/audio-engine.md](docs/audio-engine.md).
+---
 
-## Auditioning real vocal takes
+## Audition takes
 
-`tools/audition.py` defaults to dry run and makes zero network requests without explicit opt-in.
+`tools/audition.py` is dry-run until you pass `--live`.
 
 ```sh
-# Dry run: prints request hashes for the 3 train and 3 rain scripts
 python3 tools/audition.py --subset core
-```
-
-To call Sarvam APIs live, copy `.env.example` to `web/.env.local` (server-only, never prefix with `NEXT_PUBLIC_`) and set your confirmed beta credentials:
-
-```sh
 cp .env.example web/.env.local
-```
-
-```sh
-# Live audition with an explicit budget cap
 python3 tools/audition.py --subset core --live --budget 6
-
-# The 17 lines the app plays
-python3 tools/audition.py --subset show --live --budget 17
-
-# Approve a cleared clip and register it in content/takes.json
+python3 tools/audition.py --subset show --live --budget 22
+bun tools/voice-demo.ts
+bun tools/listen.ts          # http://127.0.0.1:3210
 python3 tools/approve.py train-2 --notes "clean rhythm"
-python3 tools/approve.py thunder-2 --reject --notes "reads it as a word"
 ```
 
-Each actor has its own speaker, pitch and pace in `content/voices.json`. Live clips are cached in `web/.cache/bulbul`, so each line is paid for once. Every audition is logged to `content/evaluations.json` and counted in the report at `/lab`.
-
-Approved clips are served locally from `web/public/takes/`. Public deployments keep `ENABLE_LIVE=false` and `ENABLE_AUDITION_ROUTE=false`.
+Speakers live in `content/voices.json`. Paid clips cache in `web/.cache/bulbul`. Each take logs to `content/evaluations.json` and shows up in `/lab`. Approved wavs sit in `web/public/takes/`. Public Vercel stays `ENABLE_LIVE=false` unless you turn it on.
 
 ---
 
@@ -88,16 +95,12 @@ bun run test:unit
 bun run build && bun run test:e2e
 ```
 
-Tests use a mock voice and never spend credits. The browser tests need a build first.
+Mocks only. No credits. Browser tests need a build first.
 
-## More
+---
 
-- [Demo script](docs/demo.md), 60 seconds and 3 minutes
-- [Implementation status](docs/implementation-status.md)
-- [Known limitations](docs/known-limitations.md)
-- [Beta feedback for Sarvam](docs/beta-feedback.md)
-- [Deployment](docs/deployment.md)
+## Paperwork
 
-## Next
+[60s / 3min demo](docs/demo.md) · [status](docs/implementation-status.md) · [iteration 3](docs/final-validation-v3.md) · [audit](docs/product-audit-v3.md) · [limits](docs/known-limitations.md) · [beta notes](docs/beta-feedback.md) · [deploy](docs/deployment.md)
 
-Shared projects, video export, and approved recordings of the full cast so the public site needs no live calls.
+Still to do: shared projects, and a full approved cast so the public site never has to call live TTS.
