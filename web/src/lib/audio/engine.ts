@@ -12,6 +12,14 @@ export interface ActorAudioNode {
   offset: number;
 }
 
+/** How loud a voice is right now, 0 to 1. */
+function loudness(analyser: AnalyserNode, data: Uint8Array<ArrayBuffer>): number {
+  analyser.getByteTimeDomainData(data);
+  let sum = 0;
+  for (let i = 0; i < data.length; i += 1) sum += ((data[i] - 128) / 128) ** 2;
+  return Math.min(1, Math.sqrt(sum / data.length) * 4.5);
+}
+
 /**
  * Imperative Web Audio engine kept completely outside React's render cycle.
  * Exposes post-mute mouth levels (0..1) via a flat mutable map read inside
@@ -30,6 +38,8 @@ export class VocalAudioEngine {
   private readonly rehearsalActive = new Set<ActorId>();
   private masterVolume = 0.85;
   private generation = 0;
+  /** One more channel, for whoever the director has just brought on. */
+  private guest: { id: string; source: AudioBufferSourceNode; analyser: AnalyserNode; data: Uint8Array<ArrayBuffer> } | null = null;
 
   constructor() {
     this.mouthLevels = Object.fromEntries(ACTOR_IDS.map((id) => [id, 0])) as Record<ActorId, number>;
@@ -135,6 +145,34 @@ export class VocalAudioEngine {
     }
   }
 
+  async loadBufferFrom(key: string, blob: Blob): Promise<void> {
+    if (!this.ctx || this.buffers.has(key)) return;
+    this.encoded.set(key, blob);
+    this.buffers.set(key, await this.ctx.decodeAudioData(await blob.arrayBuffer()));
+  }
+
+  playGuest(id: string, key: string): void {
+    const buffer = this.buffers.get(key);
+    if (!this.ctx || !this.masterGain || !buffer) return;
+    this.stopGuest();
+    const source = this.ctx.createBufferSource(), analyser = this.ctx.createAnalyser();
+    source.buffer = buffer;
+    analyser.fftSize = 256;
+    source.connect(analyser).connect(this.masterGain);
+    source.onended = () => { if (this.guest?.source === source) this.stopGuest(); };
+    source.start();
+    this.guest = { id, source, analyser, data: new Uint8Array(new ArrayBuffer(analyser.frequencyBinCount)) };
+  }
+
+  private stopGuest(): void {
+    if (!this.guest) return;
+    const { id, source, analyser } = this.guest;
+    this.guest = null;
+    this.mouthLevels[id] = 0;
+    try { source.stop(); } catch { /* It had already ended. */ }
+    analyser.disconnect();
+  }
+
   async loadBuffer(key: string, url: string): Promise<AudioBuffer | null> {
     if (this.buffers.has(key)) return this.buffers.get(key) ?? null;
     if (!this.ctx) return null;
@@ -183,6 +221,10 @@ export class VocalAudioEngine {
     return this.buffers.has(key);
   }
 
+  bufferOf(key: string): AudioBuffer | undefined {
+    return this.buffers.get(key);
+  }
+
   durationOf(key: string | undefined): number {
     return (key && this.buffers.get(key)?.duration) || 0;
   }
@@ -218,6 +260,7 @@ export class VocalAudioEngine {
 
   stopAll(): void {
     this.generation += 1;
+    this.stopGuest();
     for (const id of ACTOR_IDS) {
       this.stopActor(id);
       this.mouthLevels[id] = 0;
@@ -270,6 +313,7 @@ export class VocalAudioEngine {
     const resolved = resolveMix(
       actors.map((a) => ({ id: a.id, gain: a.gain, pan: a.pan, mute: a.mute, solo: a.solo }))
     );
+    if (this.guest) this.mouthLevels[this.guest.id] = loudness(this.guest.analyser, this.guest.data);
     for (const entry of resolved) {
       const id = entry.id as ActorId;
       const actor = actors.find((a) => a.id === id);
@@ -279,14 +323,7 @@ export class VocalAudioEngine {
       }
       const node = this.nodes.get(id);
       if (node && node.source && this.ctx && this.ctx.state === "running") {
-        node.analyser.getByteTimeDomainData(node.data);
-        let sum = 0;
-        for (let i = 0; i < node.data.length; i += 1) {
-          const v = (node.data[i] - 128) / 128;
-          sum += v * v;
-        }
-        const rms = Math.sqrt(sum / node.data.length);
-        this.mouthLevels[id] = Math.min(1, rms * 4.5);
+        this.mouthLevels[id] = loudness(node.analyser, node.data);
       } else if (activeCaptionActor === id) {
         const pulse = 0.5 + 0.5 * Math.sin(timeSec * 12 * actor.rate);
         this.mouthLevels[id] = Math.min(1, (0.28 + 0.62 * pulse) * entry.gain);

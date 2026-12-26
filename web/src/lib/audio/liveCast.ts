@@ -41,6 +41,8 @@ const STRIKE: Line[] = PLATFORM_ZERO.strike.map((l, i) => ({
   text: l.speak ?? l.text,
   take: false,
 }));
+/** The words behind a loaded recording. */
+export const textOf = (key: string) => [...TAKES, ...STRIKE, ...MISCAST].find((l) => l.key === key)?.text;
 const MISCAST: Line[] = PLATFORM_ZERO.miscast.map((l, i) => ({
   key: `miscast-${i}-${l.actor}`,
   actor: l.actor,
@@ -109,11 +111,16 @@ async function wake(): Promise<void> {
       if (buf && isRegular(take) && !vocalEngine.takeFor(take.actor)) vocalEngine.setTake(take.actor, take.id);
     })
   );
-  const approved = new Set(SHOW_TAKES.filter(isRegular).map((t) => t.actor));
+  // A performer whose own noise did not convince anybody speaks a line that did, instead of asking for that noise again.
+  for (const take of SHOW_TAKES) if (vocalEngine.hasBuffer(take.id) && !vocalEngine.takeFor(take.actor)) vocalEngine.setTake(take.actor, take.id);
+  const approved = new Set(SHOW_TAKES.map((t) => t.actor));
   const errors = await loadMissing([...TAKES, ...STRIKE]);
 
   transport.fitDialogue(
-    Object.fromEntries(STRIKE.filter((l) => vocalEngine.hasBuffer(l.key)).map((l) => [l.key, vocalEngine.durationOf(l.key)]))
+    Object.fromEntries([
+      ...PLATFORM_ZERO.intro.map((l, i) => [`intro-${i}-${l.actor}`, vocalEngine.durationOf(vocalEngine.takeFor(l.actor))]),
+      ...STRIKE.map((l) => [l.key, vocalEngine.durationOf(l.key)]),
+    ])
   );
   const heard = ACTOR_IDS.filter((id) => vocalEngine.takeFor(id));
   const live = heard.some((id) => !approved.has(id));
@@ -126,7 +133,7 @@ async function wake(): Promise<void> {
         : a
     ),
     statusMessage: errors.length
-      ? `${heard.length}/10 voices ready. ${errors[0]}`
+      ? `${heard.length} of 10 performers have a voice.${errors.some((e) => /disabled|503/.test(e)) ? " The others need live voices, which are off here." : ` ${errors[0]}`}`
       : `${heard.length} voices on stage.`,
   }));
   if (heard.length) void loadMissing(MISCAST);

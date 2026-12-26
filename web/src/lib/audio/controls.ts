@@ -1,11 +1,12 @@
 import { showConductor } from "@/lib/audio/conductor";
 import { REVEAL_SECONDS } from "@/lib/stage/staging";
 import { transport, useShowStore } from "@/lib/store/show";
+import type { ActorId } from "@/lib/types";
 
 /** One place that moves transport, UI state and sound together, for every surface. */
 function sync(snap = transport.snapshot()): void {
   useShowStore.getState().syncTransport(snap);
-  showConductor.follow(snap, useShowStore.getState().actors, transport.getCues(), transport.hushAt);
+  showConductor.follow(snap, useShowStore.getState().actors, transport.getCues());
 }
 
 export const controls = {
@@ -31,6 +32,8 @@ export const controls = {
     const s = transport.snapshot();
     return s.revealed ? Math.max(0, s.elapsed - transport.totalDuration) : 0;
   },
+  /** What the camera should look at before the reveal: the thing that is speaking, the doorway view, or everything. */
+  focus: (): ActorId | "door" | null => (transport.snapshot().act === "blackout" ? "door" : transport.speaker()),
   finishReveal: () => sync(transport.tick(Math.max(0, REVEAL_SECONDS - controls.revealSeconds()))),
   skipToStrike: () => {
     transport.skipToStrike();

@@ -1,5 +1,6 @@
 import { resolveMix } from "./mix.ts";
 import { laneOf, sampleTimes, travel, valueAt } from "../project/automation.ts";
+import { xAt as standing } from "../project/events.ts";
 import { projectEnd, type Clip, type Effect, type Param, type Performer, type Point, type Project } from "../project/schema.ts";
 
 export type Buffers = { get(assetId: string): AudioBuffer | undefined };
@@ -304,14 +305,14 @@ export function buildGraph(
       follow(panner.positionX, across, begin, end, when, (v) => v + spread - p.listener.x);
       if (!depth) still.push({ performerId: perf.id, spread, panner, depthOnly: true });
     } else if (c.moveToX === null) {
-      panner.positionX.value = perf.x + spread - p.listener.x;
+      panner.positionX.value = standing(p, perf.id, c.start) + spread - p.listener.x;
       still.push({ performerId: perf.id, spread, panner, acrossOnly: Boolean(depth) });
     } else {
-      const xAt = (t: number) => perf.x + (c.moveToX! - perf.x) * (t / c.duration) + spread - p.listener.x;
+      const from = standing(p, perf.id, c.start), xAt = (t: number) => from + (c.moveToX! - from) * (t / c.duration) + spread - p.listener.x;
       panner.positionX.setValueAtTime(xAt(into), when);
       panner.positionX.linearRampToValueAtTime(xAt(end - c.start), stopAt);
       // Doppler-style shift: slightly sharp approaching, slightly flat leaving.
-      const bend = Math.min(0.07, (Math.abs(c.moveToX - perf.x) / c.duration) * 0.02);
+      const bend = Math.min(0.07, (Math.abs(c.moveToX - from) / c.duration) * 0.02);
       const rateAt = (t: number) => rate * (1 + bend * (1 - (2 * t) / c.duration));
       src.playbackRate.setValueAtTime(rateAt(into), when);
       src.playbackRate.linearRampToValueAtTime(rateAt(end - c.start), stopAt);

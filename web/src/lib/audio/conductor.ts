@@ -1,16 +1,11 @@
 import type { ActorId, ActorState, CaptionCue, TransportSnapshot } from "@/lib/types";
 import { vocalEngine } from "@/lib/audio/engine";
-import { INTRO_DURATION } from "@/lib/audio/transport";
-import { BEATS, beatInterval, introPan } from "@/lib/audio/beats";
-import { PLATFORM_ZERO } from "@/lib/store/show";
+import { BEATS, beatInterval } from "@/lib/audio/beats";
+import { PLATFORM_ZERO, SHOW_TAKES } from "@/lib/store/show";
 
 /** Fire a one-shot only if this tick actually crossed `at`, not if we skipped a big gap. */
 export function crossed(prev: number, elapsed: number, at: number, slop = 0.55): boolean {
   return prev < at && elapsed >= at && elapsed - at <= slop;
-}
-
-export function shouldHoldLoop(elapsed: number, at: number, introEnd = INTRO_DURATION): boolean {
-  return elapsed >= at && elapsed < introEnd;
 }
 
 function rateFor(actors: readonly ActorState[], id: ActorId): number {
@@ -28,28 +23,37 @@ function miscastKey(actor: ActorState): string | null {
   return i >= 0 && vocalEngine.hasBuffer(key) ? key : null;
 }
 
+/** Everything this performer has that a person approved, shortest first. Without any, or with a private import, just the take they were given. */
+function linesOf(id: ActorId): string[] {
+  const take = vocalEngine.takeFor(id);
+  if (!take) return [];
+  const kept = SHOW_TAKES.filter((t) => t.actor === id && t.kind !== "miscast" && vocalEngine.hasBuffer(t.id)).map((t) => t.id);
+  return kept.includes(take) ? kept.sort((a, b) => vocalEngine.durationOf(a) - vocalEngine.durationOf(b)) : [take];
+}
+
 class ShowConductor {
   private nextBeat = new Map<ActorId, number>();
   private turns = new Map<ActorId, number>();
   private halted = true;
   private lastElapsed = -1;
-  private loops = new Set<ActorId>();
+  /** When the last voice of the directed ensemble has finished. */
+  private quietAt = 0;
   private fired = new Set<string>();
 
   reset(): void {
     this.lastElapsed = -1;
     this.fired.clear();
-    this.loops.clear();
+    this.quietAt = 0;
     this.nextBeat.clear();
     this.turns.clear();
     vocalEngine.stopAll();
   }
 
-  follow(snap: TransportSnapshot, actors: readonly ActorState[], cues: readonly CaptionCue[], hushAt = INTRO_DURATION): void {
+  follow(snap: TransportSnapshot, actors: readonly ActorState[], cues: readonly CaptionCue[]): void {
     if (snap.paused || !snap.playing) {
       if (!this.halted) {
         vocalEngine.stopAll();
-        this.loops.clear();
+        this.quietAt = 0;
         this.nextBeat.clear();
         this.halted = true;
       }
@@ -66,81 +70,54 @@ class ShowConductor {
     this.lastElapsed = elapsed;
 
     if (snap.act === "reveal" || snap.act === "direct" || snap.act === "blackout") {
-      if (this.loops.size > 0) {
+      if (this.fired.size > 0) {
         vocalEngine.stopAll();
-        this.loops.clear();
+        this.fired.clear();
       }
       if (snap.act === "direct") this.perform(elapsed, actors);
       vocalEngine.syncMix(actors, snap.activeCaption?.actor ?? null);
       return;
     }
 
-    for (const cue of PLATFORM_ZERO.intro) {
-      if (cue.action === "strike") {
-        // Raghu stops. Rain and clock carry on alone until the hush.
-        continue;
-      }
-
-      if (cue.action === "loop") {
-        const hold = shouldHoldLoop(elapsed, cue.at, hushAt);
-        if (hold && !this.loops.has(cue.actor)) {
-          vocalEngine.playActor(cue.actor, vocalEngine.takeFor(cue.actor) ?? "", true, rateFor(actors, cue.actor));
-          this.loops.add(cue.actor);
-        } else if (!hold && this.loops.has(cue.actor)) {
-          vocalEngine.stopActor(cue.actor);
-          this.loops.delete(cue.actor);
-        }
-        continue;
-      }
-
-      const id = `intro-${cue.at}-${cue.actor}-${cue.action}`;
-      if (this.fired.has(id)) continue;
-      if (!crossed(prev, elapsed, cue.at)) continue;
-      this.fired.add(id);
-      vocalEngine.playActor(cue.actor, vocalEngine.takeFor(cue.actor) ?? "", false, rateFor(actors, cue.actor));
-    }
-
     for (const cue of cues) {
-      if (cue.act !== "strike") continue;
-      if (this.fired.has(cue.id)) continue;
-      if (!crossed(prev, elapsed, cue.at)) continue;
+      if (this.fired.has(cue.id) || !crossed(prev, elapsed, cue.at)) continue;
       this.fired.add(cue.id);
-      vocalEngine.playActor(cue.actor, cue.id, false, rateFor(actors, cue.actor));
+      vocalEngine.playActor(cue.actor, cue.act === "intro" ? vocalEngine.takeFor(cue.actor) ?? "" : cue.id, false, rateFor(actors, cue.actor));
     }
-
-    // "Who hired this pigeon?" is answered by one awkward tick.
-    const jab = cues.filter((c) => c.act === "strike" && c.actor === "announcer").pop();
-    if (jab && !this.fired.has("awkward-tick") && crossed(prev, elapsed, jab.at + jab.duration + 0.4)) {
-      this.fired.add("awkward-tick");
-      vocalEngine.playActor("clock", vocalEngine.takeFor("clock") ?? "", false, 0.85);
-    }
-
-    vocalEngine.syncMix(
-      actors.map((a) => ({ ...a, pan: introPan(a.id, elapsed, a.pan) })),
-      snap.activeCaption?.actor ?? null
-    );
+    vocalEngine.syncMix(actors, snap.activeCaption?.actor ?? null);
   }
 
-  /** The directed ensemble: keeps performing so solo, mute, genre and density are heard. */
+  /** Everybody stops while a guest speaks, then carries on. */
+  interrupt(seconds: number): void {
+    vocalEngine.stopAll();
+    this.quietAt = this.lastElapsed + seconds + 0.4;
+  }
+
+  /**
+   * The directed ensemble. Everybody has their own rhythm, so density, solo, mute and genre are heard, but they take turns:
+   * whoever has waited longest speaks next, and nobody talks over anybody.
+   */
   private perform(elapsed: number, actors: readonly ActorState[]): void {
     const anySolo = actors.some((a) => a.solo);
+    let next: { actor: ActorState; key: string; due: number } | null = null;
     for (const actor of actors) {
-      const audible = !actor.mute && (!anySolo || actor.solo);
-      const interval = (key?: string) => beatInterval(actor, vocalEngine.durationOf(key) / actor.rate);
-      const take = vocalEngine.takeFor(actor.id);
+      const lines = linesOf(actor.id);
+      if (!lines.length) continue;
+      const turn = this.turns.get(actor.id) ?? 0;
+      const key = (turn % 3 === 0 && miscastKey(actor)) || lines[turn % lines.length];
+      const wait = beatInterval(actor, vocalEngine.durationOf(key) / actor.rate);
       let due = this.nextBeat.get(actor.id) ?? elapsed + BEATS[actor.id].phase;
-      due = Math.min(due, elapsed + (actor.solo ? interval(take) : BEATS[actor.id].phase + interval(take)));
-      if (elapsed >= due && take) {
-        const turn = this.turns.get(actor.id) ?? 0;
-        const key = (turn % 3 === 0 && miscastKey(actor)) || take;
-        if (audible) {
-          vocalEngine.playActor(actor.id, key, false, actor.rate);
-          this.turns.set(actor.id, turn + 1);
-        }
-        due = elapsed + interval(key);
-      }
+      if (actor.solo) due = Math.min(due, elapsed + wait);
+      if (elapsed >= due && (actor.mute || (anySolo && !actor.solo))) due = elapsed + wait;
       this.nextBeat.set(actor.id, due);
+      if (elapsed >= due && (!next || due < next.due)) next = { actor, key, due };
     }
+    if (!next || elapsed < this.quietAt) return;
+    const { actor, key } = next, spoken = vocalEngine.durationOf(key) / actor.rate;
+    vocalEngine.playActor(actor.id, key, false, actor.rate);
+    this.turns.set(actor.id, (this.turns.get(actor.id) ?? 0) + 1);
+    this.nextBeat.set(actor.id, elapsed + beatInterval(actor, spoken));
+    this.quietAt = elapsed + spoken + 0.25;
   }
 }
 
