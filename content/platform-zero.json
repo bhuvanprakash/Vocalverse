@@ -104,65 +104,41 @@
   ],
   "intro": [
     {
-      "at": 0,
-      "actor": "rain",
-      "action": "loop"
-    },
-    {
-      "at": 1,
-      "actor": "clock",
-      "action": "loop"
-    },
-    {
-      "at": 2,
-      "actor": "steps",
-      "action": "approach"
-    },
-    {
-      "at": 4,
-      "actor": "chai",
-      "action": "once"
-    },
-    {
-      "at": 6,
-      "actor": "bell",
-      "action": "once"
-    },
-    {
-      "at": 7,
-      "actor": "pigeon",
-      "action": "once"
-    },
-    {
-      "at": 8,
-      "actor": "train",
-      "action": "passLeft"
-    },
-    {
-      "at": 12,
       "actor": "announcer",
-      "action": "once"
+      "pause": 2.2,
+      "text": "Yatrigan kripya dhyan dein.",
+      "en": "Passengers, may I have your attention please.",
+      "hi": "यात्रीगण कृपया ध्यान दें।"
     },
     {
-      "at": 15,
-      "actor": "train",
-      "action": "strike"
+      "actor": "chai",
+      "pause": 0.9,
+      "text": "Garam chai!",
+      "en": "Hot chai!",
+      "hi": "गरम चाय!"
+    },
+    {
+      "actor": "pigeon",
+      "pause": 0.9,
+      "text": "Gutur goo, gutur goo.",
+      "en": "Coo, coo.",
+      "hi": "गुटर गूँ, गुटर गूँ।"
     }
   ],
   "strike": [
     {
       "actor": "train",
-      "text": "Chhuk chhuk... chhuk... chhuuuuk...",
-      "speak": "छुक छुक... छुक... छूऊऊक...",
-      "en": "(The train loses its rhythm, and stops.)",
-      "hi": "(ट्रेन की लय टूटती है, और वह रुक जाती है।)",
-      "pause": 0.6
+      "text": "Bas. Aaj se main chhuk chhuk nahi karunga.",
+      "speak": "बस। आज से मैं छुक छुक नहीं करूँगा।",
+      "en": "That's it. From today, no more chhuk chhuk.",
+      "hi": "बस। आज से मैं छुक छुक नहीं करूँगा।",
+      "pause": 0.9
     },
     {
       "actor": "announcer",
       "text": "Ladies and gentlemen, due to extremely unfortunate circumstances, our train has forgotten how to make train noises.",
       "hi": "देवियो और सज्जनो, बेहद दुर्भाग्यपूर्ण परिस्थितियों के कारण, हमारी ट्रेन ट्रेन जैसी आवाज़ निकालना भूल गई है।",
-      "pause": 2.2
+      "pause": 1.6
     },
     {
       "actor": "train",
@@ -178,7 +154,7 @@
       "speak": "और मैं सुबह से टिप-टिप कर रही हूँ। ओवरटाइम का पैसा कौन देगा?",
       "en": "And I've been going tip-tip since morning. Who's paying overtime?",
       "hi": "और मैं सुबह से टिप-टिप कर रही हूँ। ओवरटाइम का पैसा कौन देगा?",
-      "pause": 0.15
+      "pause": 0.8
     },
     {
       "actor": "pigeon",
@@ -190,8 +166,8 @@
     },
     {
       "actor": "pigeon",
-      "text": "Gutur goo... chhuk chhuk... gutur goo.",
-      "speak": "गुटर गूँ... छुक छुक... गुटर गूँ।",
+      "text": "Gutur... chhuk! Gutur... chhuk!",
+      "speak": "गुटर... छुक! गुटर... छुक!",
       "en": "(The pigeon attempts to be a train.)",
       "hi": "(कबूतर ट्रेन बनने की कोशिश करता है।)",
       "pause": 0.5

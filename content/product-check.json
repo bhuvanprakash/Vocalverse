@@ -1,0 +1,30 @@
+{
+  "Bulbul": {
+    "at": "2026-12-26T02:40:24.393Z",
+    "did": "spoke a Hindi line"
+  },
+  "Saaras": {
+    "at": "2026-12-26T02:40:24.723Z",
+    "did": "heard a spoken direction"
+  },
+  "Sarvam 105B": {
+    "at": "2026-12-26T02:40:24.827Z",
+    "did": "turned a direction into edits"
+  },
+  "Dictate": {
+    "at": "2026-12-26T02:40:25.018Z",
+    "did": "wrote down a spoken line"
+  },
+  "Mayura": {
+    "at": "2026-12-26T02:40:25.793Z",
+    "did": "translated a line into Tamil"
+  },
+  "Document AI": {
+    "at": "2026-12-26T02:40:26.952Z",
+    "did": "read a printed page in Hindi and English"
+  },
+  "Sarvam Prism": {
+    "at": "2026-12-26T02:40:24.668Z",
+    "did": "recognised a stage direction"
+  }
+}

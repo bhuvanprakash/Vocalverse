@@ -314,6 +314,36 @@
       "language": "hi-IN",
       "processing": "raw",
       "notes": ""
+    },
+    {
+      "id": "strike-0-train",
+      "actor": "train",
+      "kind": "dialogue",
+      "text": "बस। आज से मैं छुक छुक नहीं करूँगा।",
+      "role": "default",
+      "url": "/takes/night-3.wav",
+      "clipHash": "905dc277c3dd356d",
+      "source": "sarvam-bulbul",
+      "model": "bulbul:v4-flash",
+      "speaker": "ashok_hi_character",
+      "language": "hi-IN",
+      "processing": "raw",
+      "notes": "the approved recording of night-3"
+    },
+    {
+      "id": "strike-5-pigeon",
+      "actor": "pigeon",
+      "kind": "dialogue",
+      "text": "गुटर... छुक! गुटर... छुक!",
+      "role": "default",
+      "url": "/takes/night-7.wav",
+      "clipHash": "81b77b9600cda0d9",
+      "source": "sarvam-bulbul",
+      "model": "bulbul:v4-flash",
+      "speaker": "kunal_hi_kids",
+      "language": "hi-IN",
+      "processing": "raw",
+      "notes": "the approved recording of night-7"
     }
   ]
 }
