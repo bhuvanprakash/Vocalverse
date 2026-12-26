@@ -76,7 +76,7 @@ def load_env() -> None:
 
 def publish_evaluations(log: list[dict]) -> None:
     """Shareable subset for /research: no audio, no paths."""
-    keys = ["id", "actor", "kind", "model", "speaker", "language", "trial", "latencyMs", "durationSec", "reviewStatus", "error", "notes"]
+    keys = ["id", "actor", "kind", "model", "speaker", "language", "trial", "latencyMs", "durationSec", "reviewStatus", "rating", "text", "error", "notes"]
     rows = [{k: e.get(k, "" if k == "notes" else None) for k in keys} for e in log]
     (CONTENT / "evaluations.json").write_text(json.dumps(rows, indent=2, ensure_ascii=False) + "\n", encoding="utf8")
 

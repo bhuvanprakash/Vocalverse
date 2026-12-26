@@ -21,6 +21,7 @@ def main() -> int:
     parser.add_argument("id", help="script id, e.g. train-2")
     parser.add_argument("--trial", type=int, default=1)
     parser.add_argument("--reject", action="store_true")
+    parser.add_argument("--rating", type=int, choices=range(1, 6))
     parser.add_argument("--notes", default="")
     args = parser.parse_args()
 
@@ -31,6 +32,13 @@ def main() -> int:
         return 1
     entry["reviewStatus"] = "rejected" if args.reject else "approved"
     entry["notes"] = args.notes
+    if args.rating:
+        entry["rating"] = args.rating
+    if entry["kind"] == "sound":
+        # A spelling test. It is judged for the report and never plays in the show.
+        save_log(log)
+        print(f"rated: {args.id}")
+        return 0
 
     takes = json.loads(MANIFEST.read_text(encoding="utf8"))["approved"]
     takes = [t for t in takes if t["id"] != args.id]
@@ -43,6 +51,7 @@ def main() -> int:
                 "id": args.id,
                 "actor": entry["actor"],
                 "kind": entry["kind"],
+                "text": entry["text"],
                 "role": "default",
                 "url": f"/takes/{name}",
                 "clipHash": entry["clipHash"],
