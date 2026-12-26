@@ -1,12 +1,14 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Bookmark, Copy, Repeat, Scissors, Trash2, ZoomIn, ZoomOut } from "lucide-react";
+import { Bookmark, Copy, Spline, Repeat, Scissors, Trash2, ZoomIn, ZoomOut } from "lucide-react";
 import { Button, clock } from "@/lib/components/ui";
 import { player } from "@/lib/audio/player";
 import { deleteClip, duplicateClip, moveClip, snap, snapPoints, splitClip, trimClip } from "@/lib/project/edit";
 import { newId, projectEnd, type Clip, type Performer, type Project } from "@/lib/project/schema";
 import { peaks } from "@/lib/project/assets";
+import { resolveEvents } from "@/lib/project/events";
+import { Curves, LANE } from "./Curves";
 import { studio, useStudio } from "@/lib/project/store";
 
 const ROW = 40;
@@ -44,6 +46,9 @@ export const timelineActions = {
 export function Timeline({ project }: { project: Project }) {
   const { clipId, performerId, tasks } = useStudio();
   const [zoom, setZoom] = useState(26);
+  const [curves, setCurves] = useState(false);
+  const curved = curves ? project.performers.find((a) => a.id === performerId) ?? project.performers[0] : undefined;
+  const cues = useMemo(() => resolveEvents(project).filter((r) => r.at !== null), [project]);
   const scroller = useRef<HTMLDivElement>(null);
   const head = useRef<HTMLDivElement>(null);
   const time = useRef<HTMLSpanElement>(null);
@@ -113,12 +118,13 @@ export function Timeline({ project }: { project: Project }) {
         <Button tone="quiet" disabled={!clipId} onClick={timelineActions.remove} title="Delete (Delete)" aria-label="Delete clip"><Trash2 className="h-3.5 w-3.5" aria-hidden /></Button>
         <Button tone="quiet" on={Boolean(project.loop)} onClick={timelineActions.loop} title="Loop the selected clip, or everything"><Repeat className="h-3.5 w-3.5" aria-hidden /><span className="hidden md:inline">Loop</span><span className="sr-only md:hidden">Loop</span></Button>
         <Button tone="quiet" onClick={timelineActions.marker} title="Add a marker at the playhead"><Bookmark className="h-3.5 w-3.5" aria-hidden /><span className="hidden md:inline">Marker</span><span className="sr-only md:hidden">Add marker</span></Button>
+        <Button tone="quiet" on={curves} disabled={!project.performers.length} onClick={() => { setCurves(!curves); requestAnimationFrame(() => scroller.current?.scrollTo({ top: curves ? 0 : scroller.current.scrollHeight })); }} title="Shape volume, position, speed and more over time"><Spline className="h-3.5 w-3.5" aria-hidden /><span className="hidden md:inline">Curves</span><span className="sr-only md:hidden">Curves</span></Button>
         <span className="flex-1" />
         <Button tone="quiet" aria-label="Zoom out" onClick={() => setZoom((z) => Math.max(6, z / 1.5))}><ZoomOut className="h-3.5 w-3.5" aria-hidden /></Button>
         <Button tone="quiet" aria-label="Zoom in" onClick={() => setZoom((z) => Math.min(240, z * 1.5))}><ZoomIn className="h-3.5 w-3.5" aria-hidden /></Button>
       </div>
       <div ref={scroller} className="relative min-h-0 flex-1 overflow-auto">
-        <div className="relative min-w-full" style={{ width: HEAD + width, height: 24 + project.performers.length * ROW }}>
+        <div className="relative min-w-full" style={{ width: HEAD + width, height: 24 + project.performers.length * ROW + (curved ? LANE + 34 : 0) }}>
           {/* Ruler */}
           <div
             className="sticky top-0 z-20 h-6 cursor-ew-resize touch-none border-b border-[#FFF1D6]/15 bg-[#1C2040]"
@@ -135,12 +141,14 @@ export function Timeline({ project }: { project: Project }) {
               <span key={i} className="pointer-events-none absolute top-1 border-l border-[#FFF1D6]/30 pl-1 text-[10px] tabular-nums text-[#FFF1D6]/65" style={{ left: HEAD + i * step * zoom }}>{i * step}s</span>
             ))}
             {project.loop && <span className="pointer-events-none absolute bottom-0 h-1.5 bg-[#54D6A5]" style={{ left: HEAD + project.loop.start * zoom, width: (project.loop.end - project.loop.start) * zoom }} />}
+            {cues.map((r) => <span key={r.event.id} title={`${r.event.name}, ${r.why}`} className="pointer-events-none absolute bottom-0 h-2 w-2 -translate-x-1 rotate-45 bg-[#FFCA58]" style={{ left: HEAD + r.at! * zoom }} />)}
             {project.markers.map((m) => (
               <button
-                key={m.id} type="button" title={`${m.label}. Double-click to remove.`} aria-label={`Go to ${m.label}`}
+                key={m.id} type="button" title={`${m.label}. Double-click or press Delete to remove.`} aria-label={`Go to ${m.label}`}
                 className="absolute top-0 h-6 w-2 -translate-x-1 bg-[#9B78FF]" style={{ left: HEAD + m.at * zoom }}
                 onPointerDown={(e) => e.stopPropagation()} onClick={() => player.seek(m.at)}
                 onDoubleClick={() => studio.edit((p) => ({ ...p, markers: p.markers.filter((k) => k.id !== m.id) }))}
+                onKeyDown={(e) => { if (e.key === "Delete" || e.key === "Backspace") { e.stopPropagation(); studio.edit((p) => ({ ...p, markers: p.markers.filter((k) => k.id !== m.id) })); } }}
               />
             ))}
           </div>
@@ -154,6 +162,7 @@ export function Timeline({ project }: { project: Project }) {
               </div>
             </div>
           ))}
+          {curved && <div className="absolute w-full" style={{ top: 24 + project.performers.length * ROW }}><Curves key={curved.id} project={project} performer={curved} zoom={zoom} head={HEAD} width={width} /></div>}
           <div ref={head} className="pointer-events-none absolute left-0 top-0 z-10 h-full w-px bg-[#FFF1D6]"><span className="absolute -left-1 top-0 h-2.5 w-2.5 bg-[#FFF1D6]" /></div>
         </div>
       </div>
@@ -168,7 +177,7 @@ const ClipView = React.memo(function ClipView({ clip: c, performer: a, asset, zo
   const width = Math.max(6, c.duration * zoom);
   return (
     <div
-      role="button" tabIndex={0} aria-label={`${a.name}: ${c.text || "imported sound"}, starts at ${c.start.toFixed(1)} seconds`} aria-pressed={selected}
+      role="button" tabIndex={0} aria-label={`${a.name}: ${c.text || "imported sound"}, starts at ${c.start.toFixed(1)} seconds${c.locked ? ", locked" : ""}`} aria-pressed={selected}
       className={`absolute inset-y-1 cursor-grab touch-none overflow-hidden rounded-[3px] outline-none focus-visible:ring-2 focus-visible:ring-[#FFF1D6] ${selected ? "ring-2 ring-[#FFCA58]" : ""} ${a.mute ? "opacity-35" : ""} ${task === "failed" ? "ring-2 ring-[#E4414C]" : ""}`}
       style={{ left: c.start * zoom, width, backgroundColor: c.assetId ? `${a.color}55` : "transparent", border: `1px ${c.assetId && !c.stale ? "solid" : "dashed"} ${a.color}` }}
       onPointerDown={(e) => onBegin(e, c, "move")} onPointerMove={onMove} onPointerUp={onEnd} onPointerCancel={onEnd}
@@ -179,7 +188,7 @@ const ClipView = React.memo(function ClipView({ clip: c, performer: a, asset, zo
       }}
     >
       {c.assetId && asset && <Wave clip={c} rate={c.rate * a.rate} source={asset} width={width} color={a.color} />}
-      <span className="pointer-events-none absolute left-1.5 top-0 max-w-full truncate text-[10px] leading-4 text-[#FFF1D6]">{task === "working" ? "Performing…" : task === "queued" ? "Waiting…" : c.text}</span>
+      <span className="pointer-events-none absolute left-1.5 top-0 max-w-full truncate text-[10px] leading-4 text-[#FFF1D6]">{c.locked ? "🔒 " : ""}{task === "working" ? "Performing…" : task === "queued" ? "Waiting…" : c.text}</span>
       <span className="absolute inset-y-0 left-0 w-1.5 cursor-ew-resize" onPointerDown={(e) => onBegin(e, c, "start")} onPointerMove={onMove} onPointerUp={onEnd} />
       <span className="absolute inset-y-0 right-0 w-1.5 cursor-ew-resize" onPointerDown={(e) => onBegin(e, c, "end")} onPointerMove={onMove} onPointerUp={onEnd} />
     </div>

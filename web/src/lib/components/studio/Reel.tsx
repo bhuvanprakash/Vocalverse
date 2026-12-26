@@ -1,0 +1,257 @@
+"use client";
+
+import React, { useEffect, useRef, useState } from "react";
+import { Button, clock, Field, inputClass, Select, Slider } from "@/lib/components/ui";
+import { vocalEngine } from "@/lib/audio/engine";
+import { player } from "@/lib/audio/player";
+import { renderProject } from "@/lib/audio/render";
+import { assetBuffers, loadAssets, stopPreview } from "@/lib/project/assets";
+import { playable } from "@/lib/project/events";
+import { download, fileName, toSrt } from "@/lib/project/files";
+import { extensionOf, pickFormat, reelRange, reelScene, subtitleAt } from "@/lib/project/reel";
+import { projectEnd, type Project } from "@/lib/project/schema";
+import { studio } from "@/lib/project/store";
+import { stageCanvas } from "@/lib/stage/tap";
+
+const SHAPES = { landscape: [1280, 720], portrait: [720, 1280] } as const;
+type Shape = keyof typeof SHAPES;
+const CARD = 3;
+
+interface Look { shape: Shape; title: string; subtitles: boolean; endCard: string; still: boolean }
+
+function wrap(g: CanvasRenderingContext2D, text: string, width: number): string[] {
+  const lines = [""];
+  for (const word of text.split(/\s+/)) {
+    const next = `${lines[lines.length - 1]} ${word}`.trim();
+    if (g.measureText(next).width > width && lines[lines.length - 1]) lines.push(word);
+    else lines[lines.length - 1] = next;
+  }
+  return lines;
+}
+
+/** One frame: the live stage, letterboxed, with type in the bars. `t` runs from 0; past `length` it is the end card. */
+function drawFrame(g: CanvasRenderingContext2D, stage: HTMLCanvasElement, p: Project, look: Look, t: number, from: number, length: number, fonts: { display: string; body: string }) {
+  const [W, H] = SHAPES[look.shape];
+  const tall = look.shape === "portrait";
+  g.globalAlpha = 1;
+  g.fillStyle = "#0E1020";
+  g.fillRect(0, 0, W, H);
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  const print = (text: string, size: number, y: number, color: string, font: string, up = false) => {
+    g.font = `700 ${size}px ${font}`;
+    g.fillStyle = color;
+    const lines = wrap(g, text, W * 0.88);
+    const top = up ? y - (lines.length - 1) * size * 1.25 : y;
+    lines.forEach((l, i) => g.fillText(l, W / 2, top + i * size * 1.25));
+  };
+  if (t >= length) {
+    g.globalAlpha = Math.min(1, (t - length) / 0.5);
+    print(look.title, tall ? 60 : 64, H * 0.42, "#FFCA58", fonts.display, true);
+    print(look.endCard, tall ? 30 : 28, H * 0.54, "#FFF1D6", fonts.body);
+    return;
+  }
+  // A tall frame shows the middle of the stage larger; a wide one shows all of it.
+  const box = tall ? { w: W, h: W * 1.15 } : { w: W, h: Math.min(H, (W * stage.height) / stage.width) };
+  const push = look.still ? 1 : 1 + 0.07 * (t / length);
+  const scale = Math.max(box.w / stage.width, box.h / stage.height) * push;
+  const sw = box.w / scale;
+  const sh = box.h / scale;
+  const y = tall ? H * 0.2 : (H - box.h) / 2;
+  g.globalAlpha = Math.min(1, t / 0.6, (length - t) / 0.4 + 0.02);
+  g.drawImage(stage, (stage.width - sw) / 2, (stage.height - sh) / 2, sw, sh, 0, y, box.w, box.h);
+  if (tall || t < 3) {
+    g.globalAlpha = tall ? 1 : Math.min(1, t / 0.4, Math.max(0, 3 - t) / 0.5);
+    if (!tall) {
+      g.shadowColor = "#0E1020";
+      g.shadowBlur = 18;
+    }
+    print(look.title, tall ? 52 : 58, tall ? H * 0.13 : H * 0.2, "#FFCA58", fonts.display, true);
+    g.shadowBlur = 0;
+  }
+  const line = look.subtitles ? subtitleAt(p, from + t) : undefined;
+  if (line) {
+    const size = tall ? 38 : 32;
+    g.font = `700 ${size}px ${fonts.body}`;
+    const lines = wrap(g, line.text, W * 0.88);
+    const mid = tall ? H * 0.78 : H - 24 - (lines.length * size * 1.25) / 2;
+    g.globalAlpha = 0.8;
+    g.fillStyle = "#0E1020";
+    const w = Math.max(...lines.map((l) => g.measureText(l).width)) + 36;
+    g.fillRect((W - w) / 2, mid - (lines.length * size * 1.25) / 2 - 8, w, lines.length * size * 1.25 + 16);
+    g.globalAlpha = 1;
+    print(line.text, size, mid - ((lines.length - 1) * size * 1.25) / 2, "#FFF1D6", fonts.body);
+  }
+}
+
+interface Checked { url: string; name: string; label: string; seconds: number; width: number; height: number; bytes: number; peak: number }
+
+/** Opens the finished file the way a viewer would, instead of trusting the recorder. */
+async function verify(blob: Blob, name: string, label: string, expected: number): Promise<Checked> {
+  if (blob.size < 1000) throw new Error("The recorder produced an empty file.");
+  const url = URL.createObjectURL(blob);
+  try {
+    const video = document.createElement("video");
+    video.muted = true;
+    video.src = url;
+    await new Promise<void>((resolve, reject) => {
+      video.onloadeddata = () => resolve();
+      video.onerror = () => reject(new Error("The recorded video does not play back in this browser."));
+    });
+    const sound = await new OfflineAudioContext(1, 1, 44_100).decodeAudioData(await blob.arrayBuffer());
+    let peak = 0;
+    for (const v of sound.getChannelData(0)) peak = Math.max(peak, Math.abs(v));
+    if (peak < 0.001) throw new Error("The recording came out silent, so it was thrown away.");
+    if (Math.abs(sound.duration - expected) > 1.5) throw new Error(`The recording is ${sound.duration.toFixed(1)} s instead of ${expected.toFixed(1)} s. Close other heavy tabs and try again.`);
+    return { url, name, label, seconds: sound.duration, width: video.videoWidth, height: video.videoHeight, bytes: blob.size, peak };
+  } catch (err) {
+    URL.revokeObjectURL(url);
+    throw err;
+  }
+}
+
+async function record(source: Project, range: { from: number; to: number }, look: Look, signal: AbortSignal, onProgress: (v: number) => void): Promise<Checked> {
+  const format = typeof MediaRecorder === "undefined" ? null : pickFormat((m) => MediaRecorder.isTypeSupported(m));
+  const stage = stageCanvas();
+  if (!format) throw new Error("This browser cannot record video. The sound, subtitles and recipe still work.");
+  if (!stage) throw new Error("The 3D stage is not running, so there is no picture to record. The sound, subtitles and recipe still work.");
+  if (!(await vocalEngine.unlock()) || !vocalEngine.output) throw new Error("Sound is blocked. Click the page and try again.");
+  const { addAfterEffect } = await import("@react-three/fiber");
+  const p = playable({ ...source, loop: null });
+  const length = range.to - range.from;
+  const total = length + (look.endCard ? CARD : 0);
+  const canvas = document.createElement("canvas");
+  [canvas.width, canvas.height] = SHAPES[look.shape];
+  const g = canvas.getContext("2d")!;
+  const fonts = { display: getComputedStyle(document.querySelector(".font-display") ?? document.body).fontFamily, body: getComputedStyle(document.body).fontFamily };
+
+  const ctx = vocalEngine.output.context;
+  const sound = vocalEngine.getRecordingStream();
+  if (!sound) throw new Error("Sound is blocked. Click the page and try again.");
+  const video = canvas.captureStream(30);
+  const recorder = new MediaRecorder(new MediaStream([...video.getVideoTracks(), ...sound.getAudioTracks()]), { mimeType: format.mime, videoBitsPerSecond: 6_000_000, audioBitsPerSecond: 160_000 });
+  const parts: Blob[] = [];
+  recorder.ondataavailable = (e) => e.data.size && parts.push(e.data);
+  const stopped = new Promise<void>((resolve) => { recorder.onstop = () => resolve(); });
+
+  const resume = player.position;
+  let undraw = () => {};
+  let hidden = () => {};
+  try {
+    player.pause();
+    player.forget();
+    player.seek(range.from);
+    drawFrame(g, stage, p, look, 0, range.from, length, fonts);
+    recorder.start(500);
+    if (!(await player.play({ ...source, loop: null }, assetBuffers))) throw new Error("Your browser blocked sound. Click again.");
+    const t0 = ctx.currentTime;
+    await new Promise<void>((resolve, reject) => {
+      let cut = false;
+      hidden = () => document.hidden && reject(new Error("The tab went into the background, which freezes the picture. Keep it in front while recording."));
+      document.addEventListener("visibilitychange", hidden);
+      signal.addEventListener("abort", () => reject(new DOMException("Cancelled.", "AbortError")), { once: true });
+      // Straight after the stage has rendered, while its pixels are still there to copy.
+      undraw = addAfterEffect(() => {
+        const t = ctx.currentTime - t0;
+        if (t >= length && !cut) {
+          cut = true;
+          player.pause();
+        }
+        if (t >= total) return resolve();
+        try {
+          drawFrame(g, stage, p, look, t, range.from, length, fonts);
+        } catch (err) {
+          reject(err as Error);
+        }
+        onProgress(t / total);
+      });
+    });
+  } finally {
+    undraw();
+    document.removeEventListener("visibilitychange", hidden);
+    player.pause();
+    player.seek(resume);
+    player.sync(source);
+    if (recorder.state !== "inactive") recorder.stop();
+    await stopped;
+    video.getTracks().forEach((t) => t.stop());
+  }
+  const type = recorder.mimeType || format.mime;
+  return verify(new Blob(parts, { type }), `${fileName(look.title)}-${look.shape}.${extensionOf(type)}`, format.label, total);
+}
+
+export function Reel({ project }: { project: Project }) {
+  const end = projectEnd(project);
+  const [seconds, setSeconds] = useState("30");
+  const [from, setFrom] = useState(project.loop?.start ?? 0);
+  const [look, setLook] = useState<Look>({ shape: "landscape", title: project.name, subtitles: true, endCard: "Every sound has a character. Every character has a voice.", still: false });
+  const [progress, setProgress] = useState<number | null>(null);
+  const [result, setResult] = useState<Checked | null>(null);
+  const [error, setError] = useState("");
+  const [note, setNote] = useState("");
+  const stop = useRef<AbortController | null>(null);
+  useEffect(() => {
+    setLook((l) => ({ ...l, still: window.matchMedia("(prefers-reduced-motion: reduce)").matches }));
+    return () => stop.current?.abort();
+  }, []);
+  useEffect(() => () => { if (result) URL.revokeObjectURL(result.url); }, [result]);
+
+  const range = reelRange(project, from, Number(seconds));
+  const voiced = project.clips.some((c) => c.assetId);
+  const name = fileName(look.title || project.name);
+  const task = async (work: (signal: AbortSignal) => Promise<void>) => {
+    const ctl = (stop.current = new AbortController());
+    setError("");
+    setNote("");
+    setProgress(0);
+    stopPreview();
+    studio.select(null);
+    try {
+      await loadAssets(project.clips.flatMap((c) => c.assetId ?? []));
+      await work(ctl.signal);
+    } catch (err) {
+      setError(ctl.signal.aborted ? "Recording cancelled." : err instanceof Error ? err.message : "The reel failed.");
+    }
+    setProgress(null);
+  };
+  const save = (data: string, type: string, file: string) => { download(new Blob([data], { type }), file); setNote(`Downloaded ${file}`); };
+
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Length"><Select value={seconds} options={["15", "30", "60"].map((v) => ({ value: v, label: `${v} seconds` }))} onChange={setSeconds} /></Field>
+        <Field label="Shape"><Select value={look.shape} options={[{ value: "landscape", label: "Landscape, 1280 × 720" }, { value: "portrait", label: "Portrait, 720 × 1280" }]} onChange={(shape) => setLook({ ...look, shape })} /></Field>
+      </div>
+      {end > Number(seconds) && <Slider label="Starts at" value={range.from} min={0} max={end - 1} step={0.1} show={clock} onChange={setFrom} />}
+      <Field label="Title"><input className={inputClass} maxLength={60} value={look.title} onChange={(e) => setLook({ ...look, title: e.target.value })} /></Field>
+      <Field label="End card, or leave empty for none"><input className={inputClass} maxLength={120} value={look.endCard} onChange={(e) => setLook({ ...look, endCard: e.target.value })} /></Field>
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={look.subtitles} onChange={(e) => setLook({ ...look, subtitles: e.target.checked })} />Subtitles in the picture</label>
+      <p className="text-xs text-[#FFF1D6]/65">{(range.to - range.from).toFixed(1)} s of the scene{range.to - range.from < Number(seconds) - 0.1 ? ", because it ends there" : ""}. Video is recorded in real time, so keep this tab in front.</p>
+      {progress === null ? (
+        <div className="flex flex-wrap gap-2">
+          <Button tone="main" disabled={!voiced || !look.title.trim()} onClick={() => void task(async (signal) => { setResult(null); setResult(await record(project, range, look, signal, setProgress)); })}>Record video</Button>
+          <Button disabled={!voiced} onClick={() => void task(async (signal) => {
+            const r = await renderProject(project, assetBuffers, { ...range, onProgress: setProgress, signal });
+            if (r.check.silent) throw new Error("This part of the scene is silent.");
+            download(r.wav, `${name}-reel.wav`);
+            setNote(`Downloaded ${name}-reel.wav, ${r.check.seconds.toFixed(1)} s`);
+          })}>Sound only</Button>
+          <Button onClick={() => { const srt = toSrt(reelScene(playable(project), range.from, range.to)); if (srt) save(srt, "text/plain", `${name}-reel.srt`); else setError("Nobody speaks in this part."); }}>Subtitles</Button>
+          <Button onClick={() => save(JSON.stringify({ kind: "vocalverse-reel", project: project.name, version: project.variations.find((v) => v.id === project.variationId)?.name ?? null, ...range, ...look, performances: reelScene(playable(project), range.from, range.to).clips.map((c) => ({ performer: project.performers.find((a) => a.id === c.performerId)?.name, text: c.text, start: c.start, seconds: c.duration, ...(c.assetId ? (({ model, speaker, language, settings }) => ({ model, speaker, language, settings }))(project.assets[c.assetId]) : {}) })) }, null, 2), "application/json", `${name}-reel-recipe.json`)}>Recipe</Button>
+        </div>
+      ) : (
+        <div className="flex items-center gap-3"><progress className="h-2 flex-1 accent-[#54D6A5]" value={progress} max={1} aria-label="Reel progress" /><Button onClick={() => stop.current?.abort()}>Cancel</Button></div>
+      )}
+      {!voiced && <p className="text-xs text-[#FFCA58]">Nothing is voiced yet, so there is nothing to film.</p>}
+      {error && <p role="alert" className="text-sm text-[#FF8B92]">{error}</p>}
+      {note && <p role="status" className="text-sm text-[#54D6A5]">{note}</p>}
+      {result && (
+        <div className="space-y-2 rounded-md bg-[#0E1020] p-3 text-sm">
+          <video controls playsInline src={result.url} className="mx-auto max-h-72 max-w-full" />
+          <p role="status">{result.label}, {result.width} × {result.height}, {result.seconds.toFixed(1)} s, {(result.bytes / 1e6).toFixed(1)} MB. Opened and checked: it plays and has sound.</p>
+          <a href={result.url} download={result.name} className="inline-block rounded-md bg-[#FFCA58] px-3 py-2 text-xs font-bold text-[#15172B] focus-visible:outline-2 focus-visible:outline-[#FFF1D6]">Download {result.name}</a>
+        </div>
+      )}
+    </div>
+  );
+}

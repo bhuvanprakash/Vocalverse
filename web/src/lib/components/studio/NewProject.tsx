@@ -5,7 +5,12 @@ import { useRouter } from "next/navigation";
 import { Button, inputClass } from "@/lib/components/ui";
 import { blankProject, type Project } from "@/lib/project/schema";
 import { planToProject, ScenePlanSchema, TEMPLATES, type ScenePlan } from "@/lib/project/scene";
+import { nightShift } from "@/lib/project/nightShift";
+import { SHIFT_TAKES, withRecordings } from "@/lib/project/recorded";
 import { createProject, studio, useStudio } from "@/lib/project/store";
+
+import { ScriptImport } from "./ScriptImport";
+import { placeOf, SetPicker, SetPicture } from "./SetPicker";
 
 const IDEAS = [
   "A haunted Indian post office at midnight where the stamps complain about slow delivery",
@@ -22,6 +27,7 @@ export function NewProject() {
   const [by, setBy] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [way, setWay] = useState<"script" | "describe" | "example" | null>(null);
 
   useEffect(() => { void studio.checkLive(); }, []);
 
@@ -55,7 +61,8 @@ export function NewProject() {
       <section aria-label="Scene plan" className="space-y-5">
         <div>
           <input aria-label="Title" className="w-full bg-transparent font-display text-3xl font-bold focus:outline-none" value={plan.title} maxLength={80} onChange={(e) => setPlan({ ...plan, title: e.target.value })} />
-          <p className="text-sm text-[#FFF1D6]/70">{by && `Written by ${by}. `}Set: {plan.environment}. Nothing has been voiced yet, so change anything.</p>
+          <p className="text-sm text-[#FFF1D6]/70">{by && `Written by ${by}. `}Nothing has been voiced yet, so change anything.</p>
+          <div className="mt-3 w-56"><SetPicker value={{ environment: plan.environment, world: plan.world ?? null }} story={[brief, plan.title, ...plan.performers.map((p) => `${p.name} ${p.object}`), ...plan.timeline.map((t) => t.text)].join("\n")} onChange={(set) => setPlan({ ...plan, ...set })} /></div>
         </div>
         <ul className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
           {plan.performers.map((p, i) => <li key={i}><b>{p.name}</b> <span className="text-[#FFF1D6]/65">{[p.object, p.personality, p.emotion].filter(Boolean).join(", ")}</span></li>)}
@@ -79,35 +86,56 @@ export function NewProject() {
     );
   }
 
+  if (way === "script") return <><ScriptImport onBuild={(p) => void start(p)} onBack={() => setWay(null)} />{error && <p role="alert" className="mt-3 text-sm text-[#FF8B92]">{error}</p>}</>;
+
+  const ways = [
+    { id: "script", name: "Start with a script", note: "Paste dialogue. It becomes a cast and a timeline." },
+    { id: "describe", name: "Describe an audio world", note: live ? "One sentence in, a whole scene to review." : "Needs live Sarvam access on the server." },
+    { id: "example", name: "Open an example", note: "Written scenes you can take apart." },
+    { id: "empty", name: "Start empty", note: "Cast it yourself." },
+  ] as const;
   return (
     <section aria-label="Start a world" className="space-y-8">
-      <form onSubmit={(e) => { e.preventDefault(); void write(); }} className="space-y-3">
-        <label className="block">
-          <span className="font-display text-xl font-bold">Describe a world</span>
-          <textarea className={`${inputClass} mt-2 p-3 text-base`} rows={3} minLength={8} maxLength={1000} value={brief} onChange={(e) => setBrief(e.target.value)} placeholder={IDEAS[0]} />
-        </label>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button tone="main" type="submit" disabled={!live || busy || brief.trim().length < 8}>{busy ? "Casting performers…" : "Write the scene"}</Button>
-          {IDEAS.slice(1).map((idea) => <Button key={idea} tone="quiet" className="text-left font-normal" onClick={() => setBrief(idea)}>{idea}</Button>)}
-        </div>
-        {!live && <p className="text-sm text-[#FFCA58]">Writing new scenes needs live Sarvam access on the server. The ready-made scenes below work without it.</p>}
-        {error && <p role="alert" className="text-sm text-[#FF8B92]">{error}</p>}
-      </form>
-      <div>
-        <h2 className="mb-3 font-display text-xl font-bold">Or start from a script</h2>
-        <ul className="divide-y divide-[#FFF1D6]/12 border-y border-[#FFF1D6]/12">
+      <ul className="grid gap-x-8 sm:grid-cols-2">
+        {ways.map((w) => (
+          <li key={w.id} className="border-t border-[#FFF1D6]/12">
+            <button type="button" aria-expanded={w.id === "describe" || w.id === "example" ? way === w.id : undefined} onClick={() => (w.id === "empty" ? void start(blankProject()) : setWay(way === w.id ? null : w.id))} className="group w-full py-4 text-left focus-visible:outline-2 focus-visible:outline-[#FFCA58]">
+              <span className={`block font-display text-2xl font-bold leading-tight group-hover:text-[#FFCA58] ${way === w.id ? "text-[#FFCA58]" : ""}`}>{w.name}</span>
+              <span className="text-sm text-[#FFF1D6]/70">{w.note}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {error && <p role="alert" className="text-sm text-[#FF8B92]">{error}</p>}
+      {way === "describe" && (
+        <form onSubmit={(e) => { e.preventDefault(); void write(); }} className="space-y-3">
+          <label className="block">
+            <span className="font-display text-xl font-bold">Describe a world</span>
+            <textarea autoFocus className={`${inputClass} mt-2 p-3 text-base`} rows={3} minLength={8} maxLength={1000} value={brief} onChange={(e) => setBrief(e.target.value)} placeholder={IDEAS[0]} />
+          </label>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button tone="main" type="submit" disabled={!live || busy || brief.trim().length < 8}>{busy ? "Casting performers…" : "Write the scene"}</Button>
+            {IDEAS.slice(1).map((idea) => <Button key={idea} tone="quiet" className="text-left font-normal" onClick={() => setBrief(idea)}>{idea}</Button>)}
+          </div>
+          {!live && <p className="text-sm text-[#FFCA58]">Writing new scenes needs live Sarvam access on the server. Scripts and examples work without it.</p>}
+        </form>
+      )}
+      {way === "example" && (
+        <ul className="grid gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
+          <li className="flex flex-col items-start gap-2">
+            <SetPicture of="station" />
+            <span><b className="font-display text-xl">Platform Zero: The Night Shift</b><br /><span className="text-sm text-[#FFF1D6]/70">The guided demo: five characters with histories, an event, and a second version to compare. {SHIFT_TAKES.length ? `${SHIFT_TAKES.length} of its 10 lines come recorded.` : "No recordings are included; voicing it takes 10 requests."}</span></span>
+            <Button onClick={() => void withRecordings(nightShift()).then(start)}>Open demo</Button>
+          </li>
           {TEMPLATES.map((t) => (
-            <li key={t.id} className="flex items-center justify-between gap-4 py-3">
-              <span><b>{t.plan.title}</b><br /><span className="text-sm text-[#FFF1D6]/70">{t.note}</span></span>
+            <li key={t.id} className="flex flex-col items-start gap-2">
+              <SetPicture of={placeOf({ environment: t.plan.environment, world: t.plan.world ?? null })} />
+              <span><b className="font-display text-xl">{t.plan.title}</b><br /><span className="text-sm text-[#FFF1D6]/70">{t.note}</span></span>
               <Button onClick={() => { setPlan(t.plan); setBy(""); }}>Open script</Button>
             </li>
           ))}
-          <li className="flex items-center justify-between gap-4 py-3">
-            <span><b>Empty stage</b><br /><span className="text-sm text-[#FFF1D6]/70">Cast it yourself.</span></span>
-            <Button onClick={() => void start(blankProject())}>Start empty</Button>
-          </li>
         </ul>
-      </div>
+      )}
     </section>
   );
 }

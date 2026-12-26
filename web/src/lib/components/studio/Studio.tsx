@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { Download, Pause, Play, Redo2, Square, Undo2 } from "lucide-react";
+import { Download, History, Pause, Play, Redo2, Square, Undo2, Video } from "lucide-react";
 import { Button, inputClass, Modal } from "@/lib/components/ui";
 import { patchPerformer } from "@/lib/project/edit";
 import { snapshotsOf, type Snapshot } from "@/lib/project/db";
@@ -13,9 +13,14 @@ import { CastPanel } from "./CastPanel";
 import { DirectorBar } from "./DirectorBar";
 import { ExportDialog } from "./ExportDialog";
 import { Inspector } from "./Inspector";
+import { Realities } from "./Realities";
 import { Timeline, timelineActions } from "./Timeline";
 
-const StudioStage = dynamic(() => import("@/lib/stage/StudioStage"), {
+const StudioStage = dynamic(async () => {
+  const [stage, paint] = await Promise.all([import("@/lib/stage/StudioStage"), import("@/lib/stage/textures")]);
+  await paint.prepareSurfaces();
+  return stage;
+}, {
   ssr: false,
   loading: () => <div className="grid h-full place-items-center text-sm text-[#FFF1D6]/60">Building the set…</div>,
 });
@@ -29,6 +34,8 @@ export function Studio({ projectId }: { projectId: string }) {
   const [exporting, setExporting] = useState(false);
   const [versions, setVersions] = useState<Snapshot[] | null>(null);
   const [still, setStill] = useState(false);
+  const [follow, setFollow] = useState(true);
+  useEffect(() => setFollow(localStorage.getItem("vv-follow") !== "off"), []);
 
   useEffect(() => {
     void studio.checkLive();
@@ -72,7 +79,7 @@ export function Studio({ projectId }: { projectId: string }) {
         <div className="space-y-4">
           <h1 className="font-display text-2xl font-bold">This project did not open</h1>
           <p className="max-w-md text-[#FFF1D6]/75">{s.loadError}</p>
-          <Link href="/projects" className="font-bold text-[#FFCA58] underline">See your projects</Link>
+          <Link href="/projects" className="inline-block p-2 font-bold text-[#FFCA58] underline">See your projects</Link>
         </div>
       </main>
     );
@@ -94,17 +101,23 @@ export function Studio({ projectId }: { projectId: string }) {
         <Button tone="quiet" aria-label="Redo" disabled={!s.future.length} onClick={studio.redo}><Redo2 className="h-4 w-4" aria-hidden /></Button>
         <Button tone="main" className="min-w-20" onClick={() => void studio.toggle()}>{s.playing ? <Pause className="h-4 w-4" aria-hidden /> : <Play className="h-4 w-4" aria-hidden />}{s.playing ? "Pause" : "Play"}</Button>
         <Button tone="quiet" aria-label="Stop and return to start" onClick={studio.stop}><Square className="h-4 w-4" aria-hidden /></Button>
-        <Button tone="quiet" className="max-sm:hidden" onClick={() => void snapshotsOf(project.id).then(setVersions)}>Versions</Button>
+        <Button tone="quiet" className="max-sm:px-1.5" aria-label="Saved snapshots" onClick={() => void snapshotsOf(project.id).then(setVersions)}><History className="h-4 w-4 sm:hidden" aria-hidden /><span className="max-sm:hidden">Snapshots</span></Button>
         <Button onClick={() => setExporting(true)}><Download className="h-4 w-4" aria-hidden /><span className="hidden sm:inline">Export</span><span className="sr-only sm:hidden">Export</span></Button>
       </header>
 
       <div className="grid min-h-0 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,5fr)_auto_auto_minmax(0,6fr)] lg:grid-cols-[15rem_minmax(0,1fr)_18rem] lg:grid-rows-[minmax(0,1fr)_auto_minmax(11rem,34%)]">
         <div className={`min-h-0 overflow-hidden border-[#FFF1D6]/10 bg-[#1A1D38] max-lg:row-start-4 lg:row-span-2 lg:border-r ${show("cast")}`}><CastPanel project={project} /></div>
         <div className="relative min-h-0 min-w-0 max-lg:row-start-1 lg:col-start-2 lg:row-start-1">
+          <Realities project={project} />
           <StudioStage
-            project={project} selected={s.performerId} reducedMotion={still} onSelect={(id) => studio.select(id)}
+            project={project} selected={s.performerId} reducedMotion={still} follow={follow} onSelect={(id) => studio.select(id)}
             onMove={(id, x, z) => studio.edit((p) => id === "listener" ? { ...p, listener: { x: clamp(x, X.min, X.max), z: clamp(z, Z.min, 6) } } : patchPerformer(p, id, { x, z }), `move:${id}`)}
           />
+          {!still && (
+            <Button aria-pressed={follow} title="The camera turns to whoever is speaking" className={`absolute bottom-2 right-2 z-10 ${follow ? "" : "opacity-60"}`} onClick={() => { setFollow(!follow); localStorage.setItem("vv-follow", follow ? "off" : "on"); }}>
+              <Video className="h-4 w-4" aria-hidden />{follow ? "Follows voices" : "Camera stays"}
+            </Button>
+          )}
         </div>
         <div className="max-lg:row-start-2 lg:col-start-2 lg:row-start-2"><DirectorBar /></div>
         <div role="tablist" aria-label="Panels" className="flex border-t border-[#FFF1D6]/10 bg-[#1A1D38] max-lg:row-start-3 lg:hidden">
@@ -117,7 +130,7 @@ export function Studio({ projectId }: { projectId: string }) {
       </div>
 
       <ExportDialog project={project} open={exporting} onClose={() => setExporting(false)} />
-      <Modal title="Versions" open={versions !== null} onClose={() => setVersions(null)}>
+      <Modal title="Snapshots" open={versions !== null} onClose={() => setVersions(null)}>
         <ul className="divide-y divide-[#FFF1D6]/10">
           {versions?.map((v) => (
             <li key={v.id} className="flex items-center justify-between gap-3 py-2 text-sm">
@@ -125,7 +138,7 @@ export function Studio({ projectId }: { projectId: string }) {
               <Button onClick={() => { studio.restore(v.project); setVersions(null); }}>Bring back</Button>
             </li>
           ))}
-          {versions?.length === 0 && <li className="py-2 text-sm text-[#FFF1D6]/70">No versions yet. Save one from the Scene panel.</li>}
+          {versions?.length === 0 && <li className="py-2 text-sm text-[#FFF1D6]/70">No snapshots yet. Save one from the Scene panel.</li>}
         </ul>
       </Modal>
     </main>

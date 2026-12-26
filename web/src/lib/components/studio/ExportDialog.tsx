@@ -1,16 +1,20 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { Reel } from "./Reel";
 import { Button, Modal, Select, Field } from "@/lib/components/ui";
 import { renderProject, type AudioCheck } from "@/lib/audio/render";
 import { assetBuffers, loadAssets } from "@/lib/project/assets";
 import { db } from "@/lib/project/db";
 import { download, fileName, packProject, toSrt, zip } from "@/lib/project/files";
+import { viewOf } from "@/lib/project/variations";
 import type { Project } from "@/lib/project/schema";
 
-type Kind = "mix" | "stems" | "loop" | "project" | "subtitles" | "plan";
+type Kind = "mix" | "stems" | "loop" | "project" | "subtitles" | "plan" | "reel";
 
-export function ExportDialog({ project, open, onClose }: { project: Project; open: boolean; onClose: () => void }) {
+export function ExportDialog({ project: current, open, onClose }: { project: Project; open: boolean; onClose: () => void }) {
+  const [version, setVersion] = useState("");
+  const project = useMemo(() => (current.variations.some((v) => v.id === version) && version !== current.variationId ? viewOf(current, version) : current), [current, version]);
   const [kind, setKind] = useState<Kind>("mix");
   const [progress, setProgress] = useState<number | null>(null);
   const [result, setResult] = useState<{ name: string; check?: AudioCheck; missing: number } | null>(null);
@@ -21,7 +25,8 @@ export function ExportDialog({ project, open, onClose }: { project: Project; ope
 
   const run = async () => {
     const ctl = (stop.current = new AbortController());
-    const base = fileName(project.name);
+    const chosen = project.variations.find((v) => v.id === project.variationId);
+    const base = fileName(chosen && kind !== "project" ? `${project.name} ${chosen.name}` : project.name);
     setError("");
     setResult(null);
     setProgress(0);
@@ -48,7 +53,7 @@ export function ExportDialog({ project, open, onClose }: { project: Project; ope
         download(zip(files), `${base}-stems.zip`);
         setResult({ name: `${files.length} stems in ${base}-stems.zip`, missing });
       } else if (kind === "project") {
-        download(await packProject(project, (id) => db.get<Blob>("audio", id)), `${base}.vocalverse.json`);
+        download(await packProject(current, (id) => db.get<Blob>("audio", id)), `${base}.vocalverse.json`);
         setResult({ name: `${base}.vocalverse.json`, missing: 0 });
       } else if (kind === "subtitles") {
         const srt = toSrt(project);
@@ -70,9 +75,13 @@ export function ExportDialog({ project, open, onClose }: { project: Project; ope
   return (
     <Modal title="Export" open={open} onClose={() => { stop.current?.abort(); onClose(); }}>
       <div className="space-y-4">
+        {current.variations.length > 1 && kind !== "project" && kind !== "reel" && (
+          <Field label="Which version"><Select value={project.variationId ?? ""} options={current.variations.map((v) => ({ value: v.id, label: v.name }))} onChange={(v) => { setVersion(v); setResult(null); }} /></Field>
+        )}
         <Field label="What to export">
           <Select value={kind} onChange={setKind} options={[
             { value: "mix", label: "Full mix, stereo WAV" },
+            { value: "reel", label: "Director's reel, a short video" },
             { value: "stems", label: "One WAV per performer, zipped" },
             ...(project.loop ? [{ value: "loop" as const, label: "Loop region only, WAV" }] : []),
             { value: "subtitles", label: "Subtitles, SRT" },
@@ -80,7 +89,7 @@ export function ExportDialog({ project, open, onClose }: { project: Project; ope
             { value: "plan", label: "Scene data only, JSON" },
           ]} />
         </Field>
-        {progress === null ? (
+        {kind === "reel" ? <Reel project={current} /> : progress === null ? (
           <Button tone="main" onClick={() => void run()}>Export</Button>
         ) : (
           <div className="flex items-center gap-3">

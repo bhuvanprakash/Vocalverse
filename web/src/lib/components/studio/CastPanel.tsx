@@ -1,11 +1,12 @@
 "use client";
 
 import React, { useState } from "react";
-import { Plus, Volume2, VolumeX } from "lucide-react";
+import { Plus, SlidersHorizontal, Volume2, VolumeX } from "lucide-react";
 import { Button, Field, inputClass, Modal, Select } from "@/lib/components/ui";
+import { Fader, SoundStage, useMeters } from "@/lib/components/mix";
 import { ACTOR_IDS, type ActorId } from "@/lib/types";
 import { makePerformer, stationPerformer } from "@/lib/project/cast";
-import { newClip, projectEnd, type Clip, type Project } from "@/lib/project/schema";
+import { clamp, newClip, projectEnd, X, Z, type Clip, type Project } from "@/lib/project/schema";
 import { guessSeconds } from "@/lib/project/scene";
 import { patchPerformer } from "@/lib/project/edit";
 import { addAsset } from "@/lib/project/assets";
@@ -16,13 +17,28 @@ type Adding = "performer" | "line" | "import" | null;
 export function CastPanel({ project }: { project: Project }) {
   const { performerId, clipId, tasks } = useStudio();
   const [adding, setAdding] = useState<Adding>(null);
+  const [mixing, setMixing] = useState(false);
+  const meters = useMeters<HTMLElement>();
+  const soloed = project.performers.some((a) => a.solo);
 
   return (
-    <section aria-label="Cast" className="flex h-full flex-col">
+    <section ref={meters} aria-label="Cast" className="flex h-full flex-col">
       <div className="flex items-center justify-between px-3 py-2">
         <h2 className="font-display text-lg font-bold">Cast</h2>
-        <Button tone="quiet" onClick={() => setAdding("performer")}><Plus className="h-4 w-4" aria-hidden />Performer</Button>
+        <span className="flex">
+          <Button tone="quiet" className="px-2" aria-pressed={mixing} onClick={() => setMixing(!mixing)}><SlidersHorizontal className={`h-4 w-4 ${mixing ? "text-[#FFCA58]" : ""}`} aria-hidden />Mix</Button>
+          <Button tone="quiet" className="px-2" onClick={() => setAdding("performer")}><Plus className="h-4 w-4" aria-hidden />Performer</Button>
+        </span>
       </div>
+      {mixing && project.performers.length > 0 && (
+        <div className="px-3 pb-2">
+          <SoundStage
+            spots={project.performers.map((a) => ({ id: a.id, name: a.name, color: a.color, off: a.mute || (soloed && !a.solo), x: (a.x - X.min) / (X.max - X.min), y: (a.z - Z.min) / (Z.max - Z.min) }))}
+            selected={performerId} near="Near" far="Far" onSelect={(id) => studio.select(id)}
+            onMove={(id, x, y) => studio.edit((p) => patchPerformer(p, id, { x: clamp(X.min + x * (X.max - X.min), X.min, X.max), z: clamp(Z.min + y * (Z.max - Z.min), Z.min, Z.max) }), `move:${id}`)}
+          />
+        </div>
+      )}
       <ul className="min-h-0 flex-1 overflow-y-auto">
         {project.performers.map((a) => {
           const lines = project.clips.filter((c) => c.performerId === a.id).sort((l, r) => l.start - r.start);
@@ -39,6 +55,7 @@ export function CastPanel({ project }: { project: Project }) {
                   {a.mute ? <VolumeX className="h-4 w-4" aria-hidden /> : <Volume2 className="h-4 w-4" aria-hidden />}
                 </Button>
               </div>
+              {mixing && <div className="px-3 pb-1"><Fader id={a.id} name={a.name} value={a.gain} color={a.color} off={a.mute || (soloed && !a.solo)} onChange={(gain) => studio.edit((p) => patchPerformer(p, a.id, { gain }), `${a.id}:gain`)} /></div>}
               {open && (
                 <ul className="pb-2 pl-3 pr-2">
                   {lines.map((c) => (
