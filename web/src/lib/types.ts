@@ -81,6 +81,8 @@ export interface StrikeLine {
   /** Subtitle translations. */
   en?: string;
   hi?: string;
+  /** Speaking speed for this line only, when the performer's usual one does not suit it. */
+  pace?: number;
   /** Silence held before this line, in seconds. */
   pause?: number;
 }
@@ -110,7 +112,9 @@ export interface AuditionScript {
 export interface TakeEntry {
   id: string;
   actor: ActorId;
-  kind: "foley" | "speech" | "dialogue" | "miscast";
+  /** "night" lines belong to the Night Shift demo and never play in Platform Zero. */
+  kind: "foley" | "speech" | "dialogue" | "miscast" | "night";
+  text?: string;
   role: string;
   url: string;
   clipHash: string;
@@ -183,7 +187,11 @@ export interface TransportSnapshot {
 
 export interface VoiceEvaluation {
   id: string;
-  actor: ActorId;
+  /** An actor, or the name of a sound when kind is "sound". */
+  actor: string;
+  text?: string;
+  /** A listener's judgement, 1 to 5. */
+  rating?: number | null;
   kind: string;
   model: string;
   speaker: string;

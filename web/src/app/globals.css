@@ -68,3 +68,9 @@ aside ::-webkit-scrollbar-thumb:hover {
     display: none !important;
   }
 }
+
+/* A mixer fader: the track is drawn behind it, so only the handle shows. */
+input[type="range"].fader { appearance: none; height: 100%; background: transparent; }
+.fader::-webkit-slider-thumb { appearance: none; width: 0.75rem; height: 1.25rem; border-radius: 0.25rem; background: #fff1d6; box-shadow: 0 1px 4px rgb(0 0 0 / 0.6); }
+.fader::-moz-range-thumb { width: 0.75rem; height: 1.25rem; border: 0; border-radius: 0.25rem; background: #fff1d6; }
+.fader:focus-visible { outline: 2px solid #ffca58; outline-offset: 2px; border-radius: 0.375rem; }

@@ -5,8 +5,11 @@ import { RotateCcw, SlidersHorizontal, Upload, X } from "lucide-react";
 import show from "@content/platform-zero.json";
 import { vocalEngine } from "@/lib/audio/engine";
 import type { ActorId, ActorState } from "@/lib/types";
+import { Fader, SoundStage, useMeters } from "./mix";
+import { Button, Slider } from "./ui";
 
 const NAMES = Object.fromEntries(show.actors.map((a) => [a.id, a.name])) as Record<ActorId, string>;
+const COLORS: Record<ActorId, string> = { train: "#e07a5f", rain: "#6cc3e8", bell: "#FFCA58", pigeon: "#b9a7ff", steps: "#d8b18a", thunder: "#8fa0ff", clock: "#f2a65a", wind: "#9fe0d0", chai: "#54D6A5", announcer: "#FF8B92" };
 
 interface MixerProps {
   open: boolean;
@@ -21,217 +24,81 @@ interface MixerProps {
   onLocalImport: (id: ActorId, url: string, key: string) => void;
 }
 
-export function Mixer({
-  open,
-  actors,
-  selectedActor,
-  onToggleOpen,
-  onSelect,
-  onUpdate,
-  onSolo,
-  onMute,
-  onReset,
-  onLocalImport,
-}: MixerProps) {
-  const handleFile = async (id: ActorId, e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const loaded = await vocalEngine.importLocalFile(id, file);
-    if (loaded) {
-      onLocalImport(id, loaded.url, loaded.key);
-    }
-    e.target.value = "";
-  };
-
+export function Mixer(props: MixerProps) {
   return (
     <>
       <button
         type="button"
-        onClick={onToggleOpen}
-        className="inline-flex items-center gap-2 rounded-full border border-[#FFF1D6]/25 bg-[#15172B]/90 hover:border-[#FFCA58] px-3.5 py-2 text-xs font-bold text-[#FFF1D6] focus:outline-none focus:ring-2 focus:ring-[#FFCA58]"
-        aria-expanded={open}
+        onClick={props.onToggleOpen}
+        className="inline-flex items-center gap-2 rounded-full border border-[#FFF1D6]/25 bg-[#15172B]/90 px-3.5 py-2 text-xs font-bold text-[#FFF1D6] hover:border-[#FFCA58] focus:outline-none focus:ring-2 focus:ring-[#FFCA58]"
+        aria-expanded={props.open}
       >
-        <SlidersHorizontal className="w-3.5 h-3.5 text-[#FFCA58]" aria-hidden="true" />
+        <SlidersHorizontal className="h-3.5 w-3.5 text-[#FFCA58]" aria-hidden="true" />
         <span>Mixer</span>
       </button>
-
-      {open && (
-        <aside
-          aria-label="Vocal ensemble mixer"
-          className="fixed inset-x-0 bottom-0 sm:inset-x-auto sm:right-4 sm:top-16 sm:bottom-24 z-40 sm:w-88 max-h-[68vh] sm:max-h-none flex flex-col rounded-t-3xl sm:rounded-2xl border border-[#FFCA58]/30 bg-[#15172B]/95 backdrop-blur-md shadow-2xl overflow-hidden"
-        >
-          <div className="flex items-center justify-between px-4 py-3 border-b border-[#FFF1D6]/10">
-            <div>
-              <h2 className="text-xs font-black uppercase tracking-[0.18em] text-[#FFCA58]">
-                Cast Mixer
-              </h2>
-              <p className="text-[10px] text-[#FFF1D6]/60">
-                Rate couples playback speed and audible pitch.
-              </p>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={onReset}
-                className="inline-flex items-center gap-1 rounded-lg border border-[#FFF1D6]/20 hover:border-[#54D6A5] px-2 py-1 text-[10px] font-bold text-[#FFF1D6]"
-              >
-                <RotateCcw className="w-3 h-3" aria-hidden="true" />
-                Reset
-              </button>
-              <button
-                type="button"
-                onClick={onToggleOpen}
-                aria-label="Close mixer"
-                className="rounded-lg p-1 text-[#FFF1D6]/70 hover:text-[#FFF1D6]"
-              >
-                <X className="w-4 h-4" aria-hidden="true" />
-              </button>
-            </div>
-          </div>
-
-          <div className="flex-1 overflow-y-auto divide-y divide-[#FFF1D6]/10 p-2 space-y-1.5">
-            {actors.map((a) => {
-              const isSel = selectedActor === a.id;
-              return (
-                <div
-                  key={a.id}
-                  onClick={() => onSelect(a.id)}
-                  className={`rounded-xl p-2.5 transition cursor-pointer ${
-                    isSel ? "bg-[#9B78FF]/20 border border-[#9B78FF]/50" : "bg-[#1C1F38]/70 border border-transparent hover:border-[#FFF1D6]/15"
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2 mb-2">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-xs font-black uppercase tracking-wider text-[#FFF1D6]">
-                          {NAMES[a.id]}
-                        </span>
-                        <span className="rounded px-1.5 py-0.5 text-[9px] font-bold uppercase bg-[#15172B] text-[#FFCA58]">
-                          {a.role}
-                        </span>
-                      </div>
-                      <div className="text-[10px] text-[#FFF1D6]/55 truncate">
-                        {a.id}, {a.personality}
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
-                      <button
-                        type="button"
-                        onClick={() => onSolo(a.id)}
-                        aria-pressed={a.solo}
-                        aria-label={`Solo ${NAMES[a.id]}`}
-                        className={`rounded px-2 py-1 text-[10px] font-black ${
-                          a.solo ? "bg-[#FFCA58] text-[#15172B]" : "bg-[#15172B] text-[#FFF1D6]/75 hover:text-[#FFF1D6]"
-                        }`}
-                      >
-                        S
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onMute(a.id)}
-                        aria-pressed={a.mute}
-                        aria-label={`Mute ${NAMES[a.id]}`}
-                        className={`rounded px-2 py-1 text-[10px] font-black ${
-                          a.mute ? "bg-[#E4414C] text-[#FFF1D6]" : "bg-[#15172B] text-[#FFF1D6]/75 hover:text-[#FFF1D6]"
-                        }`}
-                      >
-                        M
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onUpdate(a.id, { processed: !a.processed })}
-                        aria-pressed={a.processed}
-                        title="Toggle DSP filter processing vs raw voice"
-                        className={`rounded px-1.5 py-1 text-[9px] font-bold uppercase ${
-                          a.processed ? "bg-[#54D6A5] text-[#15172B]" : "bg-[#15172B] text-[#FFF1D6]/65"
-                        }`}
-                      >
-                        {a.processed ? "DSP" : "RAW"}
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-[10px] text-[#FFF1D6]/75" onClick={(e) => e.stopPropagation()}>
-                    <label className="flex flex-col gap-0.5">
-                      <span className="flex justify-between">
-                        <span>Vol</span>
-                        <span className="font-mono">{Math.round(a.gain * 100)}%</span>
-                      </span>
-                      <input
-                        type="range"
-                        min={0}
-                        max={1}
-                        step={0.01}
-                        value={a.gain}
-                        onChange={(e) => onUpdate(a.id, { gain: Number(e.target.value) })}
-                        className="accent-[#FFCA58]"
-                      />
-                    </label>
-                    <label className="flex flex-col gap-0.5">
-                      <span className="flex justify-between">
-                        <span>Pan</span>
-                        <span className="font-mono">{a.pan.toFixed(2)}</span>
-                      </span>
-                      <input
-                        type="range"
-                        min={-1}
-                        max={1}
-                        step={0.05}
-                        value={a.pan}
-                        onChange={(e) => onUpdate(a.id, { pan: Number(e.target.value) })}
-                        className="accent-[#54D6A5]"
-                      />
-                    </label>
-                    <label className="flex flex-col gap-0.5">
-                      <span className="flex justify-between">
-                        <span>Rate/Pitch</span>
-                        <span className="font-mono">{a.rate.toFixed(2)}×</span>
-                      </span>
-                      <input
-                        type="range"
-                        min={0.5}
-                        max={2}
-                        step={0.02}
-                        value={a.rate}
-                        onChange={(e) => onUpdate(a.id, { rate: Number(e.target.value) })}
-                        className="accent-[#9B78FF]"
-                      />
-                    </label>
-                    <label className="flex flex-col gap-0.5">
-                      <span className="flex justify-between">
-                        <span>Density</span>
-                        <span className="font-mono">{a.density.toFixed(2)}</span>
-                      </span>
-                      <input
-                        type="range"
-                        min={0.2}
-                        max={2}
-                        step={0.05}
-                        value={a.density}
-                        onChange={(e) => onUpdate(a.id, { density: Number(e.target.value) })}
-                        className="accent-[#E4414C]"
-                      />
-                    </label>
-                  </div>
-
-                  <div className="mt-2 flex items-center justify-end" onClick={(e) => e.stopPropagation()}>
-                    <label className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[9px] font-semibold text-[#FFF1D6]/70 hover:text-[#FFCA58] cursor-pointer">
-                      <Upload className="w-3 h-3" aria-hidden="true" />
-                      <span>Import local test voice</span>
-                      <input
-                        type="file"
-                        accept="audio/*"
-                        className="sr-only"
-                        onChange={(e) => void handleFile(a.id, e)}
-                      />
-                    </label>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </aside>
-      )}
+      {props.open && <Desk {...props} />}
     </>
+  );
+}
+
+function Desk({ actors, selectedActor, onToggleOpen, onSelect, onUpdate, onSolo, onMute, onReset, onLocalImport }: MixerProps) {
+  const meters = useMeters<HTMLElement>();
+  const soloed = actors.some((a) => a.solo);
+  const off = (a: ActorState) => a.mute || (soloed && !a.solo);
+  const take = async (id: ActorId, e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    const loaded = file && (await vocalEngine.importLocalFile(id, file));
+    if (loaded) onLocalImport(id, loaded.url, loaded.key);
+  };
+  return (
+    <aside ref={meters} aria-label="Vocal ensemble mixer" className="fixed inset-x-0 bottom-0 z-40 flex max-h-[72vh] flex-col overflow-hidden rounded-t-2xl border border-[#FFCA58]/30 bg-[#15172B]/96 text-left shadow-2xl sm:inset-x-auto sm:bottom-24 sm:right-4 sm:top-16 sm:max-h-none sm:w-96 sm:rounded-xl">
+      <div className="flex items-center justify-between px-4 pb-2 pt-3">
+        <h2 className="font-display text-2xl font-extrabold">Mixer</h2>
+        <div className="flex items-center gap-1">
+          <Button tone="quiet" onClick={onReset}><RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />Reset</Button>
+          <Button tone="quiet" className="px-2" onClick={onToggleOpen} aria-label="Close mixer"><X className="h-4 w-4" aria-hidden="true" /></Button>
+        </div>
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
+        <SoundStage
+          spots={actors.map((a) => ({ id: a.id, name: NAMES[a.id], color: COLORS[a.id], off: off(a), x: (a.pan + 1) / 2, y: a.gain }))}
+          selected={selectedActor} near="Loud" far="Quiet"
+          onSelect={(id) => onSelect(id as ActorId)} onMove={(id, x, y) => onUpdate(id as ActorId, { pan: Math.round((x * 2 - 1) * 20) / 20, gain: Math.round(y * 100) / 100 })}
+        />
+        <ul className="mt-3">
+          {actors.map((a) => {
+            const on = selectedActor === a.id;
+            return (
+              <li key={a.id} className={`-mx-2 rounded-lg px-2 py-1.5 ${on ? "bg-[#FFF1D6]/8" : ""}`}>
+                <div className="flex items-center gap-2">
+                  <span aria-hidden className="h-3 w-3 shrink-0 rounded-full" style={{ background: COLORS[a.id], opacity: off(a) ? 0.35 : 1 }} />
+                  <button type="button" aria-expanded={on} onClick={() => onSelect(a.id)} className={`min-w-0 flex-1 truncate py-1 text-left text-sm font-bold hover:text-[#FFCA58] focus-visible:outline-2 focus-visible:outline-[#FFCA58] ${off(a) ? "text-[#FFF1D6]/50" : ""}`}>{NAMES[a.id]}</button>
+                  <span className="text-xs tabular-nums text-[#FFF1D6]/70">{Math.round(a.gain * 100)}%</span>
+                  <button type="button" onClick={() => onSolo(a.id)} aria-pressed={a.solo} aria-label={`Solo ${NAMES[a.id]}`} className={`h-7 w-7 rounded text-xs font-bold ${a.solo ? "bg-[#FFCA58] text-[#15172B]" : "bg-[#2A2F57] hover:bg-[#363c6e]"}`}>S</button>
+                  <button type="button" onClick={() => onMute(a.id)} aria-pressed={a.mute} aria-label={`Mute ${NAMES[a.id]}`} className={`h-7 w-7 rounded text-xs font-bold ${a.mute ? "bg-[#E4414C]" : "bg-[#2A2F57] hover:bg-[#363c6e]"}`}>M</button>
+                </div>
+                <Fader id={a.id} name={NAMES[a.id]} value={a.gain} color={COLORS[a.id]} off={off(a)} onChange={(gain) => onUpdate(a.id, { gain })} />
+                {on && (
+                  <div className="space-y-2 pb-1 pt-1">
+                    <p className="text-xs text-[#FFF1D6]/70">Plays the {a.id}: {a.personality}.</p>
+                    <Slider label="Left to right" value={a.pan} min={-1} max={1} step={0.05} show={(v) => (Math.abs(v) < 0.03 ? "centre" : `${Math.round(Math.abs(v) * 100)}% ${v < 0 ? "left" : "right"}`)} onChange={(pan) => onUpdate(a.id, { pan })} />
+                    <Slider label="Speed (pitch follows)" value={a.rate} min={0.5} max={2} step={0.02} show={(v) => `${v.toFixed(2)}×`} onChange={(rate) => onUpdate(a.id, { rate })} />
+                    <Slider label="How often it repeats" value={a.density} min={0.2} max={2} step={0.05} show={(v) => `${v.toFixed(2)}×`} onChange={(density) => onUpdate(a.id, { density })} />
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button on={a.processed} onClick={() => onUpdate(a.id, { processed: !a.processed })}>{a.processed ? "Sound treatment on" : "Raw voice"}</Button>
+                      <label className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-md px-2 text-xs font-bold text-[#FFF1D6]/80 focus-within:outline-2 focus-within:outline-[#FFCA58] hover:bg-[#FFF1D6]/10">
+                        <Upload className="h-3.5 w-3.5" aria-hidden="true" />Try your own voice
+                        <input type="file" accept="audio/*" className="sr-only" onChange={(e) => void take(a.id, e)} />
+                      </label>
+                    </div>
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    </aside>
   );
 }

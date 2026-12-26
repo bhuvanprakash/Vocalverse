@@ -137,7 +137,7 @@ export function Stage(props: StageProps) {
           <Canvas
             shadows="soft"
             camera={{ position: [0, 4.45, 12.1], fov: 36 }}
-            dpr={[1, 2]}
+            dpr={[1, 1.25]}
             gl={{ antialias: true, toneMapping: 4, toneMappingExposure: 1.12 }}
             onPointerMissed={() => {}}
           >

@@ -14,16 +14,20 @@ import { SoundButton } from "@/lib/components/SoundButton";
 import { controls } from "@/lib/audio/controls";
 import { wakeVoices } from "@/lib/audio/liveCast";
 import { REVEAL_SECONDS } from "@/lib/stage/staging";
-import { TAKES_MANIFEST, transport, useShowStore, type CaptionLang } from "@/lib/store/show";
+import { isRegular, SHOW_TAKES, transport, useShowStore, type CaptionLang } from "@/lib/store/show";
 
-const Stage = dynamic(() => import("@/lib/components/Stage").then((m) => m.Stage), {
+const Stage = dynamic(async () => {
+  const [stage, paint] = await Promise.all([import("@/lib/components/Stage"), import("@/lib/stage/textures")]);
+  await paint.prepareSurfaces();
+  return stage.Stage;
+}, {
   ssr: false,
   loading: () => <div className="h-full w-full bg-[#15172B]" aria-hidden="true" />,
 });
 
 export default function HomePage() {
   const state = useShowStore();
-  const missingCount = Math.max(0, state.actors.length - TAKES_MANIFEST.approved.length);
+  const missingCount = Math.max(0, state.actors.length - SHOW_TAKES.filter(isRegular).length);
 
   const router = useRouter();
   const [saving, setSaving] = useState(false);
@@ -201,7 +205,8 @@ export default function HomePage() {
         />
       )}
 
-      {directing && (
+      {/* The mixer holds the same controls, and a phone has no room for both. */}
+      {directing && !state.mixerOpen && (
         <CastCard
           actor={selected}
           onClose={() => state.setSelectedActor(null)}

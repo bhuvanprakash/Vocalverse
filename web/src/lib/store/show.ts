@@ -21,6 +21,9 @@ import type {
 
 export const PLATFORM_ZERO = sceneSeed as PlatformZeroScene;
 export const TAKES_MANIFEST = takesSeed as TakesManifest;
+export const SHOW_TAKES = TAKES_MANIFEST.approved.filter((t) => t.kind !== "night");
+/** An actor's own sound, not a scripted line. */
+export const isRegular = (t: TakesManifest["approved"][number]) => t.kind === "foley" || t.kind === "speech";
 
 interface SnapshotState {
   actors: ActorState[];
@@ -33,9 +36,9 @@ const history = new HistoryStack<SnapshotState>(30);
 export const transport = new TransportMachine(PLATFORM_ZERO);
 
 function makeInitialActors(): ActorState[] {
-  const hasApproved = TAKES_MANIFEST.approved.length > 0;
+  const hasApproved = SHOW_TAKES.length > 0;
   return PLATFORM_ZERO.actors.map((seed) => {
-    const match = TAKES_MANIFEST.approved.find((t) => t.actor === seed.id);
+    const match = SHOW_TAKES.find((t) => t.actor === seed.id && isRegular(t));
     return {
       ...seed,
       rate: 1,
@@ -99,7 +102,7 @@ export interface ShowStore {
 }
 
 export const useShowStore = create<ShowStore>((set, get) => ({
-  mode: TAKES_MANIFEST.approved.length > 0 ? "approved" : "rehearsal",
+  mode: SHOW_TAKES.length > 0 ? "approved" : "rehearsal",
   act: "blackout",
   playing: false,
   paused: false,

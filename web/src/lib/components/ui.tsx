@@ -61,7 +61,7 @@ export function Select<T extends string>({ value, options, onChange, ...rest }: 
 }
 
 /** Native dialog: focus trapping, Escape and the backdrop come from the browser. */
-export function Modal({ title, open, onClose, children }: { title: string; open: boolean; onClose: () => void; children: React.ReactNode }) {
+export function Modal({ title, open, onClose, children, wide }: { title: string; open: boolean; onClose: () => void; children: React.ReactNode; wide?: boolean }) {
   const ref = React.useRef<HTMLDialogElement>(null);
   React.useEffect(() => {
     const d = ref.current;
@@ -75,7 +75,7 @@ export function Modal({ title, open, onClose, children }: { title: string; open:
       aria-label={title}
       onClose={onClose}
       onClick={(e) => e.target === ref.current && onClose()}
-      className="m-auto max-h-[88dvh] w-[min(36rem,calc(100vw-1.5rem))] overflow-auto rounded-xl border border-[#FFCA58]/40 bg-[#1C2040] p-0 text-[#FFF1D6] backdrop:bg-[#090A12]/75"
+      className={`pointer-events-auto m-auto max-h-[88dvh] ${wide ? "w-[min(60rem,calc(100vw-1.5rem))]" : "w-[min(36rem,calc(100vw-1.5rem))]"} overflow-auto rounded-xl border border-[#FFCA58]/40 bg-[#1C2040] p-0 text-[#FFF1D6] backdrop:bg-[#090A12]/75`}
     >
       {open && (
         <div className="p-5">

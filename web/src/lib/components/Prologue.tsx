@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import { motion } from "motion/react";
 import { Headphones, Subtitles, Volume2, VolumeX, ArrowRight } from "lucide-react";
 import type { AppMode } from "@/lib/types";
@@ -73,6 +74,9 @@ export function Prologue({
             Timed captions, 3D cast reveal, mixer, and director controls are fully interactive.
           </div>
         )}
+        {mode === "approved" && missingCount > 0 && (
+          <p className="max-w-md text-sm text-[#FFF1D6]/75">{missingCount} of 10 performers have no approved recording yet. They need live voices. Captions always run.</p>
+        )}
 
         <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
           <button
@@ -81,7 +85,7 @@ export function Prologue({
             disabled={entering}
             className="group inline-flex items-center gap-2.5 rounded-full bg-[#E4414C] hover:bg-[#f04f5a] disabled:opacity-60 px-8 py-3.5 text-sm font-black uppercase tracking-[0.18em] text-[#FFF1D6] shadow-[0_0_32px_rgba(228,65,76,0.45)] focus:outline-none focus:ring-2 focus:ring-[#FFCA58] transition"
           >
-            <span>{entering ? "Waking the cast…" : "Enter"}</span>
+            <span>{entering ? "Waking the cast…" : "Enter Platform Zero"}</span>
             <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" aria-hidden="true" />
           </button>
 
@@ -93,6 +97,11 @@ export function Prologue({
             Skip to stage
           </button>
         </div>
+
+        <p className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm">
+          <Link href="/studio" className="py-2 font-bold text-[#FFCA58] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-[#FFCA58]">Create my own world</Link>
+          <Link href="/lab" className="py-2 font-bold text-[#FFCA58] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-[#FFCA58]">Explore the voice lab</Link>
+        </p>
 
         {error && (
           <div role="alert" className="text-xs text-[#E4414C] font-medium">
