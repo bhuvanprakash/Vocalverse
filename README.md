@@ -5,7 +5,7 @@
 **Direct an entire world with words.**  
 Headphones on. The train, the rain, and the bell are people.
 
-[Live show](https://vocalverse-iota.vercel.app) · [Studio](https://vocalverse-iota.vercel.app/studio) · [Lab](https://vocalverse-iota.vercel.app/lab)
+[Live show](https://vocalverse-iota.vercel.app) · [Content Studio](https://vocalverse-iota.vercel.app/studio) · [Lab](https://vocalverse-iota.vercel.app/lab)
 
 </div>
 
@@ -13,14 +13,14 @@ Headphones on. The train, the rain, and the bell are people.
 
 A sound theatre where nothing is a sound effect. You type a direction — *make it horror, but keep the train cheerful* — and only the people you named change. Built for the Sarvam Year-End Hackathon, Beta Testers track.
 
-Hunting clips and learning a DAW is the old job. Text-to-speech gives a line, not a scene. Here one sentence becomes a cast, a script, and a timeline.
+Hunting clips and learning a DAW is the old job. Text-to-speech gives a line, not a scene. Here a page, a spoken story, or one sentence becomes a cast, a script, and a timeline.
 
 For people who tell stories in Indian languages without a studio — and for anyone who wants to hear what a voice model can actually perform.
 
 | Door | What happens |
 | --- | --- |
 | [`/`](https://vocalverse-iota.vercel.app) | *Platform Zero.* A station goes on strike. Then you direct it. |
-| [`/studio`](https://vocalverse-iota.vercel.app/studio) | Paste a script or describe a world. Voice it. Retake one line. Export. |
+| [`/studio`](https://vocalverse-iota.vercel.app/studio) | **Content Studio.** Bring a page, dictate a story, or describe a world. Voice it. Retake one line. Export. |
 | [`/playground`](https://vocalverse-iota.vercel.app/playground) | A pressure cooker as a motivational speaker. Ten voices on ten faders. |
 | [`/projects`](https://vocalverse-iota.vercel.app/projects) | What you saved. Stays in this browser. |
 | [`/lab`](https://vocalverse-iota.vercel.app/lab) | Foley experiments, Voice DNA, blind listening, numbers for Sarvam. |
@@ -31,6 +31,28 @@ blackout ── rain ── clock ── chai ── bell ── train ── an
 ```
 
 Voices enter on cue. They do not pile on at once.
+
+---
+
+## Content Studio
+
+[`/studio`](https://vocalverse-iota.vercel.app/studio) is where a story becomes a scene. Nothing is spent until you press **Voice**.
+
+Three ways in:
+
+### Document AI
+
+Upload a PDF or a photo of a printed or handwritten page (PNG or JPEG, up to 20 MB, up to 10 files). Sarvam Document AI reads the page (`POST /doc-ai/v1/job/parse`). You pick the language and whether the writing is printed, handwritten, or mixed. The file is sent as `page.pdf` / `page.png` — never under your filename — and is not written to this server’s disk. Check the text against the page before you voice anything.
+
+### Dictate
+
+Tell the whole story aloud. Sarvam Dictate turns the recording into clean text (`POST /v2/dictate`, longer takes go through `/v2/dictate/jobs` and the job is deleted once the text arrives). Up to about ten minutes. Short commands to the director still use the studio mic and **Saaras** — Dictate is for the story itself.
+
+### Write or describe
+
+Paste a script, or describe a world in a sentence. Sarvam 105B writes the scene. Prism casts emotion and settles who said an unclear line.
+
+Then you voice, retake one line, move people on the stage, and export WAV, video, or subtitles. Saved work lives under [`/projects`](https://vocalverse-iota.vercel.app/projects) in this browser.
 
 ---
 
@@ -48,7 +70,7 @@ http://localhost:3000
 
 No key: silent rehearsal, captions still run, offline director still hears common commands.
 
-Voices: copy `.env.example` to `web/.env.local`, set `SARVAM_API_KEY`, `ENABLE_LIVE=true`. The key never goes to the browser.
+Voices, Document AI, and Dictate: copy `.env.example` to `web/.env.local`, set `SARVAM_API_KEY`, `ENABLE_LIVE=true`. The key never goes to the browser.
 
 ---
 
@@ -58,8 +80,10 @@ Voices: copy `.env.example` to `web/.env.local`, set `SARVAM_API_KEY`, `ENABLE_L
 | --- | --- |
 | Bulbul v4 / v3 | Performs every sound and every line |
 | Sarvam 105B | Writes scenes. Turns a direction into edits |
+| **Document AI** | Reads a printed or handwritten page into a story |
+| **Dictate** | Turns a story told aloud into text |
 | Prism | Throws out non-directions. Casts each emotion |
-| Saaras | Push to talk |
+| Saaras | Push to talk — short directions, not the whole story |
 | Mayura | Translates a line when a performer changes language |
 
 Request shapes: [docs/sarvam-integrations.md](docs/sarvam-integrations.md).
