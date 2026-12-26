@@ -10,6 +10,9 @@ import { connectEffect } from "@/lib/audio/graph";
 import { FAILURES, type Experiment } from "@/lib/lab/experiments";
 import { FeedbackDialog } from "./FeedbackDialog";
 import { InspectorDialog } from "./AudioInspector";
+import { RevealVoice } from "@/lib/components/RevealVoice";
+import { assetBuffers } from "@/lib/project/assets";
+import { asBackground } from "@/lib/lab/background";
 import { Wave } from "./visuals";
 
 export function FailureSelect({ value, onChange }: { value: string | null; onChange: (v: string | null) => void }) {
@@ -28,6 +31,7 @@ export function Runs({ list, all = list, refresh, title = "Runs", empty = "No ru
   const [effect, setEffect] = useState<Effect>("radio");
   const [compare, setCompare] = useState<string[]>([]);
   const [error, setError] = useState("");
+  const [revealed, setRevealed] = useState<ReturnType<typeof asBackground> | null>(null);
   const [opened, setOpened] = useState<string | null>(null);
   const [reporting, setReporting] = useState<string | null>(null);
 
@@ -52,7 +56,8 @@ export function Runs({ list, all = list, refresh, title = "Runs", empty = "No ru
   return (
     <div className="space-y-10">
       {error && <p role="alert" className="text-sm text-[#FF8B92]">{error}</p>}
-      {inspected && <InspectorDialog run={inspected} onClose={() => setOpened(null)} onSave={(change) => update(inspected, change)} onReport={() => { setOpened(null); setReporting(inspected.id); }} />}
+      {inspected && <InspectorDialog run={inspected} onClose={() => setOpened(null)} onSave={(change) => update(inspected, change)} onReport={() => { setOpened(null); setReporting(inspected.id); }} onReveal={() => { setOpened(null); setRevealed(asBackground(inspected)); }} />}
+      {revealed && <RevealVoice {...revealed} buffers={assetBuffers} onClose={() => setRevealed(null)} />}
       {reported && <FeedbackDialog run={reported} list={all} onClose={() => setReporting(null)} />}
       {pair.length === 2 && (
         <section aria-label="Comparison" className="border-l-4 border-[#9B78FF] pl-4">

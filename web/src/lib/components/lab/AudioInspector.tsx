@@ -40,8 +40,8 @@ async function process(buf: AudioBuffer, effect: Effect): Promise<AudioBuffer> {
   return out;
 }
 
-export function InspectorDialog({ run: e, onClose, onSave, onReport }: { run: Experiment; onClose: () => void; onSave: (change: Partial<Experiment>) => void; onReport: () => void }) {
-  return <Modal title="Audio inspector" open wide onClose={() => { stopPreview(); onClose(); }}><Inspect key={e.id} e={e} onSave={onSave} onReport={onReport} /></Modal>;
+export function InspectorDialog({ run: e, onClose, onSave, onReport, onReveal }: { run: Experiment; onClose: () => void; onReveal?: () => void; onSave: (change: Partial<Experiment>) => void; onReport: () => void }) {
+  return <Modal title="Audio inspector" open wide onClose={() => { stopPreview(); onClose(); }}><Inspect key={e.id} e={e} onSave={onSave} onReport={onReport} />{onReveal && <Button className="mt-4" onClick={() => { stopPreview(); onReveal(); }}>Hear it become a background</Button>}</Modal>;
 }
 
 function Inspect({ e, onSave, onReport }: { e: Experiment; onSave: (change: Partial<Experiment>) => void; onReport: () => void }) {

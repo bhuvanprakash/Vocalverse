@@ -8,9 +8,10 @@ import { Experiments } from "./Experiments";
 import { Challenge } from "./Challenge";
 import { FoleyLab } from "./FoleyLab";
 import { VoiceDna } from "./VoiceDna";
+import { Products } from "./Products";
 import { Report } from "./Report";
 
-const TABS = [["experiments", "Experiments"], ["foley", "Foley Lab"], ["voices", "Voice DNA"], ["challenge", "Blind challenge"], ["report", "Beta report"]] as const;
+const TABS = [["experiments", "Experiments"], ["foley", "Foley Lab"], ["voices", "Voice DNA"], ["challenge", "Blind challenge"], ["report", "Beta report"], ["products", "Sarvam products"]] as const;
 
 export function Lab() {
   const [tab, setTab] = useState<(typeof TABS)[number][0]>("experiments");
@@ -30,6 +31,7 @@ export function Lab() {
       {tab === "foley" && <FoleyLab list={list} refresh={refresh} />}
       {tab === "voices" && <VoiceDna list={list} refresh={refresh} />}
       {tab === "challenge" && <Challenge />}
+      {tab === "products" && <Products />}
       {tab === "report" && <Report list={list} />}
     </div>
   );
