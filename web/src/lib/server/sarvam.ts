@@ -1,5 +1,9 @@
 const DAY_MS = 24 * 60 * 60 * 1000;
 const usage = { since: Date.now(), calls: 0, byProduct: {} as Record<string, number> };
+/** What each product last did for this server. Our own words only: provider replies can hold user text. */
+const health: Record<string, { ok?: string; failed?: { at: string; why: string } }> = {};
+export const healthReport = () => health;
+const failed = (product: string, why: string) => { health[product] = { ...health[product], failed: { at: new Date().toISOString(), why } }; };
 
 export class SarvamError extends Error {
   constructor(message: string, readonly status: number) {
@@ -28,61 +32,72 @@ export function usageReport() {
 export async function sarvam<T>(
   product: string,
   path: string,
-  body: object | FormData,
-  { timeoutMs = 20_000, retries = 1, signal, onRetry }: { timeoutMs?: number; retries?: number; signal?: AbortSignal; onRetry?: () => void } = {}
+  body: object | FormData | null,
+  { timeoutMs = 20_000, retries = 1, signal, onRetry, method = "POST", headers }: { timeoutMs?: number; retries?: number; signal?: AbortSignal; onRetry?: () => void; method?: "POST" | "GET" | "DELETE"; headers?: Record<string, string> } = {}
 ): Promise<T> {
   const blocked = liveBlocked();
   if (blocked) throw new SarvamError(blocked, 503);
   const base = (process.env.SARVAM_BASE_URL || "https://api.sarvam.ai").replace(/\/$/, "");
   const isForm = body instanceof FormData;
   for (let attempt = 0; ; attempt += 1) {
-    if (usageReport().calls >= budget()) throw new SarvamError("Daily Sarvam call budget reached (SARVAM_MAX_CALLS_PER_DAY).", 429);
-    usage.calls += 1;
-    usage.byProduct[product] = (usage.byProduct[product] ?? 0) + 1;
+    // Asking how a job is going is free, so it never eats the budget of the job itself.
+    if (method === "POST") {
+      if (usageReport().calls >= budget()) throw new SarvamError("Daily Sarvam call budget reached (SARVAM_MAX_CALLS_PER_DAY).", 429);
+      usage.calls += 1;
+      usage.byProduct[product] = (usage.byProduct[product] ?? 0) + 1;
+    }
     let res: Response;
     try {
       const timeout = AbortSignal.timeout(timeoutMs);
       res = await fetch(base + path, {
-        method: "POST",
+        method,
         headers: {
+          ...headers,
           "api-subscription-key": process.env.SARVAM_API_KEY!.trim(),
-          ...(isForm ? {} : { "Content-Type": "application/json" }),
+          ...(isForm || !body ? {} : { "Content-Type": "application/json" }),
         },
-        body: isForm ? body : JSON.stringify(body),
+        body: isForm ? body : body ? JSON.stringify(body) : undefined,
         signal: signal ? AbortSignal.any([timeout, signal]) : timeout,
       });
     } catch (err) {
       if (signal?.aborted) throw new SarvamError("Cancelled.", 499);
       const timedOut = err instanceof Error && err.name === "TimeoutError";
+      failed(product, timedOut ? "Timed out" : "Could not be reached");
       throw new SarvamError(timedOut ? `${product} timed out.` : `${product} could not be reached.`, 504);
     }
-    if (res.ok) return (await res.json()) as T;
+    if (res.ok) {
+      health[product] = { ok: new Date().toISOString() };
+      return (res.status === 204 ? null : await res.json()) as T;
+    }
     if (attempt < retries && (res.status === 429 || res.status >= 500)) {
       onRetry?.();
       await new Promise((r) => setTimeout(r, 600 * (attempt + 1)));
       continue;
     }
-    const detail = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
-    throw new SarvamError(`${product} returned HTTP ${res.status}${detail?.error?.message ? `: ${detail.error.message.slice(0, 160)}` : "."}`, res.status);
+    // A refused file says something about the file, not about the product.
+    if (![400, 409, 413, 415, 422].includes(res.status)) failed(product, `HTTP ${res.status}`);
+    const reply = (await res.json().catch(() => null)) as { error?: { message?: string }; detail?: unknown } | null;
+    const said = reply?.error?.message ?? (typeof reply?.detail === "string" ? reply.detail : "");
+    throw new SarvamError(`${product} returned HTTP ${res.status}${said ? `: ${said.slice(0, 160)}` : "."}`, res.status);
   }
 }
 
 /** Sarvam 105B in JSON mode. The caller must validate the result. */
-export async function chatJson(system: string, user: string, signal?: AbortSignal, temperature = 0.3): Promise<unknown> {
+export async function chatJson(system: string, user: string, signal?: AbortSignal, temperature = 0.3, maxTokens = 4000): Promise<unknown> {
   const body = await sarvam<{ choices?: { message?: { content?: string } }[] }>(
     "Sarvam 105B",
     "/v1/chat/completions",
     {
       model: process.env.SARVAM_DIRECTOR_MODEL?.trim() || "sarvam-105b-conversations",
       temperature,
-      max_tokens: 4000,
+      max_tokens: maxTokens,
       response_format: { type: "json_object" },
       messages: [
         { role: "system", content: system },
         { role: "user", content: user },
       ],
     },
-    { timeoutMs: 45_000, signal }
+    { timeoutMs: maxTokens > 4000 ? 110_000 : 45_000, signal }
   );
   const text = (body.choices?.[0]?.message?.content ?? "").trim().replace(/^```(?:json)?|```$/g, "");
   try {
@@ -94,11 +109,11 @@ export async function chatJson(system: string, user: string, signal?: AbortSigna
 }
 
 /** 105B again, once, told exactly what was wrong with its first answer. The caller decides what to do if it is still wrong. */
-export async function chatChecked<T>(system: string, user: string, check: (raw: unknown, last: boolean) => { value: T } | { problem: string }, signal?: AbortSignal) {
-  const raw = await chatJson(system, user, signal);
+export async function chatChecked<T>(system: string, user: string, check: (raw: unknown, last: boolean) => { value: T } | { problem: string }, signal?: AbortSignal, maxTokens?: number) {
+  const raw = await chatJson(system, user, signal, 0.3, maxTokens);
   const first = check(raw, false);
   if ("value" in first) return first;
-  return check(await chatJson(system, `${user}\n\nYour last answer was rejected: ${JSON.stringify(raw).slice(0, 4000)}\nReason: ${first.problem}\nAnswer again, complete and in the same format, with that corrected.`, signal, 0.7), true);
+  return check(await chatJson(system, `${user}\n\nYour last answer was rejected: ${JSON.stringify(raw).slice(0, 4000)}\nReason: ${first.problem}\nAnswer again, complete and in the same format, with that corrected.`, signal, 0.7, maxTokens), true);
 }
 
 export interface PrismChoice {

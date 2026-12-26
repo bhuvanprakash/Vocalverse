@@ -2,6 +2,9 @@ import { z } from "zod";
 import { ACTOR_IDS, GENRES } from "@/lib/types";
 import { ALLOWED_ROLES } from "@/lib/director/plan";
 
+const SceneBriefSchema = z.object({ things: z.array(z.string().max(60)).max(8), place: z.string().max(40), sky: z.string().max(20), weather: z.array(z.string().max(20)).max(3) }).strict();
+export type SceneBrief = z.infer<typeof SceneBriefSchema>;
+
 export const DirectRequestSchema = z
   .object({
     command: z.string().trim().min(1).max(800),
@@ -24,6 +27,8 @@ export const DirectRequestSchema = z
       )
       .max(10)
       .default([]),
+    /** What is on the stage already, so "make it bigger" means something. */
+    scene: SceneBriefSchema.optional(),
   })
   .strict();
 
