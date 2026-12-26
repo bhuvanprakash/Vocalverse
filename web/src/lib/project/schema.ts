@@ -45,6 +45,12 @@ export const PerformerSchema = z.object({
   emotion: z.enum(EMOTIONS),
   x: z.number().min(X.min).max(X.max),
   z: z.number().min(Z.min).max(Z.max),
+  /** Metres above the floor: on a table, on a branch. Things only; the person behind them always stands on the floor. */
+  up: z.number().min(0).max(3).default(0),
+  /** Which way they face when nobody is talking, in radians. 0 is the audience. */
+  turn: z.number().min(-3.2).max(3.2).default(0),
+  /** An elephant is not the size of a rabbit. */
+  size: z.number().min(0.4).max(2).default(1),
   gain: z.number().min(0).max(1),
   rate: z.number().min(0.5).max(2),
   density: z.number().min(0.25).max(4),
@@ -84,6 +90,10 @@ export const ClipSchema = z.object({
   locked: z.boolean().default(false),
   /** Speed the user chose, while a longer take plays faster to stay inside its slot. */
   baseRate: z.number().min(0.5).max(2).nullable().default(null),
+  /** The paragraph of the project's source this line came from. */
+  source: id.nullable().default(null),
+  /** "source": the author's own words. "adapted": reworded, or a sound made from a description. "added": not in the source. */
+  origin: z.enum(["source", "adapted", "added"]).nullable().default(null),
 });
 export type Clip = z.infer<typeof ClipSchema>;
 
@@ -181,6 +191,13 @@ export const SceneSchema = z.object({
 });
 export type Scene = z.infer<typeof SceneSchema>;
 
+/** What the project was made from: a paste, a scanned document or a spoken story, as the user approved it. */
+export const SourceSchema = z.object({
+  from: z.enum(["paste", "document", "voice"]),
+  mode: z.enum(["written", "faithful", "creative"]),
+  paragraphs: z.array(z.object({ id, page: z.number().int().min(1).nullable(), text: z.string().max(6000) })).max(1000),
+});
+
 export const VariationSchema = z.object({
   id,
   name: z.string().min(1).max(60),
@@ -205,6 +222,7 @@ export const ProjectSchema = SceneSchema.extend({
   /** Empty until the first alternate version is made. */
   variations: z.array(VariationSchema).max(LIMIT.variations).default([]),
   variationId: id.nullable().default(null),
+  source: SourceSchema.nullable().default(null),
   revision: z.number().int().min(0),
   log: z.array(z.object({ at: z.string(), command: z.string(), summary: z.string(), origin: z.string() })).max(100),
   createdAt: z.string(),
@@ -246,14 +264,14 @@ export function blankProject(name = "Untitled world"): Project {
   return {
     version: PROJECT_VERSION, id: newId("project"), name, brief: "", environment: "theatre", world: null, setChanges: [], genre: "default",
     lighting: "warm-platform", language: "hi-IN", listener: { x: 0, z: 2 }, performers: [], clips: [], assets: {}, markers: [],
-    loop: null, master: 0.85, automation: [], events: [], takes: [], variations: [], variationId: null, revision: 0, log: [], createdAt: now, updatedAt: now,
+    loop: null, master: 0.85, automation: [], events: [], takes: [], variations: [], variationId: null, source: null, revision: 0, log: [], createdAt: now, updatedAt: now,
   };
 }
 
 export function newClip(performerId: string, over: Partial<Clip> = {}): Clip {
   return {
     id: newId("clip"), performerId, assetId: null, stale: false, kind: "dialogue", text: "", original: null, start: 0,
-    offset: 0, duration: 2, gain: 1, fadeIn: 0.02, fadeOut: 0.05, rate: 1, loop: false, moveToX: null, emotion: null, locked: false, baseRate: null, ...over,
+    offset: 0, duration: 2, gain: 1, fadeIn: 0.02, fadeOut: 0.05, rate: 1, loop: false, moveToX: null, emotion: null, locked: false, baseRate: null, source: null, origin: null, ...over,
   };
 }
 

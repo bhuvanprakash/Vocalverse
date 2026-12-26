@@ -14,6 +14,8 @@ export function patchPerformer(p: Project, id: string, change: Partial<Performer
   const revoice =
     (change.voice && JSON.stringify(change.voice) !== JSON.stringify(before.voice)) ||
     (change.language && change.language !== before.language);
+  // Moved off the table or the branch they were on, so they are on the floor again.
+  if ((change.x !== undefined || change.z !== undefined) && change.up === undefined) change = { ...change, up: 0 };
   const moved = Boolean(change.emotion && change.emotion !== before.emotion);
   return {
     ...p,

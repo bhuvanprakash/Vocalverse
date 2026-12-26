@@ -58,13 +58,20 @@ export const setVoiceFamily = (model: string) => {
 export const voicesForModel = () => VOICE_LIBRARY.filter((v) => v.family === family);
 export const bodyVoice = (body: ActorId): VoiceSettings => voices[family][body];
 
+/** Who plays a part nobody has cast yet: the station's own voice for its characters, otherwise someone who speaks the language. */
+export function firstVoice(body: ActorId | null, language: string, index: number): string {
+  if (body) return bodyVoice(body).speaker;
+  const fits = voicesFor(language), pool = fits.length ? fits : voicesForModel();
+  return pool[(index * 7 + 3) % pool.length].speaker;
+}
+
 export function makePerformer(over: Partial<Performer> & { name: string }, index = 0): Performer {
   const body = over.body ?? null;
   const pool = voicesForModel();
   const voice = over.voice ?? (body ? bodyVoice(body) : { speaker: pool[(index * 7 + 3) % pool.length].speaker, pitch: 0, pace: 1, loudness: 1 });
   return {
     id: newId("cast"), object: "", personality: "", color: body ? BODY_COLORS[body] : SPARE[index % SPARE.length],
-    language: "hi-IN", emotion: "neutral", x: 0, z: -2, gain: 0.8, rate: 1, density: 1, mute: false, solo: false, effect: "none",
+    language: "hi-IN", emotion: "neutral", x: 0, z: -2, up: 0, turn: 0, size: 1, gain: 0.8, rate: 1, density: 1, mute: false, solo: false, effect: "none",
     bible: { style: "", relationships: "", avoid: "" }, locks: [],
     ...over, body, voice,
   };
@@ -79,6 +86,8 @@ export function stationPerformer(id: ActorId): Performer {
   });
 }
 
+/** Hindi typed in English letters, by small words English does not have. Two are needed, so a borrowed one is not enough. */
+const HINGLISH = /\b(hai|hain|hoon|hun|ho|hoti|hota|hua|nahi|nahin|kya|kyun|kaun|kab|kahan|kaise|yahan|yahin|abhi|aaj|bhi|toh|tum|aap|mera|meri|mere|mujhe|humein|ki|ke|ka|ko|se|ek|yeh|woh|aur|lekin|raha|rahi|rahe|sakta|sakti|dijiye|kijiye|karo|chahiye|wali|wala|paas|liye|gaya|gayi|matlab|bahut|kuch|mein|aane)\b/gi;
 export const detectLanguage = (text: string, fallback = "en-IN"): string => {
   const scripts: [RegExp, string][] = [
     [/[\u0980-\u09FF]/, "bn-IN"], [/[\u0A00-\u0A7F]/, "pa-IN"], [/[\u0A80-\u0AFF]/, "gu-IN"], [/[\u0B00-\u0B7F]/, "od-IN"],
@@ -87,5 +96,5 @@ export const detectLanguage = (text: string, fallback = "en-IN"): string => {
   const hit = scripts.find(([re]) => re.test(text));
   if (hit) return hit[1];
   if (/[\u0900-\u097F]/.test(text)) return fallback === "mr-IN" ? "mr-IN" : "hi-IN";
-  return "en-IN";
+  return new Set(text.toLowerCase().match(HINGLISH)).size > 1 ? "hi-IN" : "en-IN";
 };

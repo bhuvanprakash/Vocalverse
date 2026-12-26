@@ -42,11 +42,13 @@ interface StudioState {
   question: { command: string; text: string; options: { clipId: string; label: string }[] } | null;
   /** Set while listening to the scene as it was before the last change. */
   comparing: boolean;
+  /** Shows the curves, events, set workshop and fine controls. */
+  advanced: boolean;
 }
 
 export const useStudio = create<StudioState>(() => ({
   project: null, original: null, loadError: null, saving: "saved", live: false, models: [], performerId: null, clipId: null,
-  playing: false, past: [], future: [], tasks: {}, directing: false, notice: null, comparing: false, proposal: null, question: null,
+  playing: false, past: [], future: [], tasks: {}, directing: false, notice: null, comparing: false, proposal: null, question: null, advanced: false,
 }));
 const { getState: get, setState: set } = useStudio;
 
@@ -80,6 +82,11 @@ function show(project: Project, more: Partial<StudioState> = {}): void {
 player.onStateChange = () => set({ playing: player.playing });
 
 export const studio = {
+  setAdvanced(advanced: boolean): void {
+    localStorage.setItem("vv-advanced", advanced ? "on" : "off");
+    set({ advanced });
+  },
+
   async checkLive(): Promise<void> {
     const info = (await fetch("/api/speech").then((r) => r.json()).catch(() => null)) as { live?: boolean; model?: string; models?: string[] } | null;
     if (info?.model) setVoiceFamily(info.model);

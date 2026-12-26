@@ -8,13 +8,13 @@ import { addTake } from "./takes";
 
 export const SHIFT_TAKES = (takes as { approved: TakeEntry[] }).approved.filter((t) => t.kind === "night");
 
-/** Puts the approved recordings on the Night Shift. A line whose words have changed since stays unvoiced. */
+/** Puts approved recordings on the lines they were made for. A line whose words or voice have changed since stays unvoiced. */
 export async function withRecordings(project: Project): Promise<Project> {
   let p = project;
   for (const { id: clipId } of project.clips) {
     const clip = p.clips.find((c) => c.id === clipId)!;
     const who = p.performers.find((a) => a.id === clip.performerId)!;
-    const take = SHIFT_TAKES.find((t) => t.actor === who.id && t.text === clip.text);
+    const take = (takes as { approved: TakeEntry[] }).approved.find((t) => [who.body ?? who.id, who.name].includes(t.actor) && t.text === clip.text);
     if (!take) continue;
     try {
       const res = await fetch(take.url);

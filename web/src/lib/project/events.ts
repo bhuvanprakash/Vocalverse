@@ -1,5 +1,5 @@
 import { laneOf, rampTo, valueAt } from "./automation.ts";
-import { MAX_SECONDS, type EventAction, type Project, type SceneEvent } from "./schema.ts";
+import { MAX_SECONDS, type Clip, type EventAction, type Project, type SceneEvent } from "./schema.ts";
 
 /** When each event happens. `at` is null when it never does, and `why` says so in words. */
 export interface Resolved { event: SceneEvent; at: number | null; why: string }
@@ -12,23 +12,36 @@ export function xAt(p: Project, performerId: string, t: number): number {
   if (!a) return 0;
   const lane = laneOf(p, performerId, "pan");
   if (lane) return valueAt(lane.points, t);
-  const c = p.clips.find((k) => k.performerId === performerId && k.moveToX !== null && t >= k.start && t <= k.start + k.duration);
-  return c ? a.x + (c.moveToX! - a.x) * ((t - c.start) / c.duration) : a.x;
+  // Whoever walks somewhere stays there until they walk again.
+  return p.clips.filter((k) => k.performerId === performerId && k.moveToX !== null && t >= k.start).sort((b, c) => b.start - c.start)
+    .reduce((x, k) => x + (k.moveToX! - x) * Math.min(1, (t - k.start) / k.duration), a.x);
 }
 
 /** Seconds a speaker keeps the stage after their line, so the camera does not swing away in a short pause. */
 const HOLD = 1.2;
-/** Who is being heard at a time: the latest line that has a recording. Background loops never count, and speech beats a sound. */
-export function speakerAt(p: Project, t: number): string | null {
+/** Nobody has a voice yet, so playing the scene is a read-through: the words, the moves and the camera, without sound. */
+export const unvoiced = (p: Project) => !p.clips.some((c) => c.assetId);
+/** The line being heard at a time: the latest that has a recording. Background loops never count, and speech beats a sound. `read` counts lines without a recording too. */
+export function lineAt(p: Project, t: number, read = false): Clip | null {
   const solo = p.performers.some((a) => a.solo);
   const heard = new Set(p.performers.filter((a) => (solo ? a.solo : !a.mute)).map((a) => a.id));
-  let best: { who: string; rank: number; start: number } | null = null;
+  let best: { clip: Clip; rank: number } | null = null;
   for (const c of p.clips) {
-    if (c.loop || !c.assetId || !heard.has(c.performerId) || t < c.start || t >= c.start + c.duration + HOLD) continue;
+    if (c.loop || (!c.assetId && !read) || !heard.has(c.performerId) || t < c.start || t >= c.start + c.duration + HOLD) continue;
     const rank = t >= c.start + c.duration ? 0 : c.kind === "foley" ? 1 : 2;
-    if (!best || rank > best.rank || (rank === best.rank && c.start >= best.start)) best = { who: c.performerId, rank, start: c.start };
+    if (!best || rank > best.rank || (rank === best.rank && c.start >= best.clip.start)) best = { clip: c, rank };
   }
-  return best?.who ?? null;
+  return best?.clip ?? null;
+}
+export const speakerAt = (p: Project, t: number, read = false): string | null => lineAt(p, t, read)?.performerId ?? null;
+
+/** Seconds the camera sets off before a voice starts, so it has arrived by then. */
+const LEAD = 0.75;
+/** Who to look at: whoever is speaking, then whoever is about to, then whoever just finished. */
+export function focusAt(p: Project, t: number, read = false): string | null {
+  const now = speakerAt(p, t, read);
+  const talking = now && p.clips.some((c) => c.performerId === now && !c.loop && (c.assetId || read) && t >= c.start && t < c.start + c.duration);
+  return talking ? now : speakerAt(p, t + LEAD, read) ?? now;
 }
 
 function movement(p: Project, performerId: string): [number, number] | null {

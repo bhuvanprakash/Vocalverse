@@ -103,6 +103,8 @@ interface GenreLook {
   bedDensity: number;
   bedGain: number;
 }
+/** A direction to the whole performer covers the lines that had a delivery of their own. */
+const allLines = (p: Project, id: string): Project => ({ ...p, clips: p.clips.map((c) => (c.performerId === id && c.emotion ? { ...c, emotion: null, stale: Boolean(c.assetId) } : c)) });
 export const GENRE_LOOK: Record<Genre, GenreLook> = {
   default: { emotion: "neutral", effect: "none", gap: 0.4, distance: 1, bedDensity: 1, bedGain: 1 },
   comedy: { emotion: "cheerful", effect: "none", gap: 0.12, distance: 0.8, bedDensity: 1, bedGain: 0.8 },
@@ -125,6 +127,7 @@ function setGenre(p: Project, genre: Genre): Project {
       ...(genre === "horror" || genre === "chaos" ? { x: clamp((i % 2 ? 1 : -1) * (3 + (i % 3) * 1.6), X.min, X.max) } : {}),
       ...(isBed ? { density: look.bedDensity, gain: clamp(perf.gain * look.bedGain, 0.05, 1) } : {}),
     });
+    next = allLines(next, perf.id);
   });
   return pace(next, look.gap);
 }
@@ -236,7 +239,7 @@ export function applyActions(project: Project, direction: Pick<Direction, "actio
       }
       case "remove_character": for (const c of resolve(act.target)) p = removePerformer(p, c.id); break;
       case "update_character": each(act.target, () => ({ name: act.name })); break;
-      case "set_emotion": each(act.target, () => ({ emotion: act.emotion, ...(act.emotion === "cheerful" ? { effect: "none" as const } : {}) })); break;
+      case "set_emotion": each(act.target, () => ({ emotion: act.emotion, ...(act.emotion === "cheerful" ? { effect: "none" as const } : {}) })); for (const c of resolve(act.target)) p = allLines(p, c.id); break;
       case "set_personality": each(act.target, () => ({ personality: act.personality })); break;
       case "set_position": each(act.target, () => ({ x: act.x, z: act.z })); break;
       case "set_pan": each(act.target, () => ({ x: act.value * X.max })); break;

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { assetsInUse } from "./uses.ts";
-import { migrateProject, newId, type Project } from "./schema.ts";
+import { migrateProject, newId, projectEnd, type Project } from "./schema.ts";
+import { setName } from "./world.ts";
 
 const stamp = (t: number) => {
   const ms = Math.round(t * 1000);
@@ -15,6 +16,29 @@ export function toSrt(p: Project, original = false): string {
     .sort((a, b) => a.start - b.start)
     .map((c, i) => `${i + 1}\n${stamp(c.start)} --> ${stamp(c.start + c.duration)}\n${name.get(c.performerId)}: ${(original && c.original?.text) || c.text}\n`)
     .join("\n");
+}
+
+/** The scenes of a project by time: each starts where the story moves. */
+export function scenesOf(p: Project): { name: string; from: number; to: number }[] {
+  const end = projectEnd(p);
+  const starts = p.setChanges.flatMap((k) => { const c = p.clips.find((q) => q.id === k.clipId); return c ? [{ name: setName(k), at: c.start }] : []; }).sort((a, b) => a.at - b.at);
+  return [{ name: setName(p), at: 0 }, ...starts].map((s, i, all) => ({ name: `Scene ${i + 1}, ${s.name}`, from: s.at, to: all[i + 1]?.at ?? end })).filter((s) => s.to - s.from > 0.05);
+}
+
+/** The text as it was approved, before anything was made from it. */
+export const originalScript = (p: Project) => p.source?.paragraphs.map((q) => q.text).join("\n\n") ?? "";
+/** The script as it is performed now, in a form "Paste a script" reads back. */
+export function editedScript(p: Project): string {
+  const name = new Map(p.performers.map((a) => [a.id, a.name]));
+  const scenes = scenesOf(p), out = [`TITLE: ${p.name}`];
+  for (const [i, s] of scenes.entries()) {
+    out.push(`SCENE: ${s.name.replace(/^Scene \d+, /, "")}`);
+    for (const c of [...p.clips].sort((a, b) => a.start - b.start).filter((k) => k.text && k.start >= s.from - 0.001 && (k.start < s.to - 0.001 || i === scenes.length - 1))) {
+      const how = [c.emotion, c.loop ? "background" : c.kind === "foley" ? "sound" : ""].filter(Boolean).join(", ");
+      out.push(`${name.get(c.performerId)}${how ? ` (${how})` : ""}: ${c.text}`);
+    }
+  }
+  return out.join("\n\n");
 }
 
 const CRC = Uint32Array.from({ length: 256 }, (_, n) => {
