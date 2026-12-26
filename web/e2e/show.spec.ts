@@ -69,7 +69,7 @@ test("replay closes the set again; phone layout works", async ({ page }) => {
 
 test("without live voices the show still runs, and says so", async ({ page, request }) => {
   await page.goto("/");
-  await expect(page.getByText("Silent rehearsal mode")).toBeVisible();
+  await expect(page.getByText(/Silent rehearsal mode|no approved recording yet/)).toBeVisible();
   expect((await request.post("/api/speech", { data: { text: "Chhuk", actor: "train", language: "hi-IN" } })).status()).toBe(503);
   expect((await request.post("/api/speech", { data: { text: "", actor: "train", language: "hi-IN" } })).status()).toBe(400);
   expect((await request.post("/api/studio/direct", { data: { command: "" } })).status()).toBe(400);

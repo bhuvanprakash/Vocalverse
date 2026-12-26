@@ -45,7 +45,7 @@ test("journey D: experiment, rate, blind challenge, matrix, report", async ({ pa
   await expect(page.getByRole("heading", { name: "Runs (2)" })).toBeVisible({ timeout: 15_000 });
   expect(asked).toHaveLength(2);
   await page.getByRole("button", { name: "4 out of 5" }).first().click();
-  await page.getByLabel("What went wrong").first().selectOption("drops repeats");
+  await page.getByLabel("What went wrong").first().selectOption("missing syllables");
   await expect(page.getByRole("button", { name: "4 out of 5" }).first()).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Compare" }).first().click();
   await page.getByRole("button", { name: "Compare" }).last().click();
@@ -68,7 +68,7 @@ test("journey D: experiment, rate, blind challenge, matrix, report", async ({ pa
   await expect(page.getByText("Answers: 3.")).toBeVisible();
   const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Export Markdown" }).click()]);
   const md = await readFile((await file.path())!, "utf8");
-  expect(md).toContain("**drops repeats** (onomatopoeia");
+  expect(md).toContain("**missing syllables** (onomatopoeia");
   expect(md).toContain("321 ms");
   expect(md).toContain("4.0 (n=1)");
   await page.screenshot({ path: "test-results/d-report.png" });

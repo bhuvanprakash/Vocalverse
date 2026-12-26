@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import { TEMPLATES } from "../src/lib/project/templates";
-import { mockSpeech, watchErrors } from "./mock";
+import { mockSpeech, openScene, watchErrors } from "./mock";
 
 test("journey B: describe, review, build, voice, edit, direct, export", async ({ page }) => {
   test.setTimeout(120_000);
@@ -14,6 +14,7 @@ test("journey B: describe, review, build, voice, edit, direct, export", async ({
   });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/studio");
+  await page.getByRole("button", { name: /Describe an audio world/ }).click();
   await page.getByLabel("Describe a world").fill("A rainy street where a streetlight argues with an autorickshaw");
   await page.screenshot({ path: "test-results/b-start.png" });
   await page.getByRole("button", { name: "Write the scene" }).click();
@@ -56,7 +57,7 @@ test("journey B: describe, review, build, voice, edit, direct, export", async ({
   const before = asked.length;
   await page.getByLabel("Direction", { exact: true }).fill("make the rain twice as heavy");
   await page.getByRole("button", { name: "Direct", exact: true }).click();
-  await expect(page.getByText("Rain twice as heavy")).toBeVisible();
+  await expect(page.getByText(/density 2×/)).toBeVisible();
   expect(asked.length, "a mix change re-voices nobody").toBe(before);
 
   // Undo in a text box must edit the text, not the scene.
@@ -98,9 +99,7 @@ test("offline director, failed voices, project management", async ({ page }) => 
   await mockSpeech(page);
   await page.route("**/api/speech", (r) => (fail && r.request().method() === "POST" ? r.fulfill({ status: 500, json: { error: "Bulbul returned HTTP 500." } }) : r.fallback()));
   await page.route("**/api/studio/direct", (r) => r.fulfill({ status: 503, json: { error: "Sarvam is unavailable" } }));
-  await page.goto("/studio");
-  await page.getByRole("listitem").filter({ hasText: "Opening Night" }).getByRole("button").click();
-  await page.getByRole("button", { name: "Build this world" }).click();
+  await openScene(page, "Opening Night", false);
   await page.getByRole("button", { name: /^Voice \d/ }).click();
   await expect(page.getByText(/6 failed: Bulbul returned HTTP 500/)).toBeVisible({ timeout: 15_000 });
   fail = false;
@@ -108,7 +107,7 @@ test("offline director, failed voices, project management", async ({ page }) => 
   await expect(page.getByText(/failed:/)).toBeHidden({ timeout: 15_000 });
   await page.getByLabel("Direction", { exact: true }).fill("Remove everyone except the thunder");
   await page.getByRole("button", { name: "Direct", exact: true }).click();
-  await expect(page.getByText("Kept only Boom, by the offline director (Sarvam is unavailable).")).toBeVisible();
+  await expect(page.getByText(/^[^:]+: removed$/)).toBeVisible();
   await expect(page.locator('[aria-label="Cast"] > ul > li')).toHaveCount(1);
   await page.waitForTimeout(1200);
   await page.screenshot({ path: "test-results/b-theatre.png" });
@@ -138,9 +137,7 @@ test("without WebGL the Studio still works from a flat stage plan", async ({ pag
   });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await mockSpeech(page);
-  await page.goto("/studio");
-  await page.getByRole("listitem").filter({ hasText: "Opening Night" }).getByRole("button").click();
-  await page.getByRole("button", { name: "Build this world" }).click();
+  await openScene(page, "Opening Night", false);
   const boom = page.getByRole("button", { name: /^Boom, position/ });
   const before = await boom.getAttribute("aria-label");
   await boom.press("ArrowRight");
