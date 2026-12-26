@@ -30,6 +30,7 @@ export async function synthesizeWithBulbul(params: {
   language: string;
   actor?: ActorId;
   voice?: VoiceSettings;
+  pace?: number;
   model?: string;
   /** Lab trials pass 1, 2, 3… so repeats are really regenerated, not served from cache. */
   trial?: number;
@@ -44,7 +45,7 @@ export async function synthesizeWithBulbul(params: {
     if (!listed) throw new SarvamError(`Speaker ${voice.speaker} is not available on ${model}.`, 400);
   }
 
-  const payload = { text: params.text, language_code: params.language, model, ...voice };
+  const payload = { text: params.text, language_code: params.language, model, ...voice, ...(params.pace && { pace: params.pace }) };
   const hash = hashRequest({ ...payload, trial: params.trial ?? 0 });
   const key = `bulbul:${hash}`;
   const hit = cacheGet<BulbulResult>(key);

@@ -69,6 +69,8 @@ export const SpeechRequestSchema = z
     language: z.enum(LANGUAGES),
     actor: z.enum(ACTOR_IDS).optional(),
     voice: VoiceSettingsSchema.optional(),
+    /** One line said faster or slower than its performer usually speaks. */
+    pace: VoiceSettingsSchema.shape.pace.optional(),
     model: z.string().max(60).optional(),
     trial: z.number().int().min(0).max(100).optional(),
   })

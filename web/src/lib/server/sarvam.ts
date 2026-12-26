@@ -68,13 +68,13 @@ export async function sarvam<T>(
 }
 
 /** Sarvam 105B in JSON mode. The caller must validate the result. */
-export async function chatJson(system: string, user: string, signal?: AbortSignal): Promise<unknown> {
+export async function chatJson(system: string, user: string, signal?: AbortSignal, temperature = 0.3): Promise<unknown> {
   const body = await sarvam<{ choices?: { message?: { content?: string } }[] }>(
     "Sarvam 105B",
     "/v1/chat/completions",
     {
       model: process.env.SARVAM_DIRECTOR_MODEL?.trim() || "sarvam-105b-conversations",
-      temperature: 0.3,
+      temperature,
       max_tokens: 4000,
       response_format: { type: "json_object" },
       messages: [
@@ -86,10 +86,19 @@ export async function chatJson(system: string, user: string, signal?: AbortSigna
   );
   const text = (body.choices?.[0]?.message?.content ?? "").trim().replace(/^```(?:json)?|```$/g, "");
   try {
-    return JSON.parse(text);
+    // Every "text" is performed as written, so a note like "(whispering)" would be read aloud.
+    return JSON.parse(text, (key, v: unknown) => (key === "text" && typeof v === "string" ? v.replace(/\([^)]*\)|\[[^\]]*\]|\*[^*]*\*/g, " ").replace(/\s+/g, " ").trim() : v));
   } catch {
     throw new SarvamError("Sarvam 105B did not return valid JSON.", 502);
   }
+}
+
+/** 105B again, once, told exactly what was wrong with its first answer. The caller decides what to do if it is still wrong. */
+export async function chatChecked<T>(system: string, user: string, check: (raw: unknown, last: boolean) => { value: T } | { problem: string }, signal?: AbortSignal) {
+  const raw = await chatJson(system, user, signal);
+  const first = check(raw, false);
+  if ("value" in first) return first;
+  return check(await chatJson(system, `${user}\n\nYour last answer was rejected: ${JSON.stringify(raw).slice(0, 4000)}\nReason: ${first.problem}\nAnswer again, complete and in the same format, with that corrected.`, signal, 0.7), true);
 }
 
 export interface PrismChoice {
