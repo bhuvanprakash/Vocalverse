@@ -24,6 +24,8 @@ export const DELIVERY: Record<Emotion, { pace: number; pitch: number; loudness: 
   robotic: { pace: 1, pitch: -0.05, loudness: 1, temperature: 0.05 },
 };
 
+export const lineVoice = (p: Pick<Performer, "voice" | "emotion">, c: { emotion: Emotion | null }): VoiceSettings => voiceRequest({ voice: p.voice, emotion: c.emotion ?? p.emotion });
+
 export function voiceRequest(p: Pick<Performer, "voice" | "emotion">): VoiceSettings {
   // Same request the show makes, so a performance already in the cache is never paid for twice.
   if (p.emotion === "neutral") return { speaker: p.voice.speaker, pitch: p.voice.pitch, pace: p.voice.pace, loudness: p.voice.loudness };
@@ -45,6 +47,9 @@ export const BODY_COLORS: Record<ActorId, string> = {
 };
 const SPARE = ["#E98BB0", "#7FC8A9", "#D9A441", "#7EA6E0", "#C98BD9", "#D97B5B"];
 
+/** Voices that can speak a language on the current model. Bulbul v3 voices take any of them; v4 voices are made for one. */
+export const voicesFor = (language: string) => voicesForModel().filter((v) => v.language === "any" || v.language === language);
+
 /** The model family the server speaks with; set once from GET /api/speech. */
 let family: "bulbul:v3" | "bulbul:v4" = "bulbul:v4";
 export const setVoiceFamily = (model: string) => {
@@ -60,6 +65,7 @@ export function makePerformer(over: Partial<Performer> & { name: string }, index
   return {
     id: newId("cast"), object: "", personality: "", color: body ? BODY_COLORS[body] : SPARE[index % SPARE.length],
     language: "hi-IN", emotion: "neutral", x: 0, z: -2, gain: 0.8, rate: 1, density: 1, mute: false, solo: false, effect: "none",
+    bible: { style: "", relationships: "", avoid: "" }, locks: [],
     ...over, body, voice,
   };
 }

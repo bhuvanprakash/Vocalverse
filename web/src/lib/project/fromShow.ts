@@ -48,7 +48,7 @@ export async function saveShowAsProject(): Promise<string> {
     return { ...stationPerformer(a.id as ActorId), gain: a.gain, rate: a.rate, density: a.density, mute: a.mute, solo: a.solo, x: walks ?? Math.round(a.pan * 50) / 10 };
   });
   const project: Project = {
-    ...blankProject("My Platform Zero"), brief: "The railway station where every sound is an actor.", genre: show.genre, lighting: show.lighting, performers, clips, assets,
+    ...blankProject("My Platform Zero"), environment: "station", brief: "The railway station where every sound is an actor.", genre: show.genre, lighting: show.lighting, performers, clips, assets,
   };
   project.markers = [{ id: "breakdown", at: transport.getCues().find((c) => c.act === "strike")?.at ?? 15, label: "The breakdown" }];
   if (!projectEnd(project)) throw new Error("There is nothing to save yet.");

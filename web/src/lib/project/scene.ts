@@ -3,12 +3,15 @@ import { ACTOR_IDS, GENRES } from "../types.ts";
 import { GENRE_LIGHTING } from "../director/plan.ts";
 import { clamp, blankProject, EMOTIONS, ENVIRONMENTS, newClip, X, Z, type Project } from "./schema.ts";
 import { detectLanguage, makePerformer } from "./cast.ts";
+import { guessSeconds } from "./guess.ts";
+import { dress, guessSet, imagine, mentionsStation, WorldDraftSchema } from "./world.ts";
 
 /** What Sarvam 105B may answer when asked for a scene. */
 export const ScenePlanSchema = z.object({
   title: z.string().trim().min(1).max(80),
-  /** Only three sets exist. Anywhere else is played symbolically in the theatre. */
-  environment: z.enum(ENVIRONMENTS).catch("theatre"),
+  /** Three sets have their own scenery. Anywhere else is "built" from `world`. */
+  environment: z.enum(ENVIRONMENTS).catch("built"),
+  world: WorldDraftSchema.nullish().catch(null),
   genre: z.enum(GENRES).catch("default"),
   performers: z
     .array(
@@ -39,10 +42,20 @@ export const ScenePlanSchema = z.object({
 });
 export type ScenePlan = z.infer<typeof ScenePlanSchema>;
 
-/** Rough spoken length until the real clip arrives. */
-export const guessSeconds = (text: string) => Math.max(1, Math.round((text.length / 13) * 10) / 10);
+export { guessSeconds };
+
+/** Makes sure a story gets its own place: the railway station is only for stories that happen at one. */
+export function settle(plan: ScenePlan, brief: string): ScenePlan {
+  if (plan.environment === "station" && !mentionsStation(brief)) plan = { ...plan, environment: "built" };
+  if (plan.environment !== "built") return { ...plan, world: null };
+  if (plan.world) return plan;
+  const words = [brief, plan.title, ...plan.performers.map((p) => `${p.name} ${p.object}`), ...plan.timeline.map((t) => t.text)].join("\n");
+  const set = guessSet(brief) ?? guessSet(words);
+  return { ...plan, ...(set ? dress(set, words) : imagine(words, plan.title)) };
+}
 
 export function planToProject(plan: ScenePlan, brief = ""): Project {
+  if (plan.environment === "built" && !plan.world) plan = settle(plan, brief);
   const performers = plan.performers.map((a, i) => makePerformer({ ...a, language: "hi-IN" }, i));
   const find = (name: string) =>
     performers.find((a) => a.name.toLowerCase() === name.toLowerCase()) ?? performers.find((a) => a.object.toLowerCase() === name.toLowerCase());
@@ -62,7 +75,7 @@ export function planToProject(plan: ScenePlan, brief = ""): Project {
     if (line) a.language = detectLanguage(line.text);
   }
   return {
-    ...blankProject(plan.title), brief, environment: plan.environment, genre: plan.genre, lighting: GENRE_LIGHTING[plan.genre], performers, clips,
+    ...blankProject(plan.title), brief, environment: plan.environment, world: plan.world ?? null, genre: plan.genre, lighting: GENRE_LIGHTING[plan.genre], performers, clips,
     log: brief ? [{ at: new Date().toISOString(), command: brief, summary: `Planned “${plan.title}”`, origin: "sarvam" }] : [],
   };
 }

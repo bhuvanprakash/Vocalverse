@@ -32,11 +32,15 @@ async function run<T>(store: Store, mode: IDBTransactionMode, work: (s: IDBObjec
   const db = await open();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(store, mode);
-    const req = work(tx.objectStore(store));
-    const fail = () => {
-      const quota = (tx.error ?? req.error)?.name === "QuotaExceededError";
-      reject(new Error(quota ? "Browser storage is full. Delete a project or export and remove old ones." : "Could not reach local storage."));
-    };
+    const say = (err?: { name: string } | null) =>
+      reject(new Error(err?.name === "QuotaExceededError" ? "Browser storage is full. Delete a project or export and remove old ones." : "Could not reach local storage."));
+    let req: IDBRequest<T>;
+    try {
+      req = work(tx.objectStore(store));
+    } catch (err) {
+      return say(err as DOMException);
+    }
+    const fail = () => say(tx.error ?? req.error);
     tx.oncomplete = () => resolve(req.result);
     tx.onerror = fail;
     tx.onabort = fail;
@@ -50,18 +54,21 @@ export const db = {
   remove: (store: Store, key: string) => run(store, "readwrite", (s) => s.delete(key)),
 };
 
-export async function listProjects(): Promise<Project[]> {
-  const raw = await db.all<unknown>("projects");
-  const out: Project[] = [];
-  for (const r of raw) {
+export interface Broken { id: string; name: string; why: string; raw: unknown }
+/** Damaged projects are listed with their reason, never hidden: the person can still export or delete them. */
+export async function readProjects(): Promise<{ projects: Project[]; broken: Broken[] }> {
+  const projects: Project[] = [];
+  const broken: Broken[] = [];
+  for (const raw of await db.all<{ id: string; name?: unknown }>("projects")) {
     try {
-      out.push(migrateProject(r));
+      projects.push(migrateProject(raw));
     } catch (err) {
-      console.warn("Skipped an unreadable project:", err instanceof Error ? err.message : err);
+      broken.push({ id: raw.id, name: String(raw.name ?? "Unnamed project").slice(0, 80), why: err instanceof Error ? err.message : "It could not be read.", raw });
     }
   }
-  return out.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  return { projects: projects.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)), broken };
 }
+export const listProjects = () => readProjects().then((r) => r.projects);
 
 export async function loadProject(id: string): Promise<Project | null> {
   const raw = await db.get<unknown>("projects", id);
@@ -73,6 +80,9 @@ export async function duplicateProject(p: Project): Promise<Project> {
   const now = new Date().toISOString();
   const copy = { ...p, id: newId("project"), name: `${p.name} copy`.slice(0, 80), createdAt: now, updatedAt: now };
   await db.put("projects", copy);
+  // Without its own first version, "restore the original" would mean whatever was open last.
+  const first = (await snapshotsOf(p.id)).find((s) => s.label === "Original");
+  await takeSnapshot({ ...(first?.project ?? p), id: copy.id, name: copy.name }, "Original");
   return copy;
 }
 
@@ -92,8 +102,9 @@ export async function deleteProject(id: string): Promise<void> {
   const snaps = await db.all<Snapshot>("snapshots");
   for (const s of snaps) if (s.projectId === id) await db.remove("snapshots", s.id);
   const used = new Set<string>();
-  for (const p of await db.all<Project>("projects")) Object.keys(p.assets).forEach((a) => used.add(a));
-  for (const s of snaps) if (s.projectId !== id) Object.keys(s.project.assets).forEach((a) => used.add(a));
+  // Read loosely: a damaged project keeps its audio too.
+  for (const p of await db.all<Project>("projects")) Object.keys(p.assets ?? {}).forEach((a) => used.add(a));
+  for (const s of snaps) if (s.projectId !== id) Object.keys(s.project.assets ?? {}).forEach((a) => used.add(a));
   for (const e of await db.all<{ id: string }>("experiments")) used.add(e.id);
   const mine = new Set([gone, ...snaps.filter((s) => s.projectId === id).map((s) => s.project)].flatMap((p) => Object.keys(p?.assets ?? {})));
   for (const a of mine) if (!used.has(a)) await db.remove("audio", a);

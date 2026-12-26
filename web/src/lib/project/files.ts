@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { assetsInUse } from "./uses.ts";
 import { migrateProject, newId, type Project } from "./schema.ts";
 
 const stamp = (t: number) => {
@@ -77,10 +78,10 @@ export function fromBase64(text: string, type = "audio/wav"): Blob {
 
 const Portable = z.object({ format: z.literal("vocalverse-project"), project: z.unknown(), audio: z.record(z.string()) });
 
-/** One self-contained file: project plus every clip it uses. */
+/** One self-contained file: the project, every version and every take. */
 export async function packProject(p: Project, load: (assetId: string) => Promise<Blob | undefined>): Promise<Blob> {
   const audio: Record<string, string> = {};
-  for (const id of new Set(p.clips.flatMap((c) => c.assetId ?? []))) {
+  for (const id of assetsInUse(p)) {
     const blob = await load(id);
     if (blob) audio[id] = await toBase64(blob);
   }

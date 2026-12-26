@@ -13,15 +13,15 @@ export function patchPerformer(p: Project, id: string, change: Partial<Performer
   const stretch = change.rate ? before.rate / change.rate : 1;
   const revoice =
     (change.voice && JSON.stringify(change.voice) !== JSON.stringify(before.voice)) ||
-    (change.emotion && change.emotion !== before.emotion) ||
     (change.language && change.language !== before.language);
+  const moved = Boolean(change.emotion && change.emotion !== before.emotion);
   return {
     ...p,
     performers: p.performers.map((a) => (a.id === id ? { ...a, ...change } : a)),
     clips: p.clips.map((c) =>
       c.performerId !== id
         ? c
-        : { ...c, duration: c.loop ? c.duration : Math.max(0.05, c.duration * stretch), stale: c.stale || Boolean(revoice && c.assetId) }
+        : { ...c, duration: c.loop ? c.duration : Math.max(0.05, c.duration * stretch), stale: c.stale || Boolean((revoice || (moved && !c.emotion)) && c.assetId) }
     ),
   };
 }
@@ -67,7 +67,7 @@ export function splitClip(p: Project, id: string, at: number): Project {
   if (!c || at <= c.start + 0.05 || at >= c.start + c.duration - 0.05) return p;
   const left = at - c.start;
   const right: Clip = {
-    ...c, id: newId("clip"), start: at, duration: c.duration - left, fadeIn: 0.005,
+    ...c, id: newId("clip"), performanceId: c.performanceId ?? c.id, start: at, duration: c.duration - left, fadeIn: 0.005,
     offset: c.loop ? c.offset : c.offset + left * speed(p, c),
   };
   return { ...p, clips: p.clips.flatMap((k) => (k.id === id ? [{ ...c, duration: left, fadeOut: 0.005 }, right] : [k])) };
@@ -76,7 +76,7 @@ export function splitClip(p: Project, id: string, at: number): Project {
 export function duplicateClip(p: Project, id: string): Project {
   const c = p.clips.find((k) => k.id === id);
   if (!c) return p;
-  return { ...p, clips: [...p.clips, { ...c, id: newId("clip"), start: Math.min(MAX_SECONDS, c.start + c.duration) }] };
+  return { ...p, clips: [...p.clips, { ...c, id: newId("clip"), performanceId: c.performanceId ?? c.id, locked: false, start: Math.min(MAX_SECONDS, c.start + c.duration) }] };
 }
 
 export const deleteClip = (p: Project, id: string): Project => ({ ...p, clips: p.clips.filter((c) => c.id !== id) });
@@ -93,6 +93,7 @@ export const removePerformer = (p: Project, id: string): Project => ({
   ...p,
   performers: p.performers.filter((a) => a.id !== id),
   clips: p.clips.filter((c) => c.performerId !== id),
+  automation: p.automation.filter((l) => l.performerId !== id),
 });
 
 /** Push later lines back so nobody talks over anybody, keeping every pause that was already there. */

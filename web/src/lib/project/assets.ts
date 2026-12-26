@@ -63,13 +63,13 @@ export function peaks(id: string, n = 400): Float32Array | null {
   return out;
 }
 
-export async function addAsset(blob: Blob, meta: Omit<Asset, "id" | "duration" | "createdAt">, id = newId("audio")) {
+export async function addAsset(blob: Blob, meta: Omit<Asset, "id" | "duration" | "createdAt" | "settings" | "requestId"> & Partial<Pick<Asset, "settings" | "requestId">>, id = newId("audio")) {
   const buf = await decode(blob).catch(() => {
     throw new Error("That audio could not be decoded.");
   });
   await db.put("audio", blob, id);
   buffers.set(id, buf);
-  const asset: Asset = { ...meta, id, duration: buf.duration, createdAt: new Date().toISOString() };
+  const asset: Asset = { settings: null, requestId: null, ...meta, id, duration: buf.duration, createdAt: new Date().toISOString() };
   return { asset, voiced: voicedRange(buf.getChannelData(0), buf.sampleRate) };
 }
 
@@ -81,6 +81,8 @@ export interface Spoken {
   latencyMs: number;
   cached: boolean;
   retries: number;
+  /** Exactly what was asked for, to keep with the recording. */
+  settings: NonNullable<Asset["settings"]>;
 }
 
 export async function requestSpeech(
@@ -95,30 +97,53 @@ export async function requestSpeech(
   });
   const json = (await res.json().catch(() => ({}))) as Partial<Spoken> & { audioBase64?: string; error?: string };
   if (!res.ok || !json.audioBase64) throw new Error(json.error ?? `Speech failed (HTTP ${res.status}).`);
+  const { speaker: _, ...settings } = body.voice;
   return {
-    blob: fromBase64(json.audioBase64), requestId: json.requestId ?? null, model: json.model ?? "", speaker: json.speaker ?? body.voice.speaker,
+    settings, blob: fromBase64(json.audioBase64), requestId: json.requestId ?? null, model: json.model ?? "", speaker: json.speaker ?? body.voice.speaker,
     latencyMs: json.latencyMs ?? 0, cached: Boolean(json.cached), retries: json.retries ?? 0,
   };
+}
+
+/** Average level and peak of the voiced part, for loudness matching. */
+export function levelOf(buffer: AudioBuffer, from = 0, seconds = buffer.duration): { rms: number; peak: number } {
+  const data = buffer.getChannelData(0);
+  const a = Math.floor(from * buffer.sampleRate);
+  const b = Math.min(data.length, Math.ceil((from + seconds) * buffer.sampleRate));
+  let sum = 0;
+  let peak = 0;
+  for (let i = a; i < b; i += 1) {
+    sum += data[i] * data[i];
+    peak = Math.max(peak, Math.abs(data[i]));
+  }
+  return { rms: Math.sqrt(sum / Math.max(1, b - a)), peak };
 }
 
 let previewStop: (() => void) | null = null;
 export const stopPreview = () => previewStop?.();
 
 /** Plays one stored clip on the shared audio context, optionally through an effect. */
-export async function previewBuffer(buffer: AudioBuffer, connect?: (ctx: BaseAudioContext, input: AudioNode, out: AudioNode) => () => void): Promise<void> {
+export async function previewBuffer(
+  buffer: AudioBuffer,
+  connect?: (ctx: BaseAudioContext, input: AudioNode, out: AudioNode) => () => void,
+  o: { gain?: number; from?: number; seconds?: number; loop?: boolean; onStart?: (clock: () => number) => void } = {}
+): Promise<void> {
   previewStop?.();
   if (!(await vocalEngine.unlock()) || !vocalEngine.output) throw new Error("Sound is blocked. Click the page and try again.");
   const out = vocalEngine.output;
   const src = out.context.createBufferSource();
   src.buffer = buffer;
-  const undo = connect?.(out.context, src, out);
-  if (!connect) src.connect(out);
+  const level = out.context.createGain();
+  level.gain.value = o.gain ?? 1;
+  level.connect(out);
+  const undo = connect?.(out.context, src, level);
+  if (!connect) src.connect(level);
   await new Promise<void>((resolve) => {
     let done = false;
     const finish = () => {
       if (done) return;
       done = true;
       src.disconnect();
+      level.disconnect();
       undo?.();
       previewStop = null;
       resolve();
@@ -128,6 +153,12 @@ export async function previewBuffer(buffer: AudioBuffer, connect?: (ctx: BaseAud
       finish();
     };
     src.onended = finish;
-    src.start();
+    const from = o.from ?? 0;
+    const seconds = o.seconds ?? buffer.duration - from;
+    if (o.loop) Object.assign(src, { loop: true, loopStart: from, loopEnd: from + seconds });
+    const t0 = out.context.currentTime;
+    if (o.loop) src.start(0, from);
+    else src.start(0, from, o.seconds);
+    o.onStart?.(() => from + (o.loop ? (out.context.currentTime - t0) % seconds : Math.min(seconds, out.context.currentTime - t0)));
   });
 }
