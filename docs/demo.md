@@ -26,4 +26,23 @@ Before you start: live voices on, headphones or good speakers, Platform Zero pla
 | 2:40 | `/lab`, blind challenge, let a judge guess | "Can you recognize a world made entirely of voices?" |
 | 2:55 | Beta report | Every number comes from a real call or a real answer. |
 
+## 90 seconds: The Night Shift
+
+Set up once: `/studio`, **Open an example**, **Open demo** beside *Platform Zero: The Night Shift*, then **Voice 10 lines**. That uses 10 Bulbul requests. Open the *Terrified* tab and voice it too. After that, everything below plays from this browser. Say so: these recordings were made earlier, and the retake at 0:52 is live.
+
+| Time | Do | Say or show |
+| --- | --- | --- |
+| 0:00 | Play *Platform Zero* from the black screen | "Everything you are about to hear is a voice." |
+| 0:12 | **Skip to the breakdown** | The train goes on strike. |
+| 0:22 | **Reveal the cast** | Every sound is somebody. |
+| 0:30 | The Night Shift in Studio, type *Make everyone terrified except the pigeon* | "He thinks this is his big break." |
+| 0:42 | Press **S** on Pintu, play | The pigeon alone. |
+| 0:52 | Select his line, **Retake**, **A**, **B**, **Accept take** | Same line, new performance. The old one is kept. |
+| 1:05 | Type *When the train arrives, stop the rain* | A cause and its effect, on the timeline. |
+| 1:12 | **Export**, **Director's reel** | The scene as a video file, checked after recording. |
+| 1:18 | `/lab`, **Voice DNA**, then **Foley Lab** | Real voices, measured. And where a voice stops being a train: show one attempt you rated low. |
+| 1:27 | End on the reel's last card | "Every sound has a character. Every character has a voice." |
+
+The reel records in real time, so start one before you go on stage and show the finished file.
+
 If the network fails: the offline director still handles the horror command, and voiced projects play without a connection.

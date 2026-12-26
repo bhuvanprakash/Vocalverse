@@ -21,3 +21,32 @@ Only things that were observed. No listening test or batch of auditions has been
 ## How to fill in the rest
 
 Open `/lab`, run experiments, listen and rate them, take the blind test, then export the report. It separates model issues from issues in our own audio processing. For the scripted cast, use `tools/audition.py` as described in the README.
+
+## Listening results, 26 December 2026
+
+One listener, bulbul:v4-flash, one recording per line. Enough to choose clips with, too little to generalise from.
+
+| What was performed | Kept |
+| --- | --- |
+| Spoken lines | 15 of 18 |
+| Sounds performed by a voice | 2 of 13 |
+
+Spelling test: eight sounds, three spellings each, `ashok_hi_character` at default settings.
+
+- Average 1.8 of 5. Nothing scored above 3.
+- The 3s were sustained sounds: pressure cooker (both Hindi spellings), door creak, mosquito, and one drawn-out thunder. Every spelling of the train and the autorickshaw, which are fast repeats, scored 1.
+- Hindi spellings averaged 1.9 over 16, English spellings 1.5 over 8. A small difference on few clips.
+- Usual complaint: it sounds like a person saying the word, not the object.
+
+Some of the "lagging" complaints may be our own settings. The wind's two rejected lines run at pace 0.7 and are English text in a Hindi voice. The tired train lines run at about 5 characters a second against 8.5 for the train line that was liked. Redo those faster before blaming the model.
+
+We then recorded those four lines once more at a faster pace. Lengths, first and second recording:
+
+| Line | Pace | Length |
+|---|---|---|
+| Wind, "Wait. You didn't think..." | 0.7 to 1 | 5.48 s to 4.24 s |
+| Wind, "Let me show you..." | 0.7 to 1 | 4.45 s to 3.52 s |
+| Train, "बस। आज से मैं..." | 0.71 to 0.95 | 7.05 s to 4.03 s |
+| Train, "मैं एक आवाज़ हूँ, मीरा..." | 0.71 to 0.95 | 7.72 s to 7.64 s |
+
+The last line hardly changed, and the extra time is slow speech, not silence. This is one recording per setting, and the train lines also changed pitch, loudness and temperature, so it is a question for Sarvam, not proof of a pace bug. The same listener then kept all four new recordings, and the one line not judged before, so all 19 spoken lines are now kept.

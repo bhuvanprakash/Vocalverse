@@ -18,6 +18,22 @@ Last checked 26 December 2026.
 - [x] No-WebGL and reduced-motion fallbacks, phone layout
 - [x] Live check of Bulbul, 105B, Prism, Saaras and Mayura
 
+## Iteration 3: Director's Cut
+
+Tested with a mock voice and, where noted in [final-validation-v3.md](final-validation-v3.md), not yet with live Sarvam.
+
+- [x] Audit first, P0 and P1 fixed ([product-audit-v3.md](product-audit-v3.md))
+- [x] Retakes: history, A/B with matched loudness, three timing choices, restore
+- [x] Versions of a scene: eight presets, your own idea, language versions, side by side, borrow one performance
+- [x] Character notes and locks that directions respect
+- [x] Script to scene: plain text, dialogue, Markdown, JSON
+- [x] Voice DNA, Foley Lab, problem labels, audio inspector, feedback reports
+- [x] Casting by description
+- [x] Timeline edits in words, with questions and previews
+- [x] Events and automation curves, the same live and exported
+- [x] Director's reel: video, sound, subtitles, recipe
+- [x] The Night Shift example, without recordings
+
 ## Needs a person
 
 - [ ] Listen to the auditions and approve recordings (uses Sarvam credits)
@@ -28,4 +44,4 @@ Last checked 26 December 2026.
 
 ## Not planned for the hackathon
 
-- [ ] Video export
+- [ ] Accounts, sharing a Studio project by link, working together

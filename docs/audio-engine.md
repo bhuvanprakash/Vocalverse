@@ -19,6 +19,7 @@ clip -> fades and gain -> performer effect -> 3D position -> volume, mute, solo 
 | Density | Above 1, extra copies of a loop are layered. Below 1, silence is added between repeats |
 | Emotion | Asks Bulbul for a new take with different pace, pitch, loudness and temperature |
 | Dark, hall, radio, robot | Low-pass, echoes, band-pass, ring modulation |
+| Curves | Volume, position, distance, speed, reverb, filter and density over time. Each is calculated the same way for playback and export |
 | Ducking | Background loops drop while someone audible is speaking |
 
 ## Timing
