@@ -205,12 +205,14 @@
     {
       "actor": "wind",
       "text": "Wait. You didn't think those sounds were real, did you?",
+      "pace": 1,
       "hi": "रुको। तुम्हें लगा ये आवाज़ें असली थीं?",
       "pause": 2.4
     },
     {
       "actor": "wind",
       "text": "Let me show you who's actually running this place.",
+      "pace": 1,
       "hi": "चलो, दिखाती हूँ यह जगह असल में कौन चलाता है।",
       "pause": 1.2
     }

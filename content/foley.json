@@ -1,0 +1,1161 @@
+[
+ {
+  "id": "train",
+  "name": "Steam train",
+  "category": "Transport",
+  "scripts": [
+   {
+    "text": "छुक छुक, छुक छुक, छुक छुक!",
+    "language": "hi-IN"
+   },
+   {
+    "text": "chhuk-a-chhuk-a, chhuk-a-chhuk-a",
+    "language": "en-IN"
+   },
+   {
+    "text": "धक धक, धक धक, कूऊऊ!",
+    "language": "hi-IN"
+   }
+  ]
+ },
+ {
+  "id": "train-horn",
+  "name": "Train horn",
+  "category": "Transport",
+  "scripts": [
+   {
+    "text": "पोंऽऽऽ! पोंऽऽऽ!",
+    "language": "hi-IN"
+   },
+   {
+    "text": "पूऊऊऊ!",
+    "language": "hi-IN"
+   },
+   {
+    "text": "Paaaaaamp! Paaaamp!",
+    "language": "en-IN"
+   }
+  ]
+ },
+ {
+  "id": "rail-brake",
+  "name": "Train braking",
+  "category": "Transport",
+  "scripts": [
+   {
+    "text": "चींऽऽऽ... ईईई... धम्म।",
+    "language": "hi-IN"
+   },
+   {
+    "text": "स्स्स्स... चर्रर्र।",
+    "language": "hi-IN"
+   },
+   {
+    "text": "Skreeee... tsshhh.",
+    "language": "en-IN"
+   }
+  ]
+ },
+ {
+  "id": "auto",
+  "name": "Autorickshaw",
+  "category": "Transport",
+  "scripts": [
+   {
+    "text": "टुक टुक टुक टुक टुक।",
+    "language": "hi-IN"
+   },
+   {
+    "text": "फट फट फट फट फट!",
+    "language": "hi-IN"
+   },
+   {
+    "text": "Tuk-tuk-tuk-tuk, prrrrr.",
+    "language": "en-IN"
+   }
+  ]
+ },
+ {
+  "id": "scooter",
+  "name": "Scooter starting",
+  "category": "Transport",
+  "scripts": [
+   {
+    "text": "खर्र... खर्र... भूँऽऽ।",
+    "language": "hi-IN"
+   },
+   {
+    "text": "ट्रर्र... ट्रर्र... वूँऽऽ।",
+    "language": "hi-IN"
+   },
+   {
+    "text": "Kick... brrr, brrr, vroom.",
+    "language": "en-IN"
+   }
+  ]
+ },
+ {
+  "id": "bus-horn",
+  "name": "Bus horn",
+  "category": "Transport",
+  "scripts": [
+   {
+    "text": "पीं पीं! पोंऽऽ!",
+    "language": "hi-IN"
+   },
+   {
+    "text": "पैं पैं पैं!",
+    "language": "hi-IN"
+   },
+   {
+    "text": "Beep beep! Honk!",
+    "language": "en-IN"
+   }
+  ]
+ },
+ {
+  "id": "bicycle-bell",
+  "name": "Bicycle bell",
+  "category": "Transport",
+  "scripts": [
+   {
+    "text": "ट्रिंग ट्रिंग!",
+    "language": "hi-IN"
+   },
+   {
+    "text": "टिन टिन, टिन टिन।",
+    "language": "hi-IN"
+   },
+   {
+    "text": "Tring-tring! Tring!",
+    "language": "en-IN"
+   }
+  ]
+ },
+ {
+  "id": "helicopter",
+  "name": "Helicopter",
+  "category": "Transport",
+  "scripts": [
+   {
+    "text": "फड़ फड़ फड़ फड़ फड़ फड़।",
+    "language": "hi-IN"
+   },
+   {
+    "text": "थप थप थप थप थप थप।",
+    "language": "hi-IN"
+   },
+   {
+    "text": "Whup-whup-whup-whup-whup.",
+    "language": "en-IN"
+   }
+  ]
+ },
+ {
+  "id": "light-rain",
+  "name": "Light rain",
+  "category": "Weather",
+  "scripts": [
+   {
+    "text": "टिप टिप, टप टप, टिप टिप।",
+    "language": "hi-IN"
+   },
+   {
+    "text": "टिप... टप... टिप... टप...",
+    "language": "hi-IN"
+   },
+   {
+    "text": "Pitter-patter, pitter-patter.",
+    "language": "en-IN"
+   }
+  ]
+ },
+ {
+  "id": "heavy-rain",
+  "name": "Heavy rain",
+  "category": "Weather",
+  "scripts": [
+   {
+    "text": "झम झम झम झम झम झम!",
+    "language": "hi-IN"
+   },
+   {
+    "text": "झर झर झर झर, छप छप।",
+    "language": "hi-IN"
+   },
+   {
+    "text": "Shhhhhhh, shhhhhhhh.",
+    "language": "en-IN"
+   }
+  ]
+ },
+ {
+  "id": "thunder",
+  "name": "Thunder",
+  "category": "Weather",
+  "scripts": [
+   {
+    "text": "गड़ गड़ गड़... धड़ाम!",
+    "language": "hi-IN"
+   },
+   {
+    "text": "घरररर... कड़ड़ड़!",
+    "language": "hi-IN"
+   },
+   {
+    "text": "Krrr-boom... rrrumble.",
+    "language": "en-IN"
+   }
+  ]
+ },
+ {
+  "id": "wind",
+  "name": "Wind",
+  "category": "Weather",
+  "scripts": [
+   {
+    "text": "हूऊऊऊ... शूऊऊऊ...",
+    "language": "hi-IN"
+   },
+   {
+    "text": "सायँ सायँ, सायँ सायँ।",
+    "language": "hi-IN"
+   },
+   {
+    "text": "Whoooosh... hoooooo.",
+    "language": "en-IN"
+   }
+  ]
+ },
+ {
+  "id": "lightning",
+  "name": "Lightning crack",
+  "category": "Weather",
+  "scripts": [
+   {
+    "text": "कड़ाक!",
+    "language": "hi-IN"
+   },
+   {
+    "text": "चटाक! कड़ड़!",
+    "language": "hi-IN"
+   },
+   {
+    "text": "Krak-tss!",
+    "language": "en-IN"
+   }
+  ]
+ },
+ {
+  "id": "hail",
+  "name": "Hail on a tin roof",
+  "category": "Weather",
+  "scripts": [
+   {
+    "text": "ठक ठक ठक, ठका ठक!",
+    "language": "hi-IN"
+   },
+   {
+    "text": "तड़ तड़ तड़ तड़!",
+    "language": "hi-IN"
+   },
+   {
+    "text": "Tak-tak-tak-a-tak!",
+    "language": "en-IN"
+   }
+  ]
+ },
+ {
+  "id": "puddle",
+  "name": "Step in a puddle",
+  "category": "Weather",
+  "scripts": [
+   {
+    "text": "छपाक!",
+    "language": "hi-IN"
+   },
+   {
+    "text": "छप छप, छपाक।",
+    "language": "hi-IN"
+   },
+   {
+    "text": "Splosh! Splash.",
+    "language": "en-IN"
+   }
+  ]
+ },
+ {
+  "id": "leaves",
+  "name": "Dry leaves",
+  "category": "Weather",
+  "scripts": [
+   {
+    "text": "खड़ खड़, सर सर।",
+    "language": "hi-IN"
+   },
+   {
+    "text": "सरसराहट... सर सर सर।",
+    "language": "hi-IN"
+   },
+   {
+    "text": "Crrsh, crrsh, shhhk.",
+    "language": "en-IN"
+   }
+  ]
+ },
+ {
+  "id": "pressure-cooker",
+  "name": "Pressure cooker",
+  "category": "Household",
+  "scripts": [
+   {
+    "text": "स्स्स्स... सीईईई!",
+    "language": "hi-IN"
+   },
+   {
+    "text": "छू छू छू... सीऽऽऽ!",
+    "language": "hi-IN"
+   },
+   {
+    "text": "Tsss-tsss-tsss... wheeee!",
+    "language": "en-IN"
+   }
+  ]
+ },
+ {
+  "id": "door-creak",
+  "name": "Creaking door",
+  "category": "Household",
+  "scripts": [
+   {
+    "text": "चर्रर्र... चींऽऽ।",
+    "language": "hi-IN"
+   },
+   {
+    "text": "कीईईई... च।",
+    "language": "hi-IN"
+   },
+   {
+    "text": "Creeeeak.",
+    "language": "en-IN"
+   }
+  ]
+ },
+ {
+  "id": "door-knock",
+  "name": "Knock on a door",
+  "category": "Household",
+  "scripts": [
+   {
+    "text": "ठक ठक ठक।",
+    "language": "hi-IN"
+   },
+   {
+    "text": "खट खट! खट खट!",
+    "language": "hi-IN"
+   },
+   {
+    "text": "Knock knock knock.",
+    "language": "en-IN"
+   }
+  ]
+ },
+ {
+  "id": "doorbell",
+  "name": "Doorbell",
+  "category": "Household",
+  "scripts": [
+   {
+    "text": "डिंग डोंग!",
+    "language": "hi-IN"
+   },
+   {
+    "text": "टिंग टोंग!",
+    "language": "hi-IN"
+   },
+   {
+    "text": "Ding-dong!",
+    "language": "en-IN"
+   }
+  ]
+ },
+ {
+  "id": "tap",
+  "name": "Dripping tap",
+  "category": "Household",
+  "scripts": [
+   {
+    "text": "टप... टप... टप...",
+    "language": "hi-IN"
+   },
+   {
+    "text": "टुप... टुप... टुप...",
+    "language": "hi-IN"
+   },
+   {
+    "text": "Plip... plop... plip.",
+    "language": "en-IN"
+   }
+  ]
+ },
+ {
+  "id": "tadka",
+  "name": "Tadka in hot oil",
+  "category": "Household",
+  "scripts": [
+   {
+    "text": "छनऽऽ! छन छन, चटर पटर।",
+    "language": "hi-IN"
+   },
+   {
+    "text": "छ्स्स्स... चट चट।",
+    "language": "hi-IN"
+   },
+   {
+    "text": "Tssshhhh, pop-pop, crackle.",
+    "language": "en-IN"
+   }
+  ]
+ },
+ {
+  "id": "steel-plate",
+  "name": "Dropped steel plate",
+  "category": "Household",
+  "scripts": [
+   {
+    "text": "टन्न! टन टन टन टनटनटन।",
+    "language": "hi-IN"
+   },
+   {
+    "text": "झनाक! झन झन।",
+    "language": "hi-IN"
+   },
+   {
+    "text": "Clang! Wah-wah-wah-wah.",
+    "language": "en-IN"
+   }
+  ]
+ },
+ {
+  "id": "clock",
+  "name": "Wall clock",
+  "category": "Household",
+  "scripts": [
+   {
+    "text": "टिक टॉक, टिक टॉक।",
+    "language": "hi-IN"
+   },
+   {
+    "text": "टिक... टिक... टिक...",
+    "language": "hi-IN"
+   },
+   {
+    "text": "Tick-tock, tick-tock.",
+    "language": "en-IN"
+   }
+  ]
+ },
+ {
+  "id": "pigeon",
+  "name": "Pigeon",
+  "category": "Animals",
+  "scripts": [
+   {
+    "text": "गुटर गूँ, गुटर गूँ।",
+    "language": "hi-IN"
+   },
+   {
+    "text": "गूँऽऽ... गुटर।",
+    "language": "hi-IN"
+   },
+   {
+    "text": "Coo-coo-roo.",
+    "language": "en-IN"
+   }
+  ]
+ },
+ {
+  "id": "dog",
+  "name": "Dog",
+  "category": "Animals",
+  "scripts": [
+   {
+    "text": "भौं भौं! भौं!",
+    "language": "hi-IN"
+   },
+   {
+    "text": "वूफ! वूफ! गर्रर्र...",
+    "language": "hi-IN"
+   },
+   {
+    "text": "Woof! Woof! Grrr.",
+    "language": "en-IN"
+   }
+  ]
+ },
+ {
+  "id": "cat",
+  "name": "Cat",
+  "category": "Animals",
+  "scripts": [
+   {
+    "text": "म्याऊँ... म्याऊँऽऽ।",
+    "language": "hi-IN"
+   },
+   {
+    "text": "मिआऊँ? घर्र घर्र।",
+    "language": "hi-IN"
+   },
+   {
+    "text": "Meow... prrrr.",
+    "language": "en-IN"
+   }
+  ]
+ },
+ {
+  "id": "crow",
+  "name": "Crow",
+  "category": "Animals",
+  "scripts": [
+   {
+    "text": "काँव काँव! काँव!",
+    "language": "hi-IN"
+   },
+   {
+    "text": "क्राँ! क्राँ!",
+    "language": "hi-IN"
+   },
+   {
+    "text": "Caw! Caw! Caw!",
+    "language": "en-IN"
+   }
+  ]
+ },
+ {
+  "id": "frog",
+  "name": "Frog",
+  "category": "Animals",
+  "scripts": [
+   {
+    "text": "टर्र टर्र, टर्र टर्र।",
+    "language": "hi-IN"
+   },
+   {
+    "text": "टर्रर्र... टर।",
+    "language": "hi-IN"
+   },
+   {
+    "text": "Ribbit. Ribbit.",
+    "language": "en-IN"
+   }
+  ]
+ },
+ {
+  "id": "mosquito",
+  "name": "Mosquito",
+  "category": "Animals",
+  "scripts": [
+   {
+    "text": "भिनऽऽऽ... भिनभिन।",
+    "language": "hi-IN"
+   },
+   {
+    "text": "ईंऽऽऽऽ...",
+    "language": "hi-IN"
+   },
+   {
+    "text": "Eeeeeeeeee... zzzz.",
+    "language": "en-IN"
+   }
+  ]
+ },
+ {
+  "id": "cow",
+  "name": "Cow",
+  "category": "Animals",
+  "scripts": [
+   {
+    "text": "म्माँऽऽऽ!",
+    "language": "hi-IN"
+   },
+   {
+    "text": "अम्बाऽऽ!",
+    "language": "hi-IN"
+   },
+   {
+    "text": "Moooooo.",
+    "language": "en-IN"
+   }
+  ]
+ },
+ {
+  "id": "cricket",
+  "name": "Cricket at night",
+  "category": "Animals",
+  "scripts": [
+   {
+    "text": "झीं झीं झीं झीं।",
+    "language": "hi-IN"
+   },
+   {
+    "text": "किर्र किर्र किर्र।",
+    "language": "hi-IN"
+   },
+   {
+    "text": "Chirp-chirp, chirp-chirp.",
+    "language": "en-IN"
+   }
+  ]
+ },
+ {
+  "id": "footsteps",
+  "name": "Footsteps",
+  "category": "Human environment",
+  "scripts": [
+   {
+    "text": "ठप ठप ठप ठप।",
+    "language": "hi-IN"
+   },
+   {
+    "text": "खट... खट... खट... खट...",
+    "language": "hi-IN"
+   },
+   {
+    "text": "Tap, tap, tap, tap.",
+    "language": "en-IN"
+   }
+  ]
+ },
+ {
+  "id": "applause",
+  "name": "Applause",
+  "category": "Human environment",
+  "scripts": [
+   {
+    "text": "तड़ तड़ तड़ तड़ तड़!",
+    "language": "hi-IN"
+   },
+   {
+    "text": "तालियाँ... थप थप थप थप!",
+    "language": "hi-IN"
+   },
+   {
+    "text": "Clap-clap-clap-clap-clap!",
+    "language": "en-IN"
+   }
+  ]
+ },
+ {
+  "id": "heartbeat",
+  "name": "Heartbeat",
+  "category": "Human environment",
+  "scripts": [
+   {
+    "text": "धक धक... धक धक...",
+    "language": "hi-IN"
+   },
+   {
+    "text": "लब डब... लब डब...",
+    "language": "hi-IN"
+   },
+   {
+    "text": "Lub-dub... lub-dub.",
+    "language": "en-IN"
+   }
+  ]
+ },
+ {
+  "id": "snore",
+  "name": "Snoring",
+  "category": "Human environment",
+  "scripts": [
+   {
+    "text": "खर्रर्र... फूऊऊ।",
+    "language": "hi-IN"
+   },
+   {
+    "text": "घर्रर्र... शूऊऊ।",
+    "language": "hi-IN"
+   },
+   {
+    "text": "Khrrrr... phewww.",
+    "language": "en-IN"
+   }
+  ]
+ },
+ {
+  "id": "ghungroo",
+  "name": "Ankle bells",
+  "category": "Human environment",
+  "scripts": [
+   {
+    "text": "छन छन, छन छन।",
+    "language": "hi-IN"
+   },
+   {
+    "text": "छम छम छम, छनाक!",
+    "language": "hi-IN"
+   },
+   {
+    "text": "Chham-chham, chhan-chhan.",
+    "language": "en-IN"
+   }
+  ]
+ },
+ {
+  "id": "whistle",
+  "name": "Referee's whistle",
+  "category": "Human environment",
+  "scripts": [
+   {
+    "text": "पिर्र्र्र! पीं!",
+    "language": "hi-IN"
+   },
+   {
+    "text": "सीटी... फुर्र्र्र!",
+    "language": "hi-IN"
+   },
+   {
+    "text": "Phweeeet!",
+    "language": "en-IN"
+   }
+  ]
+ },
+ {
+  "id": "temple-bell",
+  "name": "Temple bell",
+  "category": "Human environment",
+  "scripts": [
+   {
+    "text": "टनननन... टनननन...",
+    "language": "hi-IN"
+   },
+   {
+    "text": "घनननन... टन।",
+    "language": "hi-IN"
+   },
+   {
+    "text": "Dongggg... dongggg.",
+    "language": "en-IN"
+   }
+  ]
+ },
+ {
+  "id": "crowd",
+  "name": "Crowd murmur",
+  "category": "Human environment",
+  "scripts": [
+   {
+    "text": "हड़बड़ हड़बड़, खुसर फुसर।",
+    "language": "hi-IN"
+   },
+   {
+    "text": "बड़ बड़ बड़, फुस फुस।",
+    "language": "hi-IN"
+   },
+   {
+    "text": "Rhubarb, rhubarb, murmur, murmur.",
+    "language": "en-IN"
+   }
+  ]
+ },
+ {
+  "id": "sewing-machine",
+  "name": "Sewing machine",
+  "category": "Machinery",
+  "scripts": [
+   {
+    "text": "खट खट खट खट खट खट।",
+    "language": "hi-IN"
+   },
+   {
+    "text": "टक टक टक टकटकटक।",
+    "language": "hi-IN"
+   },
+   {
+    "text": "Tikka-tikka-tikka-tikka.",
+    "language": "en-IN"
+   }
+  ]
+ },
+ {
+  "id": "typewriter",
+  "name": "Typewriter",
+  "category": "Machinery",
+  "scripts": [
+   {
+    "text": "टक टक, टक टक टक, टिंग!",
+    "language": "hi-IN"
+   },
+   {
+    "text": "खट खटा खट, टिन।",
+    "language": "hi-IN"
+   },
+   {
+    "text": "Tak-tak-tak, ding!",
+    "language": "en-IN"
+   }
+  ]
+ },
+ {
+  "id": "ceiling-fan",
+  "name": "Old ceiling fan",
+  "category": "Machinery",
+  "scripts": [
+   {
+    "text": "घूँ... खट, घूँ... खट।",
+    "language": "hi-IN"
+   },
+   {
+    "text": "फर फर फर फर।",
+    "language": "hi-IN"
+   },
+   {
+    "text": "Whum-tik, whum-tik.",
+    "language": "en-IN"
+   }
+  ]
+ },
+ {
+  "id": "generator",
+  "name": "Diesel generator",
+  "category": "Machinery",
+  "scripts": [
+   {
+    "text": "धड़ धड़ धड़ धड़ धड़।",
+    "language": "hi-IN"
+   },
+   {
+    "text": "भट भट भट भट भट।",
+    "language": "hi-IN"
+   },
+   {
+    "text": "Dug-dug-dug-dug-dug.",
+    "language": "en-IN"
+   }
+  ]
+ },
+ {
+  "id": "drill",
+  "name": "Drill",
+  "category": "Machinery",
+  "scripts": [
+   {
+    "text": "घर्रर्रर्रर्र!",
+    "language": "hi-IN"
+   },
+   {
+    "text": "झ्र्र्र्र... ट्र्र्र्र!",
+    "language": "hi-IN"
+   },
+   {
+    "text": "Vrrrrrrrr! Drrrrr!",
+    "language": "en-IN"
+   }
+  ]
+ },
+ {
+  "id": "hammer",
+  "name": "Hammer on iron",
+  "category": "Machinery",
+  "scripts": [
+   {
+    "text": "टन! टन! टन!",
+    "language": "hi-IN"
+   },
+   {
+    "text": "ठाक! ठाक! ठाक!",
+    "language": "hi-IN"
+   },
+   {
+    "text": "Clang! Clang! Clang!",
+    "language": "en-IN"
+   }
+  ]
+ },
+ {
+  "id": "mixer",
+  "name": "Kitchen mixer",
+  "category": "Machinery",
+  "scripts": [
+   {
+    "text": "घूँऽऽऽ... घर्रर्र... घूँऽऽ।",
+    "language": "hi-IN"
+   },
+   {
+    "text": "भ्र्र्र्र्र... चर्र।",
+    "language": "hi-IN"
+   },
+   {
+    "text": "Whirrrr... grrrrr... whirrr.",
+    "language": "en-IN"
+   }
+  ]
+ },
+ {
+  "id": "printer",
+  "name": "Dot-matrix printer",
+  "category": "Machinery",
+  "scripts": [
+   {
+    "text": "चीं चर्र, चीं चर्र, चीं चर्र।",
+    "language": "hi-IN"
+   },
+   {
+    "text": "ज़्ज़्ट... ज़्ज़्ट... टक।",
+    "language": "hi-IN"
+   },
+   {
+    "text": "Zzt-zzt-zzt, chk.",
+    "language": "en-IN"
+   }
+  ]
+ },
+ {
+  "id": "motorcycle",
+  "name": "Motorcycle",
+  "category": "Transport",
+  "scripts": [
+   {
+    "text": "ढग ढग ढग ढग, ढग ढग!",
+    "language": "hi-IN"
+   },
+   {
+    "text": "dug-dug-dug-dug, dug-dug-dug",
+    "language": "en-IN"
+   },
+   {
+    "text": "भड़ भड़ भड़, भड़्र्र्र!",
+    "language": "hi-IN"
+   }
+  ]
+ },
+ {
+  "id": "car-engine",
+  "name": "Car engine",
+  "category": "Transport",
+  "scripts": [
+   {
+    "text": "घुर्र, घुर्र, घुर्र, वूम!",
+    "language": "hi-IN"
+   },
+   {
+    "text": "vrr-vrr-vrr, vroom",
+    "language": "en-IN"
+   },
+   {
+    "text": "खर्र खर्र खर्र... घूँऊऊ।",
+    "language": "hi-IN"
+   }
+  ]
+ },
+ {
+  "id": "storm",
+  "name": "Heavy storm",
+  "category": "Weather",
+  "scripts": [
+   {
+    "text": "शूऊऊ! धड़ाम! शूऊऊ, गड़ गड़!",
+    "language": "hi-IN"
+   },
+   {
+    "text": "whoosh, kra-boom, whoosh",
+    "language": "en-IN"
+   },
+   {
+    "text": "साँय साँय, कड़ कड़ कड़, धड़ाम!",
+    "language": "hi-IN"
+   }
+  ]
+ },
+ {
+  "id": "alarm-clock",
+  "name": "Alarm clock",
+  "category": "Household",
+  "scripts": [
+   {
+    "text": "ट्रिंग ट्रिंग ट्रिंग ट्रिंग!",
+    "language": "hi-IN"
+   },
+   {
+    "text": "beep-beep-beep, beep-beep-beep",
+    "language": "en-IN"
+   },
+   {
+    "text": "टी टी टी टी, टी टी टी टी!",
+    "language": "hi-IN"
+   }
+  ]
+ },
+ {
+  "id": "telephone",
+  "name": "Telephone ring",
+  "category": "Household",
+  "scripts": [
+   {
+    "text": "ट्रिन ट्रिन... ट्रिन ट्रिन...",
+    "language": "hi-IN"
+   },
+   {
+    "text": "tring-tring... tring-tring...",
+    "language": "en-IN"
+   },
+   {
+    "text": "टर्र्र टर्र्र... टर्र्र टर्र्र...",
+    "language": "hi-IN"
+   }
+  ]
+ },
+ {
+  "id": "keyboard",
+  "name": "Keyboard typing",
+  "category": "Household",
+  "scripts": [
+   {
+    "text": "टक टक टकटक, टक टकटक, टक।",
+    "language": "hi-IN"
+   },
+   {
+    "text": "tak-tak, taka-tak, tak, taka-taka",
+    "language": "en-IN"
+   },
+   {
+    "text": "खट खट खटखट, खट, ठक!",
+    "language": "hi-IN"
+   }
+  ]
+ },
+ {
+  "id": "market",
+  "name": "Market conversation",
+  "category": "Human environment",
+  "scripts": [
+   {
+    "text": "आलू ले लो, प्याज़ ले लो! कितने का दिया भैया?",
+    "language": "hi-IN"
+   },
+   {
+    "text": "Fresh tomatoes! How much? Too much, brother!",
+    "language": "en-IN"
+   },
+   {
+    "text": "बीस का आधा किलो, बीस का आधा किलो!",
+    "language": "hi-IN"
+   }
+  ]
+ },
+ {
+  "id": "distant-shout",
+  "name": "Distant shouting",
+  "category": "Human environment",
+  "scripts": [
+   {
+    "text": "ओऊऊ... अरे ओऊऊ भाईईई...",
+    "language": "hi-IN"
+   },
+   {
+    "text": "Heyyy... over heeere...",
+    "language": "en-IN"
+   },
+   {
+    "text": "सुनोऊऊ... कोई हैऽऽऽ...",
+    "language": "hi-IN"
+   }
+  ]
+ },
+ {
+  "id": "whisper",
+  "name": "Whispering",
+  "category": "Human environment",
+  "scripts": [
+   {
+    "text": "श्श्श... सुनो... धीरे बोलो...",
+    "language": "hi-IN"
+   },
+   {
+    "text": "psst... shh... listen...",
+    "language": "en-IN"
+   },
+   {
+    "text": "फुस फुस... किसी को मत बताना...",
+    "language": "hi-IN"
+   }
+  ]
+ },
+ {
+  "id": "robot-arm",
+  "name": "Robotic movement",
+  "category": "Machinery",
+  "scripts": [
+   {
+    "text": "ज़ीप... ज़ूऊप... क्लिक।",
+    "language": "hi-IN"
+   },
+   {
+    "text": "bzzt, zeeep, zoop, click",
+    "language": "en-IN"
+   },
+   {
+    "text": "वीऊ... वीऊ... टिक।",
+    "language": "hi-IN"
+   }
+  ]
+ },
+ {
+  "id": "gears",
+  "name": "Mechanical gears",
+  "category": "Machinery",
+  "scripts": [
+   {
+    "text": "कट कट कट, घिर्र, कट कट कट।",
+    "language": "hi-IN"
+   },
+   {
+    "text": "clack-clack-clack, grrr, clack",
+    "language": "en-IN"
+   },
+   {
+    "text": "खट खट घर्र, खट खट घर्र।",
+    "language": "hi-IN"
+   }
+  ]
+ },
+ {
+  "id": "electric-buzz",
+  "name": "Electrical buzzing",
+  "category": "Machinery",
+  "scripts": [
+   {
+    "text": "ज़्ज़्ज़्ज़... ज़्ज़्ज़्ज़...",
+    "language": "hi-IN"
+   },
+   {
+    "text": "bzzzzzz... bzz-bzz... bzzzzzz",
+    "language": "en-IN"
+   },
+   {
+    "text": "झ्झ्झ... चट! झ्झ्झ...",
+    "language": "hi-IN"
+   }
+  ]
+ },
+ {
+  "id": "elevator",
+  "name": "Elevator",
+  "category": "Machinery",
+  "scripts": [
+   {
+    "text": "हूँऊऊऊ... टिंग! शूऊऊ।",
+    "language": "hi-IN"
+   },
+   {
+    "text": "hmmmmm... ding! shhhk",
+    "language": "en-IN"
+   },
+   {
+    "text": "घूँऊऊऊ... खट। टन!",
+    "language": "hi-IN"
+   }
+  ]
+ }
+]
