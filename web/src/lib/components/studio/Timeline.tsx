@@ -44,10 +44,10 @@ export const timelineActions = {
 };
 
 export function Timeline({ project }: { project: Project }) {
-  const { clipId, performerId, tasks } = useStudio();
+  const { clipId, performerId, tasks, advanced } = useStudio();
   const [zoom, setZoom] = useState(26);
   const [curves, setCurves] = useState(false);
-  const curved = curves ? project.performers.find((a) => a.id === performerId) ?? project.performers[0] : undefined;
+  const curved = curves && advanced ? project.performers.find((a) => a.id === performerId) ?? project.performers[0] : undefined;
   const cues = useMemo(() => resolveEvents(project).filter((r) => r.at !== null), [project]);
   const scroller = useRef<HTMLDivElement>(null);
   const head = useRef<HTMLDivElement>(null);
@@ -118,7 +118,7 @@ export function Timeline({ project }: { project: Project }) {
         <Button tone="quiet" disabled={!clipId} onClick={timelineActions.remove} title="Delete (Delete)" aria-label="Delete clip"><Trash2 className="h-3.5 w-3.5" aria-hidden /></Button>
         <Button tone="quiet" on={Boolean(project.loop)} onClick={timelineActions.loop} title="Loop the selected clip, or everything"><Repeat className="h-3.5 w-3.5" aria-hidden /><span className="hidden md:inline">Loop</span><span className="sr-only md:hidden">Loop</span></Button>
         <Button tone="quiet" onClick={timelineActions.marker} title="Add a marker at the playhead"><Bookmark className="h-3.5 w-3.5" aria-hidden /><span className="hidden md:inline">Marker</span><span className="sr-only md:hidden">Add marker</span></Button>
-        <Button tone="quiet" on={curves} disabled={!project.performers.length} onClick={() => { setCurves(!curves); requestAnimationFrame(() => scroller.current?.scrollTo({ top: curves ? 0 : scroller.current.scrollHeight })); }} title="Shape volume, position, speed and more over time"><Spline className="h-3.5 w-3.5" aria-hidden /><span className="hidden md:inline">Curves</span><span className="sr-only md:hidden">Curves</span></Button>
+        {advanced && <Button tone="quiet" on={curves} disabled={!project.performers.length} onClick={() => { setCurves(!curves); requestAnimationFrame(() => scroller.current?.scrollTo({ top: curves ? 0 : scroller.current.scrollHeight })); }} title="Shape volume, position, speed and more over time"><Spline className="h-3.5 w-3.5" aria-hidden /><span className="hidden md:inline">Curves</span><span className="sr-only md:hidden">Curves</span></Button>}
         <span className="flex-1" />
         <Button tone="quiet" aria-label="Zoom out" onClick={() => setZoom((z) => Math.max(6, z / 1.5))}><ZoomOut className="h-3.5 w-3.5" aria-hidden /></Button>
         <Button tone="quiet" aria-label="Zoom in" onClick={() => setZoom((z) => Math.min(240, z * 1.5))}><ZoomIn className="h-3.5 w-3.5" aria-hidden /></Button>

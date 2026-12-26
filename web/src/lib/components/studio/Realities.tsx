@@ -8,7 +8,7 @@ import { assetBuffers, loadAssets, previewBuffer } from "@/lib/project/assets";
 import { voicesFor } from "@/lib/project/cast";
 import { projectEnd, type Clip, type Project } from "@/lib/project/schema";
 import { needVoice, studio, useStudio } from "@/lib/project/store";
-import { matchTiming } from "@/lib/project/localize";
+import { matchTiming, reviewLines } from "@/lib/project/localize";
 import { addVariation, borrowClip, pairLines, REALITIES, removeVariation, renameVariation, viewOf } from "@/lib/project/variations";
 
 /** The versions of this scene, one click apart, across the top of the stage. */
@@ -80,6 +80,7 @@ function Compare({ project, onClose }: { project: Project; onClose: () => void }
   const [name, setName] = useState(here.name);
   const other = useMemo(() => viewOf(project, others.some((v) => v.id === otherId) ? otherId : others[0].id), [project, otherId]); // eslint-disable-line react-hooks/exhaustive-deps
   const rows = pairLines(project, other);
+  const review = useMemo(() => reviewLines(project, other), [project, other]);
   const theirName = project.variations.find((v) => v.id === other.variationId)?.name;
   const count = (p: Project) => p.clips.filter((c) => c.assetId).length;
 
@@ -124,10 +125,12 @@ function Compare({ project, onClose }: { project: Project; onClose: () => void }
           {needVoice(project).length > 0 && <Button onClick={() => void studio.voice(needVoice(project))}>Voice {needVoice(project).length} lines here</Button>}
           {here.kind !== "original" && <Button tone="danger" onClick={() => { player.pause(); studio.edit((p) => removeVariation(p, here.id), "", { override: true }); onClose(); }}>Delete this version</Button>}
         </div>
+        {review.size > 0 && <p role="status" className="text-sm text-[#FFCA58]">{review.size} {review.size === 1 ? "line needs" : "lines need"} a look. “Fit these lines” changes speed by up to a quarter and moves later lines along. “Open” lets you shorten, retake or recast one.</p>}
         <ol className="divide-y divide-[#FFF1D6]/10">
           {rows.map((r) => (
             <li key={(r.mine ?? r.theirs)!.id} className={`grid grid-cols-2 gap-3 py-2 ${r.same ? "opacity-55" : ""}`}>
-              {line(project, r.mine) ?? <p className="text-xs text-[#FFF1D6]/50">Not in this version</p>}
+              <div>{line(project, r.mine) ?? <p className="text-xs text-[#FFF1D6]/50">Not in this version</p>}
+                {r.mine && review.has(r.mine.id) && <p className="text-xs text-[#FFCA58]">{review.get(r.mine.id)!.join("; ")} <Button tone="quiet" className="px-1" onClick={() => { player.pause(); studio.select(r.mine!.performerId, r.mine!.id); onClose(); }}>Open</Button></p>}</div>
               <div>
                 {line(other, r.theirs) ?? <p className="text-xs text-[#FFF1D6]/50">Not in {theirName}</p>}
                 {!r.same && r.theirs && <Button tone="quiet" className="px-1 text-[#FFCA58]" onClick={() => studio.edit((p) => borrowClip(p, viewOf(p, other.variationId), r.theirs!.id))}>Use this performance here</Button>}

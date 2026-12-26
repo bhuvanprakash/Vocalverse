@@ -1,101 +1,123 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
-import { Button, Field, inputClass, Select } from "@/lib/components/ui";
-import { VOICE_LIBRARY, voicesFor, detectLanguage, makePerformer } from "@/lib/project/cast";
+import React, { useEffect, useRef, useState } from "react";
+import { Button, inputClass } from "@/lib/components/ui";
 import type { Project } from "@/lib/project/schema";
-import { SetPicker } from "./SetPicker";
-import { estimate, EXAMPLE_SCRIPT, parseScript, scriptToProject, type Script, type ScriptLine } from "@/lib/project/script";
+import { EXAMPLE_SCRIPT } from "@/lib/project/script";
+import { toParagraphs, type Source } from "@/lib/project/source";
+import { join, parts, readAsWritten, storyToProject, type Story } from "@/lib/project/story";
+import { ask, DocumentImport, type Original } from "./DocumentImport";
+import { SourceReview } from "./SourceReview";
+import { Storyboard } from "./Storyboard";
+import { VoiceImport, type Heard } from "./VoiceImport";
 
-/** Paste a script, check how it was read, and only then build it. Nothing is generated here. */
-export function ScriptImport({ onBuild, onBack }: { onBuild: (p: Project) => void; onBack: () => void }) {
-  const [source, setSource] = useState("");
-  const [script, setScript] = useState<Script | null>(null);
+const DRAFT = "vv-draft";
+export interface Draft { source: Source; story: Story | null; by: string }
+/** Work not yet built into a project, so closing the tab does not lose an hour of corrections. */
+export const readDraft = (): Draft | null => {
+  try {
+    const d = JSON.parse(localStorage.getItem(DRAFT) ?? "null") as Draft | null;
+    return d?.source?.paragraphs?.length && (!d.story || d.story.version === 1) ? d : null;
+  } catch { return null; }
+};
+const keep = (d: Draft | null) => { try { if (d) localStorage.setItem(DRAFT, JSON.stringify(d)); else localStorage.removeItem(DRAFT); } catch { /* A full disk only costs the draft. */ } };
+
+/** One road for every story: bring it in, check the text, read it into scenes, change anything, build. */
+export function StoryFlow({ way, live, start, onBuild, onBack }: { way: "script" | "document" | "voice"; live: boolean; start?: Draft; onBuild: (p: Project) => void; onBack: () => void }) {
+  const [text, setText] = useState("");
+  const [source, setSource] = useState<Source | null>(start?.source ?? null);
+  const [originals, setOriginals] = useState<Original[]>([]);
+  const [heard, setHeard] = useState<Heard | null>(null);
+  const [warning, setWarning] = useState("");
+  const [story, setStory] = useState<Story | null>(start?.story ?? null);
+  const [by, setBy] = useState(start?.by ?? "");
+  const [mode, setMode] = useState<"faithful" | "creative">("faithful");
+  const [status, setStatus] = useState("");
   const [error, setError] = useState("");
-  const read = (text: string) => {
+  const stop = useRef<AbortController | null>(null), built = useRef(false), urls = useRef<Original[]>([]);
+  useEffect(() => () => { stop.current?.abort(); urls.current.forEach((o) => URL.revokeObjectURL(o.url)); }, []);
+  useEffect(() => { if (!source) return; const t = setTimeout(() => { if (!built.current) keep({ source, story, by }); }, 400); return () => clearTimeout(t); }, [source, story, by]);
+
+  const given = (): Source => source ?? { from: "paste", paragraphs: toParagraphs(text) };
+  const written = (from: Source) => {
     try {
-      setScript(parseScript(text));
+      setStory(readAsWritten(from));
+      setSource(from);
+      setBy("");
       setError("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "That script could not be read.");
     }
   };
+  const read = async () => {
+    const from = given(), list = parts(from.paragraphs);
+    if (!list.length) return setError("There is no story text to read.");
+    const signal = (stop.current = new AbortController()).signal;
+    setError("");
+    try {
+      let whole: Story | null = null, who = "";
+      for (const [i, part] of list.entries()) {
+        setStatus(list.length > 1 ? `Sarvam 105B is reading part ${i + 1} of ${list.length}` : "Sarvam 105B is reading the story");
+        const got: { story: Story; by: string } = await ask<{ story: Story; by: string }>("/api/studio/story", {
+          method: "POST", signal, headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ mode, known: whole?.characters.map((c) => c.name) ?? [], paragraphs: part.map(({ id, text, kind, speaker }) => ({ id, text, kind, speaker })) }),
+        });
+        whole = whole ? join(whole, got.story) : got.story;
+        if (got.by.length > who.length) who = got.by;
+      }
+      setSource(from);
+      setStory(whole);
+      setBy(who);
+    } catch (err) {
+      setError(signal.aborted ? "Stopped. Your text is still here." : err instanceof Error ? err.message : "The story could not be read.");
+    } finally {
+      setStatus("");
+    }
+  };
 
-  if (!script) {
-    return (
-      <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); read(source); }}>
-        <label className="block">
-          <span className="font-display text-xl font-bold">Paste a script</span>
-          <textarea className={`${inputClass} mt-2 p-3 text-base`} rows={12} maxLength={40_000} value={source} onChange={(e) => setSource(e.target.value)} placeholder={EXAMPLE_SCRIPT} />
-        </label>
-        <p className="text-sm text-[#FFF1D6]/70">Plain text, “NAME: line” dialogue, Markdown or JSON. A sound&apos;s name on its own, like RAIN, becomes a performer who makes that sound.</p>
-        {error && <p role="alert" className="text-sm text-[#FF8B92]">{error}</p>}
-        <div className="flex flex-wrap gap-2">
-          <Button tone="main" type="submit" disabled={!source.trim()}>Read the script</Button>
-          <Button onClick={() => { setSource(EXAMPLE_SCRIPT); read(EXAMPLE_SCRIPT); }}>Use the example</Button>
-          <Button tone="quiet" onClick={onBack}>Back</Button>
-        </div>
-      </form>
-    );
-  }
-  return <Review script={script} onChange={setScript} onBuild={() => onBuild(scriptToProject(script))} onBack={() => setScript(null)} />;
-}
+  if (source && story) return <Storyboard story={story} source={source} by={by} onChange={setStory} onBuild={() => { try { onBuild(storyToProject(story, source)); built.current = true; keep(null); } catch (err) { setError(err instanceof Error ? err.message : "That could not be built."); } }} onBack={() => { setStory(null); if (source.from === "paste") { setText(source.paragraphs.map((p) => p.text).join("\n\n")); setSource(null); } }} />;
 
-function Review({ script: s, onChange, onBuild, onBack }: { script: Script; onChange: (s: Script) => void; onBuild: () => void; onBack: () => void }) {
-  const cost = estimate(s);
-  const line = (i: number, change: Partial<ScriptLine> | null) => onChange({ ...s, lines: s.lines.flatMap((l, k) => (k !== i ? [l] : change ? [{ ...l, ...change }] : [])) });
-  // The voice each role would get anyway, so the list shows a real choice and not a blank.
-  const given = useMemo(() => s.roles.map((r, i) => makePerformer({ name: r.name, body: r.body }, i).voice.speaker), [s.roles.length]); // eslint-disable-line react-hooks/exhaustive-deps
-  const used = new Set(s.lines.map((l) => l.role));
-  const build = () => onBuild();
-  return (
-    <section aria-label="Script" className="space-y-5">
-      <div className="flex flex-wrap items-end gap-3">
-        <input aria-label="Title" className="min-w-60 flex-1 bg-transparent font-display text-3xl font-bold focus:outline-none" value={s.title} maxLength={80} onChange={(e) => onChange({ ...s, title: e.target.value })} />
-        <div className="w-44"><SetPicker value={s} story={[s.title, ...s.roles.map((r) => r.name), ...s.lines.map((l) => l.text)].join("\n")} onChange={(set) => onChange({ ...s, ...set })} /></div>
-      </div>
-      <div>
-        <h2 className="mb-2 font-display text-xl font-bold">Cast</h2>
-        <ul className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
-          {s.roles.map((r, i) => {
-            const language = detectLanguage(s.lines.find((l) => l.role === r.name)?.text ?? "");
-            const pool = voicesFor(language);
-            const speaker = r.speaker ?? given[i];
-            const list = pool.some((v) => v.speaker === speaker) ? pool : [...VOICE_LIBRARY.filter((v) => v.speaker === speaker), ...pool];
-            return (
-              <li key={i} className={`grid grid-cols-[1fr_1.2fr] gap-2 ${used.has(r.name) ? "" : "opacity-50"}`}>
-                <input aria-label={`Name of role ${i + 1}`} className={inputClass} value={r.name} maxLength={60} onChange={(e) => {
-                  const name = e.target.value;
-                  if (s.roles.some((k, n) => n !== i && k.name === name)) return;
-                  onChange({ ...s, roles: s.roles.map((k, n) => (n === i ? { ...k, name } : k)), lines: s.lines.map((l) => (l.role === r.name ? { ...l, role: name } : l)) });
-                }} />
-                <Select aria-label={`Voice of ${r.name}`} value={speaker} options={list.map((v) => ({ value: v.speaker, label: `${v.name}, ${v.style}` }))} onChange={(v) => onChange({ ...s, roles: s.roles.map((k, n) => (n === i ? { ...k, speaker: v } : k)) })} />
-              </li>
-            );
-          })}
-        </ul>
-      </div>
-      <div>
-        <h2 className="mb-2 font-display text-xl font-bold">Timeline</h2>
-        <ol className="space-y-2">
-          {s.lines.map((l, i) => (
-            <li key={i} className="grid grid-cols-[9rem_1fr_auto] items-start gap-2 max-sm:grid-cols-[1fr_auto]">
-              <div className="space-y-1 max-sm:col-span-2 max-sm:flex max-sm:gap-2">
-                <Select aria-label={`Who says line ${i + 1}`} value={l.role} options={s.roles.map((r) => r.name)} onChange={(role) => line(i, { role })} />
-                <Select aria-label={`Kind of line ${i + 1}`} value={l.loop ? "bed" : l.kind} options={[{ value: "dialogue", label: "Dialogue" }, { value: "foley", label: "Sound" }, { value: "bed", label: "Background" }]} onChange={(k) => line(i, { loop: k === "bed", kind: k === "dialogue" ? "dialogue" : "foley" })} />
-              </div>
-              <textarea aria-label={`Line ${i + 1}`} rows={Math.max(2, Math.ceil(l.text.length / 70))} maxLength={500} className={inputClass} value={l.text} onChange={(e) => line(i, { text: e.target.value })} />
-              <Button tone="quiet" aria-label={`Cut line ${i + 1}`} disabled={s.lines.length < 2} onClick={() => line(i, null)}>Cut</Button>
-            </li>
+  const paste = !source;
+  if (paste && way === "document") return <DocumentImport live={live} onBack={onBack} onSource={(s, o, w) => { urls.current = o; setSource(s); setOriginals(o); setWarning(w); }} />;
+  if (paste && way === "voice") return <VoiceImport live={live} onBack={onBack} onSource={(s, h) => { setSource(s); setHeard(h); }} />;
+
+  const ready = paste ? Boolean(text.trim()) : source.paragraphs.some((p) => !p.off && p.text.trim());
+  const requests = ready ? parts(given().paragraphs).length : 1;
+  const reader = (
+    <div className="space-y-4">
+      <fieldset disabled={Boolean(status)}>
+        <legend className="mb-2 font-display text-xl font-bold">How should it be read?</legend>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {([["faithful", "Faithful", "Your words, exactly. Sarvam 105B only works out who speaks, where it happens and which sounds are described."], ["creative", "Creative", "It may reword, cut and add. Every change is marked, and your text stays beside it."]] as const).map(([id, name, note]) => (
+            <label key={id} className={`flex cursor-pointer gap-3 rounded-md p-3 ${mode === id ? "bg-[#2A2F57]" : "hover:bg-[#2A2F57]/50"}`}>
+              <input type="radio" name="mode" className="mt-1 accent-[#FFCA58]" checked={mode === id} onChange={() => setMode(id)} />
+              <span><b className="font-display text-lg leading-tight">{name}</b><br /><span className="text-sm text-[#FFF1D6]/75">{note}</span></span>
+            </label>
           ))}
-        </ol>
+        </div>
+      </fieldset>
+      {error && <p role="alert" className="text-sm text-[#FF8B92]">{error}</p>}
+      <div className="flex flex-wrap items-center gap-2">
+        {status ? <><p role="status" className="text-sm">{status}</p><Button onClick={() => stop.current?.abort()}>Stop</Button></> : <>
+          <Button tone={paste ? "plain" : "main"} disabled={!live || !ready} onClick={() => void read()}>Read it with Sarvam 105B</Button>
+          <Button tone={paste ? "main" : "plain"} disabled={!ready} onClick={() => written(given())}>{paste ? "Read the script" : "Read it as written, free"}</Button>
+          {paste && <Button onClick={() => { setText(EXAMPLE_SCRIPT); written({ from: "paste", paragraphs: toParagraphs(EXAMPLE_SCRIPT) }); }}>Use the example</Button>}
+          <Button tone="quiet" onClick={() => { if (paste || start) onBack(); else { setSource(null); setOriginals([]); setHeard(null); } }}>Back</Button>
+        </>}
       </div>
-      {s.notes.length > 0 && <div className="border-l-4 border-[#FFCA58] pl-3 text-sm"><p className="font-bold">Not turned into sound</p><ul className="text-[#FFF1D6]/75">{s.notes.map((n, i) => <li key={i}>{n}</li>)}</ul></div>}
-      <div className="flex flex-wrap items-center gap-3">
-        <Button tone="main" disabled={!s.title.trim() || s.lines.some((l) => !l.text.trim()) || s.roles.some((r) => !r.name.trim())} onClick={build}>Build this scene</Button>
-        <Button onClick={onBack}>Back to the script</Button>
-        <p className="text-xs text-[#FFF1D6]/65">Voicing it later takes {cost.requests} Bulbul requests, {cost.characters} characters, and gives about {Math.round(cost.seconds)} seconds. Building it takes none.</p>
-      </div>
-    </section>
+      <p className="max-w-2xl text-xs text-[#FFF1D6]/65">{live ? `Sarvam 105B takes ${requests} ${requests === 1 ? "request" : "requests"} for this text.` : "Sarvam 105B is off on this server."} Reading by rules is free: it understands “NAME: line” and screenplay layout, and reads everything else as narration. Neither makes any audio.</p>
+    </div>
+  );
+
+  if (!paste) return <SourceReview source={source} originals={originals} heard={heard} warning={warning} onChange={setSource}>{reader}</SourceReview>;
+  return (
+    <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); written(given()); }}>
+      <label className="block">
+        <span className="font-display text-xl font-bold">Paste a script</span>
+        <textarea className={`${inputClass} mt-2 p-3 text-base`} rows={12} maxLength={40_000} value={text} onChange={(e) => setText(e.target.value)} placeholder={EXAMPLE_SCRIPT} />
+      </label>
+      <p className="text-sm text-[#FFF1D6]/75">A script or plain prose. A sound&apos;s name on its own, like RAIN, becomes a performer who makes that sound.</p>
+      {reader}
+    </form>
   );
 }

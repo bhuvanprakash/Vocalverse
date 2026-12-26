@@ -9,8 +9,9 @@ import { nightShift } from "@/lib/project/nightShift";
 import { SHIFT_TAKES, withRecordings } from "@/lib/project/recorded";
 import { createProject, studio, useStudio } from "@/lib/project/store";
 
-import { ScriptImport } from "./ScriptImport";
-import { placeOf, SetPicker, SetPicture } from "./SetPicker";
+import { lastTrain } from "@/lib/project/lastTrain";
+import { readDraft, StoryFlow, type Draft } from "./StoryFlow";
+import { Noticed, placeOf, SetPicker, SetPicture } from "./SetPicker";
 
 const IDEAS = [
   "A haunted Indian post office at midnight where the stamps complain about slow delivery",
@@ -18,8 +19,11 @@ const IDEAS = [
   "A pressure cooker's farewell speech on a tiny stage, with a jealous tawa",
 ];
 
+const WAYS = ["script", "document", "voice", "describe", "example"] as const;
+type Way = (typeof WAYS)[number];
+
 /** Describe a world, see the whole plan, change it, and only then spend anything on voices. */
-export function NewProject() {
+export function NewProject({ first }: { first?: string }) {
   const router = useRouter();
   const live = useStudio((s) => s.live);
   const [brief, setBrief] = useState("");
@@ -27,9 +31,11 @@ export function NewProject() {
   const [by, setBy] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [way, setWay] = useState<"script" | "describe" | "example" | null>(null);
+  const [way, setWay] = useState<Way | null>(WAYS.find((w) => w === first) ?? null);
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [resume, setResume] = useState<Draft | undefined>();
 
-  useEffect(() => { void studio.checkLive(); }, []);
+  useEffect(() => { void studio.checkLive(); setDraft(readDraft()); }, []);
 
   const start = async (p: Project) => {
     try {
@@ -86,17 +92,26 @@ export function NewProject() {
     );
   }
 
-  if (way === "script") return <><ScriptImport onBuild={(p) => void start(p)} onBack={() => setWay(null)} />{error && <p role="alert" className="mt-3 text-sm text-[#FF8B92]">{error}</p>}</>;
+  if (way === "script" || way === "document" || way === "voice") return <><StoryFlow way={way} live={live} start={resume} onBuild={(p) => void withRecordings(p).then(start)} onBack={() => { setWay(null); setResume(undefined); setDraft(readDraft()); }} />{error && <p role="alert" className="mt-3 text-sm text-[#FF8B92]">{error}</p>}</>;
 
   const ways = [
-    { id: "script", name: "Start with a script", note: "Paste dialogue. It becomes a cast and a timeline." },
-    { id: "describe", name: "Describe an audio world", note: live ? "One sentence in, a whole scene to review." : "Needs live Sarvam access on the server." },
-    { id: "example", name: "Open an example", note: "Written scenes you can take apart." },
+    { id: "describe", name: "Describe a world", note: live ? "A sentence or a whole page. The more you write, the more is on stage." : "Needs live Sarvam access on the server." },
+    { id: "document", name: "Upload a story", note: "A PDF, or a photo of a page. Handwriting too." },
+    { id: "script", name: "Paste a script", note: "Dialogue, a screenplay or plain prose." },
+    { id: "voice", name: "Tell your story", note: "Say it out loud, in your own language." },
+    { id: "example", name: "Start with a template", note: "Written scenes you can take apart." },
     { id: "empty", name: "Start empty", note: "Cast it yourself." },
   ] as const;
+  const open = (d: Draft) => { setResume(d); setWay(d.source.from === "paste" ? "script" : d.source.from); };
   return (
     <section aria-label="Start a world" className="space-y-8">
-      <ul className="grid gap-x-8 sm:grid-cols-2">
+      {draft && (
+        <div className="flex flex-wrap items-center gap-3 rounded-md bg-[#2A2F57] px-4 py-3">
+          <p className="min-w-0 flex-1 text-sm">You stopped halfway through <b>{draft.story?.title || `“${draft.source.paragraphs[0].text.slice(0, 40)}”`}</b>.</p>
+          <Button tone="main" onClick={() => open(draft)}>Carry on</Button>
+        </div>
+      )}
+      <ul className="grid gap-x-8 sm:grid-cols-2 lg:grid-cols-3">
         {ways.map((w) => (
           <li key={w.id} className="border-t border-[#FFF1D6]/12">
             <button type="button" aria-expanded={w.id === "describe" || w.id === "example" ? way === w.id : undefined} onClick={() => (w.id === "empty" ? void start(blankProject()) : setWay(way === w.id ? null : w.id))} className="group w-full py-4 text-left focus-visible:outline-2 focus-visible:outline-[#FFCA58]">
@@ -111,8 +126,9 @@ export function NewProject() {
         <form onSubmit={(e) => { e.preventDefault(); void write(); }} className="space-y-3">
           <label className="block">
             <span className="font-display text-xl font-bold">Describe a world</span>
-            <textarea autoFocus className={`${inputClass} mt-2 p-3 text-base`} rows={3} minLength={8} maxLength={1000} value={brief} onChange={(e) => setBrief(e.target.value)} placeholder={IDEAS[0]} />
+            <textarea autoFocus className={`${inputClass} mt-2 p-3 text-base`} rows={5} minLength={8} maxLength={4000} value={brief} onChange={(e) => setBrief(e.target.value)} placeholder={IDEAS[0]} />
           </label>
+          <Noticed words={brief} />
           <div className="flex flex-wrap items-center gap-2">
             <Button tone="main" type="submit" disabled={!live || busy || brief.trim().length < 8}>{busy ? "Casting performers…" : "Write the scene"}</Button>
             {IDEAS.slice(1).map((idea) => <Button key={idea} tone="quiet" className="text-left font-normal" onClick={() => setBrief(idea)}>{idea}</Button>)}
@@ -122,6 +138,11 @@ export function NewProject() {
       )}
       {way === "example" && (
         <ul className="grid gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
+          <li className="flex flex-col items-start gap-2">
+            <SetPicture of="station" />
+            <span><b className="font-display text-xl">The Last Train to Platform Zero</b><br /><span className="text-sm text-[#FFF1D6]/70">A page of script, taken the whole way from paper to performance. Five characters and a jealous rain.</span></span>
+            <Button onClick={() => { const t = lastTrain(); open({ ...t, by: "" }); }}>Open script</Button>
+          </li>
           <li className="flex flex-col items-start gap-2">
             <SetPicture of="station" />
             <span><b className="font-display text-xl">Platform Zero: The Night Shift</b><br /><span className="text-sm text-[#FFF1D6]/70">The guided demo: five characters with histories, an event, and a second version to compare. {SHIFT_TAKES.length ? `${SHIFT_TAKES.length} of its 10 lines come recorded.` : "No recordings are included; voicing it takes 10 requests."}</span></span>

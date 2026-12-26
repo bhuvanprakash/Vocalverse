@@ -11,13 +11,14 @@ import { download, fileName, toSrt } from "@/lib/project/files";
 import { extensionOf, pickFormat, reelRange, reelScene, subtitleAt } from "@/lib/project/reel";
 import { projectEnd, type Project } from "@/lib/project/schema";
 import { studio } from "@/lib/project/store";
+import { revealSeconds, setCurtain, useCurtain } from "@/lib/stage/curtain";
 import { stageCanvas } from "@/lib/stage/tap";
 
 const SHAPES = { landscape: [1280, 720], portrait: [720, 1280] } as const;
 type Shape = keyof typeof SHAPES;
 const CARD = 3;
 
-interface Look { shape: Shape; title: string; subtitles: boolean; endCard: string; still: boolean }
+interface Look { shape: Shape; title: string; subtitles: boolean; endCard: string; /** Show who was speaking after the last line. */ reveal: boolean; still: boolean }
 
 function wrap(g: CanvasRenderingContext2D, text: string, width: number): string[] {
   const lines = [""];
@@ -112,14 +113,19 @@ async function verify(blob: Blob, name: string, label: string, expected: number)
 
 async function record(source: Project, range: { from: number; to: number }, look: Look, signal: AbortSignal, onProgress: (v: number) => void): Promise<Checked> {
   const format = typeof MediaRecorder === "undefined" ? null : pickFormat((m) => MediaRecorder.isTypeSupported(m));
-  const stage = stageCanvas();
+  // The stage can still be loading when the button is pressed.
+  let stage = stageCanvas();
+  for (let i = 0; !stage && i < 50 && !signal.aborted; i += 1) { await new Promise((ok) => setTimeout(ok, 200)); stage = stageCanvas(); }
   if (!format) throw new Error("This browser cannot record video. The sound, subtitles and recipe still work.");
   if (!stage) throw new Error("The 3D stage is not running, so there is no picture to record. The sound, subtitles and recipe still work.");
   if (!(await vocalEngine.unlock()) || !vocalEngine.output) throw new Error("Sound is blocked. Click the page and try again.");
   const { addAfterEffect } = await import("@react-three/fiber");
-  const p = playable({ ...source, loop: null });
+  const whole = playable({ ...source, loop: null });
+  // Nothing is said, or written underneath, after the cut.
+  const p = { ...whole, clips: whole.clips.flatMap((c) => (c.start < range.to ? [{ ...c, duration: Math.min(c.duration, range.to - c.start) }] : [])) };
   const length = range.to - range.from;
-  const total = length + (look.endCard ? CARD : 0);
+  const shown = length + (look.reveal ? revealSeconds(p.performers.length) + 1.6 : 0);
+  const total = shown + (look.endCard ? CARD : 0), before = useCurtain.getState().open;
   const canvas = document.createElement("canvas");
   [canvas.width, canvas.height] = SHAPES[look.shape];
   const g = canvas.getContext("2d")!;
@@ -141,7 +147,8 @@ async function record(source: Project, range: { from: number; to: number }, look
     player.pause();
     player.forget();
     player.seek(range.from);
-    drawFrame(g, stage, p, look, 0, range.from, length, fonts);
+    if (look.reveal) setCurtain(false, true);
+    drawFrame(g, stage, p, look, 0, range.from, shown, fonts);
     recorder.start(500);
     if (!(await player.play({ ...source, loop: null }, assetBuffers))) throw new Error("Your browser blocked sound. Click again.");
     const t0 = ctx.currentTime;
@@ -156,10 +163,11 @@ async function record(source: Project, range: { from: number; to: number }, look
         if (t >= length && !cut) {
           cut = true;
           player.pause();
+          if (look.reveal) setCurtain(true);
         }
         if (t >= total) return resolve();
         try {
-          drawFrame(g, stage, p, look, t, range.from, length, fonts);
+          drawFrame(g, stage, p, look, t, range.from, shown, fonts);
         } catch (err) {
           reject(err as Error);
         }
@@ -171,6 +179,7 @@ async function record(source: Project, range: { from: number; to: number }, look
     document.removeEventListener("visibilitychange", hidden);
     player.pause();
     player.seek(resume);
+    if (look.reveal) setCurtain(before, true);
     player.sync(source);
     if (recorder.state !== "inactive") recorder.stop();
     await stopped;
@@ -184,7 +193,7 @@ export function Reel({ project }: { project: Project }) {
   const end = projectEnd(project);
   const [seconds, setSeconds] = useState("30");
   const [from, setFrom] = useState(project.loop?.start ?? 0);
-  const [look, setLook] = useState<Look>({ shape: "landscape", title: project.name, subtitles: true, endCard: "Every sound has a character. Every character has a voice.", still: false });
+  const [look, setLook] = useState<Look>({ shape: "landscape", title: project.name, subtitles: true, endCard: "Every sound has a character. Every character has a voice.", reveal: true, still: false });
   const [progress, setProgress] = useState<number | null>(null);
   const [result, setResult] = useState<Checked | null>(null);
   const [error, setError] = useState("");
@@ -226,6 +235,7 @@ export function Reel({ project }: { project: Project }) {
       <Field label="Title"><input className={inputClass} maxLength={60} value={look.title} onChange={(e) => setLook({ ...look, title: e.target.value })} /></Field>
       <Field label="End card, or leave empty for none"><input className={inputClass} maxLength={120} value={look.endCard} onChange={(e) => setLook({ ...look, endCard: e.target.value })} /></Field>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={look.subtitles} onChange={(e) => setLook({ ...look, subtitles: e.target.checked })} />Subtitles in the picture</label>
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={look.reveal} onChange={(e) => setLook({ ...look, reveal: e.target.checked })} />End by revealing the cast</label>
       <p className="text-xs text-[#FFF1D6]/65">{(range.to - range.from).toFixed(1)} s of the scene{range.to - range.from < Number(seconds) - 0.1 ? ", because it ends there" : ""}. Video is recorded in real time, so keep this tab in front.</p>
       {progress === null ? (
         <div className="flex flex-wrap gap-2">

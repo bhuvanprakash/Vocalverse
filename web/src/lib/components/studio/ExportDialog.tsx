@@ -6,16 +6,18 @@ import { Button, Modal, Select, Field } from "@/lib/components/ui";
 import { renderProject, type AudioCheck } from "@/lib/audio/render";
 import { assetBuffers, loadAssets } from "@/lib/project/assets";
 import { db } from "@/lib/project/db";
-import { download, fileName, packProject, toSrt, zip } from "@/lib/project/files";
+import { download, editedScript, fileName, originalScript, packProject, scenesOf, toSrt, zip } from "@/lib/project/files";
 import { viewOf } from "@/lib/project/variations";
 import type { Project } from "@/lib/project/schema";
 
-type Kind = "mix" | "stems" | "loop" | "project" | "subtitles" | "plan" | "reel";
+type Kind = "mix" | "stems" | "loop" | "project" | "subtitles" | "plan" | "reel" | "scene" | "original" | "edited" | "archive";
 
 export function ExportDialog({ project: current, open, onClose }: { project: Project; open: boolean; onClose: () => void }) {
   const [version, setVersion] = useState("");
   const project = useMemo(() => (current.variations.some((v) => v.id === version) && version !== current.variationId ? viewOf(current, version) : current), [current, version]);
   const [kind, setKind] = useState<Kind>("mix");
+  const [scene, setScene] = useState("0");
+  const scenes = useMemo(() => scenesOf(project), [project]);
   const [progress, setProgress] = useState<number | null>(null);
   const [result, setResult] = useState<{ name: string; check?: AudioCheck; missing: number } | null>(null);
   const [error, setError] = useState("");
@@ -32,11 +34,11 @@ export function ExportDialog({ project: current, open, onClose }: { project: Pro
     setProgress(0);
     try {
       await loadAssets(project.clips.flatMap((c) => c.assetId ?? []));
-      if (kind === "mix" || kind === "loop") {
-        const range = kind === "loop" && project.loop ? { from: project.loop.start, to: project.loop.end } : {};
-        const r = await renderProject(project, assetBuffers, { ...range, onProgress: setProgress, signal: ctl.signal });
+      if (kind === "mix" || kind === "loop" || kind === "scene") {
+        const range: { from?: number; to?: number } = kind === "loop" && project.loop ? { from: project.loop.start, to: project.loop.end } : kind === "scene" ? scenes[Number(scene)] ?? scenes[0] : {};
+        const r = await renderProject(project, assetBuffers, { from: range.from, to: range.to, onProgress: setProgress, signal: ctl.signal });
         if (r.check.silent) throw new Error("The mix came out silent, so nothing was downloaded. Voice some lines or unmute someone.");
-        const name = `${base}${kind === "loop" ? "-loop" : ""}.wav`;
+        const name = `${base}${kind === "loop" ? "-loop" : kind === "scene" ? `-scene-${Number(scene) + 1}` : ""}.wav`;
         download(r.wav, name);
         setResult({ name, check: r.check, missing: r.missing.length });
       } else if (kind === "stems") {
@@ -55,6 +57,29 @@ export function ExportDialog({ project: current, open, onClose }: { project: Pro
       } else if (kind === "project") {
         download(await packProject(current, (id) => db.get<Blob>("audio", id)), `${base}.vocalverse.json`);
         setResult({ name: `${base}.vocalverse.json`, missing: 0 });
+      } else if (kind === "original" || kind === "edited") {
+        const text = kind === "original" ? originalScript(project) : editedScript(project);
+        if (!text) throw new Error("This project was not made from a text.");
+        download(new Blob([text], { type: "text/plain" }), `${base}-${kind}-script.txt`);
+        setResult({ name: `${base}-${kind}-script.txt`, missing: 0 });
+      } else if (kind === "archive") {
+        // Every version, so a project in three languages leaves with all three.
+        const versions = current.variations.length ? current.variations.map((v) => ({ name: `${fileName(v.name)}/`, p: viewOf(current, v.id) })) : [{ name: "", p: current }];
+        const files: { name: string; data: Uint8Array }[] = [], text = (name: string, s: string) => s && files.push({ name, data: new TextEncoder().encode(s) });
+        let missing = 0;
+        await loadAssets(versions.flatMap((v) => v.p.clips.flatMap((c) => c.assetId ?? [])));
+        for (const [i, v] of versions.entries()) {
+          text(`${v.name}script.txt`, editedScript(v.p));
+          text(`${v.name}subtitles.srt`, toSrt(v.p));
+          if (!v.p.clips.some((c) => c.assetId)) { missing += v.p.clips.length; continue; }
+          const r = await renderProject(v.p, assetBuffers, { onProgress: (n) => setProgress((i + n) / versions.length), signal: ctl.signal });
+          missing += r.missing.length;
+          if (!r.check.silent) files.push({ name: `${v.name}mix.wav`, data: new Uint8Array(await r.wav.arrayBuffer()) });
+        }
+        text("original-script.txt", originalScript(current));
+        files.push({ name: "project.vocalverse.json", data: new Uint8Array(await (await packProject(current, (id) => db.get<Blob>("audio", id))).arrayBuffer()) });
+        download(zip(files), `${fileName(current.name)}-archive.zip`);
+        setResult({ name: `${files.length} files in ${fileName(current.name)}-archive.zip`, missing });
       } else if (kind === "subtitles") {
         const srt = toSrt(project);
         if (!srt) throw new Error("This scene has no dialogue.");
@@ -75,7 +100,7 @@ export function ExportDialog({ project: current, open, onClose }: { project: Pro
   return (
     <Modal title="Export" open={open} onClose={() => { stop.current?.abort(); onClose(); }}>
       <div className="space-y-4">
-        {current.variations.length > 1 && kind !== "project" && kind !== "reel" && (
+        {current.variations.length > 1 && !["project", "reel", "archive", "original"].includes(kind) && (
           <Field label="Which version"><Select value={project.variationId ?? ""} options={current.variations.map((v) => ({ value: v.id, label: v.name }))} onChange={(v) => { setVersion(v); setResult(null); }} /></Field>
         )}
         <Field label="What to export">
@@ -84,11 +109,16 @@ export function ExportDialog({ project: current, open, onClose }: { project: Pro
             { value: "reel", label: "Director's reel, a short video" },
             { value: "stems", label: "One WAV per performer, zipped" },
             ...(project.loop ? [{ value: "loop" as const, label: "Loop region only, WAV" }] : []),
+            ...(scenes.length > 1 ? [{ value: "scene" as const, label: "One scene only, WAV" }] : []),
+            { value: "archive", label: "Everything, zipped: each version's mix, script and subtitles, and the project" },
+            { value: "edited", label: "Script as performed, text" },
+            ...(current.source ? [{ value: "original" as const, label: "Original script, text" }] : []),
             { value: "subtitles", label: "Subtitles, SRT" },
             { value: "project", label: "Whole project with audio, to open elsewhere" },
             { value: "plan", label: "Scene data only, JSON" },
           ]} />
         </Field>
+        {kind === "scene" && <Field label="Which scene"><Select value={scene} options={scenes.map((s, i) => ({ value: String(i), label: s.name }))} onChange={setScene} /></Field>}
         {kind === "reel" ? <Reel project={current} /> : progress === null ? (
           <Button tone="main" onClick={() => void run()}>Export</Button>
         ) : (

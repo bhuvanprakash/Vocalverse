@@ -14,6 +14,7 @@ import { FeedbackDialog } from "@/lib/components/lab/FeedbackDialog";
 import type { Experiment } from "@/lib/lab/experiments";
 import { db } from "@/lib/project/db";
 import { RetakeDialog } from "./RetakeDialog";
+import { RevealVoice } from "@/lib/components/RevealVoice";
 import { matchStory, SetDesigner, SetPicker } from "./SetPicker";
 import { setName, type SetChoice } from "@/lib/project/world";
 import { voicesForModel } from "@/lib/project/cast";
@@ -49,6 +50,7 @@ function Heading({ children, sub }: { children: React.ReactNode; sub?: string })
 
 function ScenePanel({ project }: { project: Project }) {
   const [label, setLabel] = useState("");
+  const advanced = useStudio((s) => s.advanced);
   return (
     <div className="space-y-4 p-4">
       <Heading sub="Select a performer or a clip to edit it.">Scene</Heading>
@@ -58,7 +60,7 @@ function ScenePanel({ project }: { project: Project }) {
         }} />
       </Field>
       <SetPicker value={project} story={storyOf(project)} onChange={(set) => studio.edit((p) => ({ ...p, ...set }))} />
-      <SetDesigner value={project} story={storyOf(project)} onChange={(set, run) => studio.edit((p) => ({ ...p, ...set }), run ? `set:${run}` : "")} />
+      {advanced && <SetDesigner value={project} story={storyOf(project)} onChange={(set, run) => studio.edit((p) => ({ ...p, ...set }), run ? `set:${run}` : "")} />}
       {project.setChanges.length > 0 && (
         <div className="text-xs">
           <p className="mb-1 text-[#FFF1D6]/75">The story then moves to</p>
@@ -67,7 +69,7 @@ function ScenePanel({ project }: { project: Project }) {
       )}
       <Field label="Lighting"><Select value={project.lighting} options={LIGHTINGS.map((l) => ({ value: l, label: l.replace("-", " ") }))} onChange={(lighting) => studio.edit((p) => ({ ...p, lighting }))} /></Field>
       <Slider label="Master volume" value={project.master} min={0} max={1} step={0.01} show={pct} onChange={studio.setMaster} />
-      <Events project={project} />
+      {(advanced || project.events.length > 0) && <Events project={project} />}
       <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); void studio.snapshot(label.trim() || "Snapshot"); setLabel(""); }}>
         <input className={inputClass} value={label} maxLength={40} onChange={(e) => setLabel(e.target.value)} placeholder="Name this snapshot" aria-label="Snapshot name" />
         <Button type="submit">Save snapshot</Button>
@@ -87,7 +89,7 @@ function ScenePanel({ project }: { project: Project }) {
 }
 
 function PerformerPanel({ a, project }: { a: Performer; project: Project }) {
-  const live = useStudio((s) => s.live);
+  const { live, advanced } = useStudio();
   const [all, setAll] = useState(false);
   const [name, setName] = useState(a.name);
   const [casting, setCasting] = useState(false);
@@ -118,18 +120,18 @@ function PerformerPanel({ a, project }: { a: Performer; project: Project }) {
       }} /></Field>
       {stale.length > 0 && <Button tone="main" className="w-full" disabled={!live} onClick={() => void studio.voice(stale.map((c) => c.id))}>{live ? `Voice ${stale.length} changed ${stale.length === 1 ? "line" : "lines"}` : "Live voices are off"}</Button>}
 
-      <Bible a={a} onChange={set} />
+      {advanced && <Bible a={a} onChange={set} />}
       <Slider label="Volume" value={a.gain} min={0} max={1} step={0.01} show={pct} onChange={(gain) => set({ gain }, "gain")} />
       <Slider label="Left to right" value={a.x} min={X.min} max={X.max} step={0.1} show={(v) => (Math.abs(v) < 0.1 ? "centre" : `${Math.abs(v).toFixed(1)} m ${v < 0 ? "left" : "right"}`)} onChange={(x) => set({ x }, "x")} />
       <Slider label="Distance" value={-a.z} min={-Z.max} max={-Z.min} step={0.1} show={(v) => `${Math.max(0, v + project.listener.z).toFixed(1)} m away`} onChange={(v) => set({ z: -v }, "z")} />
       <Field label="Sound treatment"><Select value={a.effect} options={EFFECTS.map((e) => ({ value: e, label: EFFECT_LABEL[e] }))} onChange={(effect) => set({ effect })} /></Field>
-      <details className="space-y-3">
+      {advanced && <details className="space-y-3">
         <summary className="cursor-pointer text-xs font-bold text-[#FFCA58]">More controls</summary>
         <Slider label="Playback speed (pitch follows)" value={a.rate} min={0.5} max={2} step={0.02} show={times} onChange={(rate) => set({ rate }, "rate")} />
         <Slider label="Bed density (looping sounds)" value={a.density} min={0.25} max={4} step={0.25} show={times} onChange={(density) => set({ density }, "density")} />
         <Slider label="Voice pitch (re-voice to hear)" value={a.voice.pitch} min={-0.5} max={0.5} step={0.05} show={(v) => v.toFixed(2)} onChange={(pitch) => set({ voice: { ...a.voice, pitch } }, "pitch")} />
         <Slider label="Voice pace (re-voice to hear)" value={a.voice.pace} min={0.5} max={2} step={0.05} show={times} onChange={(pace) => set({ voice: { ...a.voice, pace } }, "pace")} />
-      </details>
+      </details>}
       <Button tone="danger" onClick={() => { studio.edit((p) => removePerformer(p, a.id)); studio.select(null); }}><Trash2 className="h-4 w-4" aria-hidden />Remove from scene</Button>
     </div>
   );
@@ -170,7 +172,8 @@ function Bible({ a, onChange }: { a: Performer; onChange: (change: Partial<Perfo
 }
 
 function ClipPanel({ clip: c, performer: a, project }: { clip: Clip; performer: Performer; project: Project }) {
-  const { live, tasks } = useStudio();
+  const { live, tasks, advanced } = useStudio();
+  const [revealing, setRevealing] = useState(false);
   const [text, setText] = useState(c.text);
   const [retaking, setRetaking] = useState(false);
   const [peering, setPeering] = useState<"inspect" | "report" | null>(null);
@@ -225,6 +228,8 @@ function ClipPanel({ clip: c, performer: a, project }: { clip: Clip; performer: 
         <Button disabled={!playable} onClick={() => setPeering("inspect")}>Inspect</Button>
         <Button disabled={!playable || a.effect === "none"} onClick={() => hear(true)}><Play className="h-3.5 w-3.5" aria-hidden />Processed</Button>
       </div>
+      <Button className="w-full" disabled={!playable} onClick={() => setRevealing(true)}>Reveal the voice</Button>
+      {revealing && playable && <RevealVoice project={project} clipId={c.id} buffers={assetBuffers} onClose={() => setRevealing(false)} onLab={() => { setRevealing(false); setPeering("inspect"); }} />}
       {peering === "inspect" && seenRun && (
         <InspectorDialog
           run={seenRun} onClose={() => setPeering(null)} onReport={() => setPeering("report")}
@@ -233,10 +238,11 @@ function ClipPanel({ clip: c, performer: a, project }: { clip: Clip; performer: 
       )}
       {peering === "report" && seenRun && <FeedbackDialog run={seenRun} list={[seenRun]} onClose={() => setPeering(null)} />}
       <Slider label="Clip gain" value={c.gain} min={0} max={2} step={0.02} show={pct} onChange={(gain) => set({ gain }, "gain")} />
-      <Slider label="Fade in" value={Math.min(c.fadeIn, 5)} min={0} max={5} step={0.05} show={(v) => `${v.toFixed(2)} s`} onChange={(fadeIn) => set({ fadeIn }, "fadeIn")} />
+      {advanced && <><Slider label="Fade in" value={Math.min(c.fadeIn, 5)} min={0} max={5} step={0.05} show={(v) => `${v.toFixed(2)} s`} onChange={(fadeIn) => set({ fadeIn }, "fadeIn")} />
       <Slider label="Fade out" value={Math.min(c.fadeOut, 5)} min={0} max={5} step={0.05} show={(v) => `${v.toFixed(2)} s`} onChange={(fadeOut) => set({ fadeOut }, "fadeOut")} />
       <Slider label="Clip speed (pitch follows)" value={c.rate} min={0.5} max={2} step={0.02} show={times} onChange={(rate) => set({ rate, baseRate: null, duration: c.loop ? c.duration : (c.duration * c.rate) / rate }, "rate")} />
       <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={c.loop} onChange={(e) => studio.edit((p) => patchClip(p, c.id, { loop: e.target.checked }))} />Loop, so it can be stretched</label>
+      </>}
       <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={c.moveToX !== null} onChange={(e) => studio.edit((p) => patchClip(p, c.id, { moveToX: e.target.checked ? -a.x || 5 : null }))} />Walk while performing</label>
       {c.moveToX !== null && <Slider label="Walk to" value={c.moveToX} min={X.min} max={X.max} step={0.1} show={(v) => `${Math.abs(v).toFixed(1)} m ${v < 0 ? "left" : "right"}`} onChange={(moveToX) => set({ moveToX }, "walk")} />}
       {asset && <p className="text-xs text-[#FFF1D6]/60">{asset.source === "import" ? `Imported: ${asset.text}` : `${asset.model}, ${asset.speaker.replaceAll("_", " ")}`}, {asset.duration.toFixed(1)} s source{asset.latencyMs ? `, generated in ${asset.latencyMs} ms` : ""}</p>}

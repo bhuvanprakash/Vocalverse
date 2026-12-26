@@ -3,13 +3,15 @@
 import React, { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { Download, History, Pause, Play, Redo2, Square, Undo2, Video } from "lucide-react";
+import { Download, History, Pause, Play, Redo2, Square, Undo2, Users, Video } from "lucide-react";
 import { Button, inputClass, Modal } from "@/lib/components/ui";
 import { patchPerformer } from "@/lib/project/edit";
 import { snapshotsOf, type Snapshot } from "@/lib/project/db";
 import { X, Z, clamp } from "@/lib/project/schema";
 import { studio, useStudio } from "@/lib/project/store";
+import { setCurtain, useCurtain } from "@/lib/stage/curtain";
 import { CastPanel } from "./CastPanel";
+import { StoryPanel } from "./StoryPanel";
 import { DirectorBar } from "./DirectorBar";
 import { ExportDialog } from "./ExportDialog";
 import { Inspector } from "./Inspector";
@@ -31,15 +33,18 @@ export function Studio({ projectId }: { projectId: string }) {
   const s = useStudio();
   const { project } = s;
   const [tab, setTab] = useState<Tab>("timeline");
+  const [left, setLeft] = useState<"cast" | "story">("cast");
   const [exporting, setExporting] = useState(false);
   const [versions, setVersions] = useState<Snapshot[] | null>(null);
+  const open = useCurtain((c) => c.open);
   const [still, setStill] = useState(false);
   const [follow, setFollow] = useState(true);
-  useEffect(() => setFollow(localStorage.getItem("vv-follow") !== "off"), []);
+  useEffect(() => { setFollow(localStorage.getItem("vv-follow") !== "off"); studio.setAdvanced(localStorage.getItem("vv-advanced") === "on"); }, []);
 
   useEffect(() => {
     void studio.checkLive();
     void studio.open(projectId);
+    setCurtain(false, true);
     setStill(window.matchMedia("(prefers-reduced-motion: reduce)").matches);
     return () => studio.close();
   }, [projectId]);
@@ -101,18 +106,32 @@ export function Studio({ projectId }: { projectId: string }) {
         <Button tone="quiet" aria-label="Redo" disabled={!s.future.length} onClick={studio.redo}><Redo2 className="h-4 w-4" aria-hidden /></Button>
         <Button tone="main" className="min-w-20" onClick={() => void studio.toggle()}>{s.playing ? <Pause className="h-4 w-4" aria-hidden /> : <Play className="h-4 w-4" aria-hidden />}{s.playing ? "Pause" : "Play"}</Button>
         <Button tone="quiet" aria-label="Stop and return to start" onClick={studio.stop}><Square className="h-4 w-4" aria-hidden /></Button>
+        <Button tone="quiet" className="max-md:hidden" aria-pressed={s.advanced} title={s.advanced ? "Hide curves, events and fine controls" : "Show curves, events and fine controls"} onClick={() => studio.setAdvanced(!s.advanced)}>{s.advanced ? "Fewer controls" : "All controls"}</Button>
         <Button tone="quiet" className="max-sm:px-1.5" aria-label="Saved snapshots" onClick={() => void snapshotsOf(project.id).then(setVersions)}><History className="h-4 w-4 sm:hidden" aria-hidden /><span className="max-sm:hidden">Snapshots</span></Button>
         <Button onClick={() => setExporting(true)}><Download className="h-4 w-4" aria-hidden /><span className="hidden sm:inline">Export</span><span className="sr-only sm:hidden">Export</span></Button>
       </header>
 
       <div className="grid min-h-0 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,5fr)_auto_auto_minmax(0,6fr)] lg:grid-cols-[15rem_minmax(0,1fr)_18rem] lg:grid-rows-[minmax(0,1fr)_auto_minmax(11rem,34%)]">
-        <div className={`min-h-0 overflow-hidden border-[#FFF1D6]/10 bg-[#1A1D38] max-lg:row-start-4 lg:row-span-2 lg:border-r ${show("cast")}`}><CastPanel project={project} /></div>
+        <div className={`min-h-0 overflow-hidden border-[#FFF1D6]/10 bg-[#1A1D38] max-lg:row-start-4 lg:row-span-2 lg:border-r ${show("cast")}`}><div className="flex h-full flex-col">
+          <div role="tablist" aria-label="Cast or story" className="flex gap-4 border-b border-[#FFF1D6]/10 px-3">
+            {(["cast", "story"] as const).map((t) => <button key={t} type="button" role="tab" aria-selected={left === t} onClick={() => setLeft(t)} className={`-mb-px min-h-9 border-b-2 text-sm font-bold ${left === t ? "border-[#FFCA58] text-[#FFCA58]" : "border-transparent text-[#FFF1D6]/70"}`}>{t === "cast" ? "Performers" : "Story"}</button>)}
+          </div>
+          <div className="min-h-0 flex-1">{left === "cast" ? <CastPanel project={project} /> : <StoryPanel project={project} />}</div>
+        </div></div>
         <div className="relative min-h-0 min-w-0 max-lg:row-start-1 lg:col-start-2 lg:row-start-1">
           <Realities project={project} />
           <StudioStage
             project={project} selected={s.performerId} reducedMotion={still} follow={follow} onSelect={(id) => studio.select(id)}
             onMove={(id, x, z) => studio.edit((p) => id === "listener" ? { ...p, listener: { x: clamp(x, X.min, X.max), z: clamp(z, Z.min, 6) } } : patchPerformer(p, id, { x, z }), `move:${id}`)}
           />
+          {project.performers.length > 0 && (
+            <button
+              type="button" onClick={() => setCurtain(!open)} title={open ? "Show the things again" : "See who is behind the voices"}
+              className={`absolute bottom-2 left-2 z-10 inline-flex min-h-10 items-center gap-2 rounded-full px-4 text-sm font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFF1D6] sm:left-1/2 sm:-translate-x-1/2 ${open ? "bg-[#1C2040]/90 text-[#FFF1D6] hover:bg-[#1C2040]" : "bg-[#FFCA58] text-[#15172B] shadow-lg hover:bg-[#ffd67d]"}`}
+            >
+              <Users className="h-4 w-4" aria-hidden />{open ? "Hide the cast" : "Reveal the cast"}
+            </button>
+          )}
           {!still && (
             <Button aria-pressed={follow} title="The camera turns to whoever is speaking" className={`absolute bottom-2 right-2 z-10 ${follow ? "" : "opacity-60"}`} onClick={() => { setFollow(!follow); localStorage.setItem("vv-follow", follow ? "off" : "on"); }}>
               <Video className="h-4 w-4" aria-hidden />{follow ? "Follows voices" : "Camera stays"}
