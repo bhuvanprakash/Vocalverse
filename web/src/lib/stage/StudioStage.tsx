@@ -2,16 +2,23 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Html } from "@react-three/drei";
+import { Object3D, Vector3, type Group, type PerspectiveCamera, type SpotLight } from "three";
 import { player } from "@/lib/audio/player";
 import { vocalEngine } from "@/lib/audio/engine";
+import { speakerAt, xAt } from "@/lib/project/events";
 import { clamp, X, Z, type Performer, type Project } from "@/lib/project/schema";
 
+import { lookOf } from "@/lib/project/looks";
+import { setAt } from "@/lib/project/world";
 import { useShowStore } from "@/lib/store/show";
+import type { ActorState } from "@/lib/types";
+import { setStageCanvas } from "./tap";
 import { VoiceActor } from "./cast";
+import { headgearScale } from "./headgear";
+import { Brass, Rod, Stuff } from "./props";
 import { StationScene } from "./station";
+import { BuiltSet } from "./built";
 import { StreetSet, TheatreSet } from "./sets";
-import { createClayBumpTexture } from "./textures";
 
 /** Project metres to stage units and back. */
 const sx = (x: number) => x * 0.6;
@@ -23,23 +30,125 @@ export interface StudioStageProps {
   project: Project;
   selected: string | null;
   reducedMotion: boolean;
+  /** Let the camera turn to whoever is speaking. */
+  follow: boolean;
   onSelect: (id: string | null) => void;
   onMove: (id: string, x: number, z: number) => void;
 }
 
-/** Where a performer has walked to at the playhead, or null when they are standing still. */
+/** Where a performer has moved to at the playhead, or null when they are standing still. */
 function walkingX(p: Project, id: string): number | null {
   if (!player.playing && player.position === 0) return null;
-  const t = player.position;
-  const c = p.clips.find((k) => k.performerId === id && k.moveToX !== null && t >= k.start && t <= k.start + k.duration);
-  const from = p.performers.find((a) => a.id === id);
-  if (!c || c.moveToX === null || !from) return null;
-  return from.x + (c.moveToX - from.x) * ((t - c.start) / c.duration);
+  const x = xAt(p, id, player.position);
+  return x === p.performers.find((a) => a.id === id)?.x ? null : x;
 }
 
-function Cast({ project, selected, reducedMotion, onSelect, onMove }: StudioStageProps) {
-  const bump = useMemo(() => createClayBumpTexture(), []);
-  useEffect(() => () => bump.dispose(), [bump]);
+const speakerNow = () => (player.playing && player.performing ? speakerAt(player.performing, player.position) : null);
+/** Who is being heard right now. Re-renders only when that changes. */
+function useSpeaker(): string | null {
+  const [who, setWho] = useState<string | null>(null);
+  useEffect(() => {
+    let frame = 0;
+    const look = () => { setWho(speakerNow()); frame = requestAnimationFrame(look); };
+    look();
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  return who;
+}
+
+/** The time to read the set at. Changes only when the story moves, so the stage is not redrawn every frame. */
+function useSetIndex(p: Project): number {
+  const [at, setAtTime] = useState(0);
+  const latest = useRef(p);
+  latest.current = p;
+  const moves = p.setChanges.length > 0;
+  useEffect(() => {
+    if (!moves) return setAtTime(0);
+    let frame = 0;
+    const tick = () => {
+      const q = player.playing ? player.performing ?? latest.current : latest.current, t = player.position;
+      setAtTime(Math.max(0, ...q.setChanges.flatMap((k) => { const s = q.clips.find((c) => c.id === k.clipId)?.start; return s !== undefined && s <= t + 0.01 ? [latest.current.clips.find((c) => c.id === k.clipId)?.start ?? 0] : []; })));
+      frame = requestAnimationFrame(tick);
+    };
+    tick();
+    return () => cancelAnimationFrame(frame);
+  }, [moves]);
+  return at;
+}
+
+const WIDE = 36;
+/** Metres of stage the picture shows from top to bottom when it is on one speaker. */
+const CLOSE = 3.9;
+/**
+ * A follow spot on whoever is speaking, and a camera that turns and zooms to them and back again.
+ * It moves the lens and the point being looked at, never the camera itself, so dragging the view still works while it follows.
+ */
+function Follow({ project, on, still }: { project: Project; on: boolean; still: boolean }) {
+  const rig = useRef<Group>(null), light = useRef<SpotLight>(null);
+  const aim = useMemo(() => new Object3D(), []);
+  const home = useRef<Vector3 | null>(null);
+  const goal = useRef(new Vector3());
+  const latest = useRef(project);
+  latest.current = project;
+  useFrame(({ camera, controls }, dt) => {
+    const id = speakerNow(), p = player.performing ?? latest.current;
+    // Where they stand comes from the open project, so dragging someone who is speaking works too.
+    const a = id ? latest.current.performers.find((k) => k.id === id) : undefined;
+    const x = a ? sx(walkingX(p, a.id) ?? a.x) : 0, z = a ? sz(a.z) : 0;
+    const ease = (speed: number) => (still ? 1 : 1 - Math.exp(-Math.min(dt, 0.1) * speed));
+    if (rig.current && light.current) {
+      if (a) {
+        // A dark lamp jumps to the next speaker; a lit one swings.
+        const k = light.current.intensity < 1 ? 1 : ease(7);
+        rig.current.position.x += (x - rig.current.position.x) * k;
+        rig.current.position.z += (z - rig.current.position.z) * k;
+      }
+      light.current.intensity += ((a ? 95 : 0) - light.current.intensity) * ease(5);
+    }
+    const target = (controls as unknown as { target?: Vector3 } | null)?.target, lens = camera as PerspectiveCamera;
+    if (!target) return;
+    const following = Boolean(a) && on && !still;
+    if (following) home.current ??= target.clone();
+    if (!home.current) return;
+    target.lerp(following ? goal.current.set(x, 0.95, z) : home.current, ease(2.6));
+    const close = Math.min(WIDE, Math.max(12, (2 * Math.atan(CLOSE / 2 / camera.position.distanceTo(target)) * 180) / Math.PI));
+    lens.fov += ((following ? close : WIDE) - lens.fov) * ease(2.6);
+    if (!following && target.distanceTo(home.current) < 0.004 && Math.abs(lens.fov - WIDE) < 0.03) {
+      target.copy(home.current);
+      lens.fov = WIDE;
+      home.current = null;
+    }
+    lens.updateProjectionMatrix();
+  });
+  return (
+    <group ref={rig}>
+      <spotLight ref={light} position={[0.7, 5, 3]} angle={0.2} penumbra={0.55} color="#ffe9c4" intensity={0} distance={12} decay={2} target={aim} />
+      <primitive object={aim} position={[0, 0.5, 0]} />
+    </group>
+  );
+}
+
+const spot = new Vector3();
+
+/** Names over the performers. `Cast` moves them with the picture. */
+function Names({ project, selected, tags }: { project: Project; selected: string | null; tags: React.RefObject<HTMLDivElement | null> }) {
+  const speaker = useSpeaker();
+  // A full stage has no room for ten labels; the cast list names everyone.
+  const shown = project.performers.filter((a) => project.performers.length <= 5 || selected === a.id || speaker === a.id);
+  return (
+    <div ref={tags} className="pointer-events-none absolute inset-0 overflow-hidden">
+      {shown.map((a) => (
+        <span
+          key={a.id} data-who={a.id} data-speaking={speaker === a.id || undefined}
+          className={`absolute left-0 top-0 whitespace-nowrap rounded px-1.5 py-0.5 font-bold ${speaker === a.id ? "bg-[#54D6A5] text-sm text-[#15172B]" : `text-[10px] ${selected === a.id ? "bg-[#FFCA58] text-[#15172B]" : "bg-[#15172B]/75 text-[#FFF1D6]/85"}`}`}
+        >{a.name}</span>
+      ))}
+    </div>
+  );
+}
+
+function Cast({ project, selected, reducedMotion, follow, onSelect, onMove, tags }: StudioStageProps & { tags: React.RefObject<HTMLDivElement | null> }) {
+  const speaker = useSpeaker();
   const [dragging, setDragging] = useState<string | null>(null);
   const controls = useThree((s) => s.controls) as { enabled: boolean } | null;
   const latest = useRef(project);
@@ -58,10 +167,21 @@ function Cast({ project, selected, reducedMotion, onSelect, onMove }: StudioStag
     };
   }, [dragging, controls]);
 
-  useFrame(() => player.sampleLevels(vocalEngine.levels));
+  useFrame(({ camera, size }) => {
+    player.sampleLevels(vocalEngine.levels);
+    for (const tag of tags.current?.children ?? []) {
+      const a = latest.current.performers.find((k) => k.id === (tag as HTMLElement).dataset.who);
+      if (!a) continue;
+      const x = walkingX(player.playing ? player.performing ?? latest.current : latest.current, a.id) ?? a.x;
+      const as = a.body ? null : lookOf(a);
+      spot.set(sx(x), as && headgearScale(as) > 1 ? 1.95 : 1.42, sz(a.z)).project(camera);
+      (tag as HTMLElement).style.transform = `translate(-50%, -50%) translate(${((spot.x + 1) * size.width) / 2}px, ${((1 - spot.y) * size.height) / 2}px)`;
+    }
+  });
 
   return (
     <>
+      <Follow project={project} on={follow && !dragging} still={reducedMotion} />
       {dragging && (
         <mesh
           rotation={[-Math.PI / 2, 0, 0]}
@@ -76,23 +196,16 @@ function Cast({ project, selected, reducedMotion, onSelect, onMove }: StudioStag
         </mesh>
       )}
       {project.performers.map((a, i) => (
-        <React.Fragment key={a.id}>
           <VoiceActor
-            id={a.id} body={a.body} position={[sx(a.x), 0.42, sz(a.z)]} color={a.color} selected={selected === a.id} muted={a.mute} soloed={a.solo}
+            key={a.id} id={a.id} body={a.body} dressed={lookOf(a)} position={[sx(a.x), 0.42, sz(a.z)]} color={a.color} selected={selected === a.id} muted={a.mute} speaking={speaker === a.id} soloed={a.solo}
             role={a.emotion} phase={i * 1.3} scale={a.body === "rain" ? 0.8 : 0.92} micScale={a.body === "thunder" ? 1.9 : 1} bowTie={a.emotion === "proud"}
             walk={() => {
-              const x = walkingX(latest.current, a.id);
+              // While playing, follow the scene with its events carried out, so bodies move with the sound.
+              const x = walkingX(player.playing ? player.performing ?? latest.current : latest.current, a.id);
               return x === null ? null : sx(x);
             }}
-            clayBump={bump} onSelect={onSelect} onDragStart={setDragging} reducedMotion={reducedMotion}
+            onSelect={onSelect} onDragStart={setDragging} reducedMotion={reducedMotion}
           />
-          {/* A full stage has no room for ten labels; the cast list names everyone. */}
-          {(project.performers.length <= 5 || selected === a.id) && <Html position={[sx(a.x), 1.42, sz(a.z)]} center zIndexRange={[5, 0]} style={{ pointerEvents: "none" }}>
-            <span className={`whitespace-nowrap rounded px-1.5 py-0.5 text-[10px] font-bold ${selected === a.id ? "bg-[#FFCA58] text-[#15172B]" : "bg-[#15172B]/75 text-[#FFF1D6]/85"}`}>
-              {a.name}
-            </span>
-          </Html>}
-        </React.Fragment>
       ))}
       <Listener x={project.listener.x} z={project.listener.z} onDragStart={() => setDragging("listener")} />
     </>
@@ -103,19 +216,18 @@ function Cast({ project, selected, reducedMotion, onSelect, onMove }: StudioStag
 function Listener({ x, z, onDragStart }: { x: number; z: number; onDragStart: () => void }) {
   return (
     <group position={[sx(x), 0.1, sz(Math.min(z, Z.max)) + 0.75]} onPointerDown={(e) => { e.stopPropagation(); onDragStart(); }}>
-      <mesh position={[0, 0.2, 0]}>
-        <cylinderGeometry args={[0.03, 0.12, 0.4, 14]} />
-        <meshStandardMaterial color="#54D6A5" />
+      {/* A pair of headphones on a brass stand: this is where the audience hears from. */}
+      <Rod at={[0, -0.08, 0]} r={0.13} r2={0.11} l={0.035}><Brass /></Rod>
+      <Rod at={[0, 0.24, 0]} r={0.012} l={0.62}><Brass /></Rod>
+      <mesh castShadow position={[0, 0.42, 0]}>
+        <torusGeometry args={[0.17, 0.02, 12, 36, Math.PI]} />
+        <Stuff of="cloth" color="#54D6A5" />
       </mesh>
-      <mesh position={[0, 0.44, 0]}>
-        <torusGeometry args={[0.17, 0.028, 10, 26, Math.PI]} />
-        <meshStandardMaterial color="#54D6A5" />
-      </mesh>
-      {[-0.17, 0.17].map((dx) => (
-        <mesh key={dx} position={[dx, 0.42, 0]} rotation={[0, 0, Math.PI / 2]}>
-          <cylinderGeometry args={[0.075, 0.075, 0.06, 16]} />
-          <meshStandardMaterial color="#54D6A5" />
-        </mesh>
+      {[-1, 1].map((d) => (
+        <group key={d} position={[d * 0.17, 0.4, 0]} rotation={[0, 0, Math.PI / 2]}>
+          <Rod r={0.08} l={0.045}><Stuff of="paint" color="#54D6A5" clearcoat={0.5} /></Rod>
+          <mesh castShadow position={[0, d * 0.03, 0]} rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[0.056, 0.024, 12, 28]} /><Stuff of="cloth" color="#2a2622" /></mesh>
+        </group>
       ))}
     </group>
   );
@@ -133,6 +245,7 @@ function Framing() {
 
 /** Top-down plan of the stage. Used without WebGL, and works with a keyboard. */
 export function StagePlan({ project, selected, onSelect, onMove }: StudioStageProps) {
+  const speaker = useSpeaker();
   const box = useRef<SVGSVGElement>(null);
   const drag = useRef<string | null>(null);
   const W = X.max - X.min;
@@ -164,7 +277,7 @@ export function StagePlan({ project, selected, onSelect, onMove }: StudioStagePr
         onMove(a.id, clamp(a.x + step[0], X.min, X.max), clamp(a.z + step[1], Z.min, Z.max));
       }}
     >
-      <circle r={0.48} fill={a.color} stroke={isSelected ? "#FFCA58" : "#15172B"} strokeWidth={0.12} />
+      <circle r={speaker === a.id ? 0.62 : 0.48} fill={a.color} stroke={speaker === a.id ? "#54D6A5" : isSelected ? "#FFCA58" : "#15172B"} strokeWidth={speaker === a.id ? 0.2 : 0.12} />
       <text y={1.05} textAnchor="middle" fontSize={0.5} fontWeight={700} fill="#FFF1D6">{a.name}</text>
     </g>
   );
@@ -185,13 +298,22 @@ export default function StudioStage(props: StudioStageProps) {
   const { project, reducedMotion } = props;
   const seed = useShowStore((s) => s.actors);
   const [webgl, setWebgl] = useState(true);
+  const tags = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const c = document.createElement("canvas");
     setWebgl(Boolean(c.getContext("webgl2") ?? c.getContext("webgl")));
   }, []);
   if (!webgl) return <StagePlan {...props} />;
 
-  const cast = <Cast {...props} />;
+  return <Staged {...props} tags={tags} seed={seed} />;
+}
+
+/** The set for this moment of the story, and everyone on it. */
+function Staged({ tags, seed, ...props }: StudioStageProps & { tags: React.RefObject<HTMLDivElement | null>; seed: ActorState[] }) {
+  const { reducedMotion } = props;
+  const at = useSetIndex(props.project);
+  const project = useMemo(() => ({ ...props.project, ...setAt(props.project, at) }), [props.project, at]);
+  const cast = <Cast {...props} tags={tags} />;
   // The station set reacts to its train and rain, so it needs to know how those two are doing.
   const actors = seed.map((a) => {
     const p = project.performers.find((q) => q.body === a.id);
@@ -199,7 +321,8 @@ export default function StudioStage(props: StudioStageProps) {
   });
   const rain = project.performers.find((p) => p.body === "rain");
   return (
-    <Canvas shadows="soft" camera={{ position: [0, 4.4, 11.4], fov: 36 }} dpr={[1, 1.75]} gl={{ antialias: true, toneMapping: 4, toneMappingExposure: 1.12 }} onPointerMissed={() => props.onSelect(null)}>
+    <div className="relative h-full w-full">
+    <Canvas shadows="soft" camera={{ position: [0, 4.4, 11.4], fov: 36 }} dpr={[1, 1.25]} gl={{ antialias: true, toneMapping: 4, toneMappingExposure: 1.12 }} onCreated={({ gl }) => setStageCanvas(gl.domElement)} onPointerMissed={() => props.onSelect(null)}>
       {project.environment === "station" ? (
         <StationScene
           actors={actors} lighting={project.lighting} revealed revealSeconds={revealed} cast={cast} selectedActor={null} activeCaptionActor={null}
@@ -207,11 +330,15 @@ export default function StudioStage(props: StudioStageProps) {
         />
       ) : project.environment === "street" ? (
         <StreetSet lighting={project.lighting} rain={rain && !rain.mute ? rain.density : 0} still={reducedMotion}>{cast}</StreetSet>
+      ) : project.environment === "built" && project.world ? (
+        <BuiltSet world={project.world} lighting={project.lighting} rain={rain && !rain.mute ? rain.density : 0} still={reducedMotion}>{cast}</BuiltSet>
       ) : (
         <TheatreSet lighting={project.lighting} still={reducedMotion}>{cast}</TheatreSet>
       )}
       {project.environment !== "station" && <Framing />}
     </Canvas>
+    <Names project={project} selected={props.selected} tags={tags} />
+    </div>
   );
 }
 

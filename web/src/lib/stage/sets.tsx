@@ -1,188 +1,150 @@
 "use client";
 
-import React, { useMemo, useRef, useEffect } from "react";
+import React, { useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { ContactShadows, OrbitControls } from "@react-three/drei";
-import type { Group, Mesh } from "three";
+import { OrbitControls } from "@react-three/drei";
+import { Color, DoubleSide, type Group } from "three";
+import { Look } from "./look";
+import { Box, Brass, Bulb, Ground, Iron, JOINT, LampPost, Merged, PendantLamp, Proscenium, Rainfall, Rod, Sky, Stuff, Trunk, WARM } from "./props";
 import { THEME_PALETTES } from "./reveal";
-import { createPlatformStoneTextures, createVelvetTexture, createWoodTextures } from "./textures";
+import { NightLight } from "./station";
+import { lampGlow } from "./textures";
 import type { LightingTheme } from "@/lib/types";
 
-/** Box with a painted-wood finish; the sets are built from these like a real model theatre. */
-function Block({ at, size, color, glow = 0, turn = 0 }: { at: [number, number, number]; size: [number, number, number]; color: string; glow?: number; turn?: number }) {
-  return (
-    <mesh castShadow receiveShadow position={at} rotation={[0, turn, 0]}>
-      <boxGeometry args={size} />
-      <meshStandardMaterial color={color} roughness={0.8} emissive={glow ? color : "#000000"} emissiveIntensity={glow} />
-    </mesh>
-  );
-}
+const FLOORS = [0];
 
-function Shell({ lighting, floor, children }: { lighting: LightingTheme; floor: React.ReactNode; children: React.ReactNode }) {
-  const p = THEME_PALETTES[lighting];
-  const velvet = useMemo(() => createVelvetTexture(), []);
-  useEffect(() => () => velvet.dispose(), [velvet]);
+/** `light` replaces the night, and `open` leaves the theatre curtains out. */
+export function Shell({ lighting, still, set, sig, light, open, day, children }: { lighting: LightingTheme; still: boolean; set: React.ReactNode; sig?: string; light?: React.ReactNode; open?: boolean; day?: boolean; children: React.ReactNode }) {
   return (
     <>
-      <color attach="background" args={[p.bg]} />
-      <fog attach="fog" args={[p.fog, 16, 34]} />
-      <ambientLight color={p.ambient} intensity={p.ambientIntensity + 0.35} />
-      <hemisphereLight args={["#FFF1D6", p.floor, 0.5]} />
-      <directionalLight castShadow position={[5, 10, 8]} color={p.key} intensity={p.keyIntensity} shadow-mapSize={[1024, 1024]} />
-      <directionalLight position={[-6, 5, -5]} color={p.rim} intensity={1.1} />
-      <spotLight position={[0, 7, 4]} angle={0.55} penumbra={0.8} color={p.spot} intensity={p.spotIntensity * 1.6} />
-      {floor}
-      <ContactShadows position={[0, 0.012, 0]} opacity={0.45} scale={13} blur={2.1} far={4} color="#060712" />
-      {[-6.2, -5.75, 5.75, 6.2].map((x, i) => (
-        <mesh key={x} castShadow position={[x, 2.35, 2.85 + (i % 2) * 0.12]}>
-          <cylinderGeometry args={[0.28, 0.34, 4.9, 18]} />
-          <meshStandardMaterial map={velvet} color={i % 2 ? "#B02539" : "#9C1E30"} roughness={0.92} />
-        </mesh>
-      ))}
-      <mesh position={[0, 4.82, 2.95]}>
-        <boxGeometry args={[13.2, 0.55, 0.45]} />
-        <meshStandardMaterial map={velvet} color="#941C2D" roughness={0.9} />
-      </mesh>
-      <Block at={[0, 0.02, 4.02]} size={[13.6, 0.12, 0.2]} color="#FFCA58" />
+      {light ?? <NightLight palette={THEME_PALETTES[lighting]} />}
+      <Merged sig={sig}>
+        {!open && <Proscenium />}
+        {set}
+      </Merged>
       {children}
       <OrbitControls makeDefault enablePan={false} minDistance={6.8} maxDistance={22} minPolarAngle={Math.PI / 6} maxPolarAngle={Math.PI / 2.2} minAzimuthAngle={-Math.PI / 3} maxAzimuthAngle={Math.PI / 3} target={[0, 1.2, 0]} />
+      <Look floors={FLOORS} still={still} grade={day ? `#${new Color(THEME_PALETTES[lighting].key).lerp(new Color("#ffffff"), 0.8).getHexString()}` : THEME_PALETTES[lighting].key} />
     </>
   );
 }
 
-function Rain({ density, still }: { density: number; still: boolean }) {
-  const drops = useRef<(Mesh | null)[]>([]);
-  useFrame(({ clock }) => {
-    const t = clock.getElapsedTime();
-    drops.current.forEach((m, i) => {
-      if (!m) return;
-      m.visible = i < density * 22;
-      m.position.set(-5.4 + ((i * 1.93) % 10.8), 4.4 - (still ? (i * 0.7) % 4.3 : (t * (5 + (i % 5)) + i * 0.43) % 4.4), -2.8 + ((i * 2.17) % 6));
-    });
-  });
-  return (
-    <>
-      {Array.from({ length: 48 }, (_, i) => (
-        <mesh key={i} ref={(el) => { drops.current[i] = el; }}>
-          <cylinderGeometry args={[0.008, 0.008, 0.34, 4]} />
-          <meshBasicMaterial color="#9BE8CE" transparent opacity={0.5} />
-        </mesh>
-      ))}
-    </>
-  );
-}
-
-const HOUSES: [number, number, string, string][] = [
-  [-4.7, 2.7, "#C4604A", "#FFCA58"], [-2.7, 3.5, "#3F7F78", "#FFF1D6"], [-0.6, 2.4, "#D9A441", "#FFCA58"], [1.4, 3.2, "#6C5AA8", "#FFF1D6"], [3.6, 2.6, "#B5476A", "#FFCA58"], [5.3, 3.4, "#4A6B9B", "#FFCA58"],
+/** x, height, wall, is the wall bare brick */
+const HOUSES: [number, number, string, boolean][] = [
+  [-4.7, 2.7, "#B0715A", false], [-2.7, 3.5, "#6E8F88", false], [-0.6, 2.5, "#ffffff", true], [1.4, 3.2, "#C2A56C", false], [3.5, 2.7, "#A9707C", false], [5.5, 3.4, "#7B90A8", false],
 ];
 
-export function StreetSet({ lighting, rain, still, children }: { lighting: LightingTheme; rain: number; still: boolean; children: React.ReactNode }) {
-  const stone = useMemo(() => createPlatformStoneTextures(5, 3), []);
-  useEffect(() => () => stone.dispose(), [stone]);
+export function Houses() {
   return (
-    <Shell
-      lighting={lighting}
-      floor={
-        <mesh receiveShadow position={[0, -0.35, 0]}>
-          <boxGeometry args={[13.6, 0.7, 8.2]} />
-          <meshStandardMaterial color="#2B3048" map={stone.map} bumpMap={stone.bumpMap} bumpScale={0.03} roughness={0.35} metalness={0.2} />
-        </mesh>
-      }
-    >
-      <Block at={[0, 2.35, -3.9]} size={[13.6, 5.2, 0.2]} color="#1A1E3C" />
-      {HOUSES.map(([x, h, wall, lamp], i) => (
-        <group key={x}>
-          <Block at={[x, h / 2, -3.35]} size={[1.9, h, 0.7]} color={wall} />
-          <Block at={[x, h + 0.06, -3.3]} size={[2.05, 0.12, 0.9]} color="#15172B" />
-          {[0.75, 1.75].map((y) => y < h - 0.4 && [-0.45, 0.45].map((dx) => (
-            <Block key={`${y}${dx}`} at={[x + dx, y + 0.25, -2.98]} size={[0.42, 0.55, 0.04]} color={lamp} glow={(i + dx + y) % 0.5 > 0.2 ? 0.9 : 0.12} />
-          )))}
-          {i % 2 === 0 && <Block at={[x, 1.15, -2.75]} size={[1.7, 0.08, 0.6]} color="#E4414C" />}
+    <>
+      {HOUSES.map(([x, h, wall, brick], i) => (
+        <group key={x} position={[x, 0, -3.35]}>
+          <Box at={[0, h / 2, 0]} size={[1.98, h, 0.7]}><Stuff of={brick ? "brick" : "plaster"} tile={brick ? 0.6 : 0.42} color={wall} /></Box>
+          <Box at={[0, h + 0.04, 0.05]} size={[2.1, 0.1, 0.9]}><Stuff of="plaster" tile={0.6} color="#a59a88" /></Box>
+          {[1.6, 2.5].map((y) => y < h - 0.4 && [-0.45, 0.45].map((dx) => <Window key={`${y}${dx}`} at={[dx, y, 0.36]} lit={(i * 3 + (dx > 0 ? 1 : 0) + (y > 2 ? 2 : 0)) % 4 !== 1} />))}
+          <Shop lit={i % 2 === 0} />
+          <Rod at={[0.93, h / 2, 0.4]} r={0.03} l={h} sides={10}><Iron /></Rod>
         </group>
       ))}
-      <group position={[-5, 0, 0.4]}>
-        <Block at={[0, 1.6, 0]} size={[0.09, 3.2, 0.09]} color="#15172B" />
-        <Block at={[0.35, 3.15, 0]} size={[0.8, 0.07, 0.07]} color="#15172B" />
-        <Block at={[0.7, 3.02, 0]} size={[0.28, 0.16, 0.2]} color="#FFCA58" glow={2} />
-        <pointLight position={[0.7, 2.8, 0.2]} color="#FFCA58" intensity={12} distance={8} />
-      </group>
-      <group position={[4.6, 0, -1.7]} rotation={[0, -0.5, 0]}>
-        <Block at={[0, 0.62, 0]} size={[1.5, 0.62, 0.9]} color="#54A06A" />
-        <Block at={[-0.1, 1.28, 0]} size={[1.3, 0.1, 0.96]} color="#FFCA58" />
-        <Block at={[-0.65, 0.98, 0]} size={[0.08, 0.6, 0.9]} color="#FFCA58" />
-        <Block at={[0.55, 0.98, 0]} size={[0.05, 0.6, 0.8]} color="#15172B" />
-        {[[-0.5, 0.45], [-0.5, -0.45], [0.62, 0]].map(([x, z]) => (
-          <mesh key={`${x}${z}`} position={[x, 0.22, z]} rotation={[Math.PI / 2, 0, 0]}>
-            <cylinderGeometry args={[0.22, 0.22, 0.1, 18]} />
-            <meshStandardMaterial color="#15172B" />
-          </mesh>
-        ))}
-      </group>
-      {[[-1.8, 1.9, 0.8], [1.7, 2.4, 0.55], [3.4, 1.4, 0.4]].map(([x, z, r]) => (
-        <mesh key={x} position={[x, 0.014, z]} rotation={[-Math.PI / 2, 0, 0]}>
-          <circleGeometry args={[r, 32]} />
-          <meshStandardMaterial color="#3C6E86" roughness={0.05} metalness={0.6} transparent opacity={0.7} />
-        </mesh>
-      ))}
-      <Rain density={rain} still={still} />
+    </>
+  );
+}
+
+export function StreetSet({ lighting, rain, still, children }: { lighting: LightingTheme; rain: number; still: boolean; children: React.ReactNode }) {
+  return (
+    <Shell lighting={lighting} still={still} set={<>
+      <Ground height={0} thick={0.7} size={[13.6, 8.2]} at={[0, 0]} color="#77757c" tile={0.3} />
+      <Sky />
+      <Box at={[0, 0.05, -2.75]} size={[13.6, 0.12, 0.7]}><Stuff of="plaster" tile={0.8} color="#7d7a78" /></Box>
+      <Houses />
+      <LampPost at={[-4.7, 0, 0.5]} power={18} />
+      <group position={[4.45, 0, -1.25]} rotation={[0, -0.55, 0]}><Autorickshaw /></group>
+    </>}>
+      <Rainfall amount={() => rain} still={still} />
       {children}
     </Shell>
   );
 }
 
-export function TheatreSet({ lighting, still, children }: { lighting: LightingTheme; still: boolean; children: React.ReactNode }) {
-  const wood = useMemo(() => createWoodTextures("#7A4326", 4, 2), []);
-  const lamps = useRef<Group>(null);
-  useEffect(() => () => wood.dispose(), [wood]);
-  useFrame(({ clock }) => {
-    if (lamps.current && !still) lamps.current.children.forEach((c, i) => { c.rotation.z = Math.sin(clock.getElapsedTime() * 0.8 + i) * 0.05; });
-  });
+export function Window({ at, lit, sky }: { at: [number, number, number]; lit: boolean; sky?: string }) {
   return (
-    <Shell
-      lighting={lighting}
-      floor={
-        <mesh receiveShadow position={[0, -0.35, 0]}>
-          <boxGeometry args={[13.6, 0.7, 8.2]} />
-          <meshStandardMaterial map={wood.map} bumpMap={wood.bumpMap} bumpScale={0.03} roughness={0.55} />
-        </mesh>
-      }
-    >
-      {/* Painted canvas flats, held up from behind like the real thing */}
-      <Block at={[0, 2.35, -3.9]} size={[13.6, 5.2, 0.2]} color="#2A1B33" />
-      {[[-3.6, "#C4604A"], [0, "#E0B65A"], [3.6, "#3F7F78"]].map(([x, c]) => (
-        <group key={String(x)} position={[Number(x), 0, -3.35]}>
-          <Block at={[0, 1.45, 0]} size={[3, 2.9, 0.08]} color={String(c)} />
-          <mesh position={[0, 1.55, 0.06]}>
-            <circleGeometry args={[0.95, 40, 0, Math.PI]} />
-            <meshStandardMaterial color="#15172B" roughness={0.9} />
-          </mesh>
-          <Block at={[0, 0.78, 0.055]} size={[1.9, 1.56, 0.02]} color="#15172B" />
+    <group position={at}>
+      <mesh><planeGeometry args={[0.4, 0.56]} />{sky ? <meshBasicMaterial color={sky} /> : <meshBasicMaterial map={lampGlow()} color={lit ? "#d8c0a8" : "#14161f"} />}</mesh>
+      <mesh position={[0, 0, 0.012]}><planeGeometry args={[0.4, 0.56]} /><meshPhysicalMaterial transparent opacity={0.2} roughness={0.05} color="#9fb4d8" /></mesh>
+      {[-0.2, 0, 0.2].map((x) => <Box key={x} at={[x, 0, 0.025]} size={[0.03, 0.6, 0.03]}><Stuff of="planks" color="#4c4038" /></Box>)}
+      {[-0.29, 0.1, 0.29].map((y) => <Box key={y} at={[0, y, 0.025]} size={[0.43, 0.03, 0.03]}><Stuff of="planks" color="#4c4038" /></Box>)}
+      {[-0.31, 0.31].map((x) => <Box key={x} at={[x, 0, 0.05]} size={[0.2, 0.58, 0.02]} turn={[0, x > 0 ? -0.35 : 0.35, 0]}><Stuff of="planks" tile={2.4} color="#5d7a70" /></Box>)}
+      <Box at={[0, -0.33, 0.06]} size={[0.56, 0.05, 0.14]}><Stuff of="plaster" color="#a59a88" /></Box>
+    </group>
+  );
+}
+
+/** Ground floor: a lit doorway, or a closed rolling shutter. */
+function Shop({ lit }: { lit: boolean }) {
+  return (
+    <group position={[0, 0.1, 0.36]}>
+      {lit ? (
+        <>
+          <mesh position={[0, 0.48, 0]}><planeGeometry args={[1.3, 0.95]} /><meshBasicMaterial map={lampGlow()} /></mesh>
+          {[-0.4, 0, 0.42].map((x, i) => <Rod key={x} at={[x, 0.12 + i * 0.03, 0.09]} r={0.1} l={0.24 + i * 0.06}><Stuff of="cloth" color={["#a88a5a", "#7c5a3c", "#8f8a72"][i]} /></Rod>)}
+          <pointLight position={[0, 0.7, 0.5]} color={WARM} intensity={2.6} distance={3} decay={2} />
+        </>
+      ) : Array.from({ length: 12 }, (_, i) => <Rod key={i} at={[0, 0.05 + i * 0.08, 0]} r={0.042} l={1.3} turn={[0, 0, Math.PI / 2]} sides={10}><Stuff of="iron" tile={1.2} color="#d4cfc8" metalness={0.75} /></Rod>)}
+      <Box at={[0, 1.06, 0.24]} size={[1.6, 0.025, 0.6]} turn={[0.28, 0, 0]}><Stuff of="iron" tile={0.9} color={lit ? "#d98a72" : "#c9c4bc"} metalness={0.6} /></Box>
+    </group>
+  );
+}
+
+export function Autorickshaw() {
+  const yellow = <Stuff of="paint" color="#D9A520" clearcoat={0.4} />, green = <Stuff of="paint" color="#2E6B40" clearcoat={0.4} />;
+  return (
+    <group>
+      <Box at={[-0.1, 0.5, 0]} size={[1.25, 0.42, 0.88]} r={0.1}>{green}</Box>
+      <Box at={[0.62, 0.56, 0]} size={[0.34, 0.5, 0.6]} r={0.12}>{yellow}</Box>
+      <Box at={[-0.06, 1.26, 0]} size={[1.36, 0.12, 0.96]} r={0.06}>{yellow}</Box>
+      <Box at={[-0.68, 0.96, 0]} size={[0.07, 0.6, 0.9]} r={0.03}>{yellow}</Box>
+      {[0.42, -0.42].map((z) => <Rod key={z} at={[0.52, 1, z * 0.86]} r={0.018} l={0.56} turn={[0, 0, 0.2]} sides={8}><Iron /></Rod>)}
+      <mesh position={[0.56, 1.02, 0]} rotation={[0, Math.PI / 2, 0]}><planeGeometry args={[0.72, 0.42]} /><meshPhysicalMaterial transparent opacity={0.22} roughness={0.04} clearcoat={1} color="#b8cbe6" side={DoubleSide} /></mesh>
+      <Box at={[-0.42, 0.78, 0]} size={[0.4, 0.14, 0.78]} r={0.05}><Stuff of="cloth" color="#5b2620" /></Box>
+      <Rod at={[0.81, 0.62, 0]} r={0.085} l={0.05} turn={[0, 0, Math.PI / 2]}><Brass /></Rod>
+      <mesh position={[0.84, 0.62, 0]} rotation={[0, Math.PI / 2, 0]}><circleGeometry args={[0.07, 24]} /><meshStandardMaterial color="#201208" emissive="#ffd9a0" emissiveIntensity={6} /></mesh>
+      <pointLight position={[1.15, 0.6, 0]} color="#ffd9a0" intensity={2} distance={2.6} decay={2} />
+      {[[-0.5, 0.42], [-0.5, -0.42], [0.62, 0]].map(([x, z]) => (
+        <group key={`${x}${z}`} position={[x, 0.19, z]}>
+          <mesh castShadow><torusGeometry args={[0.14, 0.05, 14, 32]} /><meshStandardMaterial color="#17171a" roughness={0.8} /></mesh>
+          <Rod r={0.1} l={0.05} turn={[Math.PI / 2, 0, 0]}><Iron /></Rod>
         </group>
       ))}
-      <group ref={lamps}>
-        {[-3.8, -1.3, 1.3, 3.8].map((x) => (
-          <group key={x} position={[x, 4.7, 0.6]}>
-            <Block at={[0, -0.3, 0]} size={[0.03, 0.6, 0.03]} color="#15172B" />
-            <mesh position={[0, -0.72, 0]}>
-              <coneGeometry args={[0.24, 0.34, 18, 1, true]} />
-              <meshStandardMaterial color="#15172B" side={2} />
-            </mesh>
-            <mesh position={[0, -0.82, 0]}>
-              <sphereGeometry args={[0.11, 14, 14]} />
-              <meshStandardMaterial color="#FFF1D6" emissive="#FFCA58" emissiveIntensity={2} />
-            </mesh>
-          </group>
-        ))}
-      </group>
-      {Array.from({ length: 11 }, (_, i) => (
-        <mesh key={i} position={[-5 + i, 0.1, 3.8]}>
-          <sphereGeometry args={[0.08, 10, 10]} />
-          <meshStandardMaterial color="#FFF1D6" emissive="#FFCA58" emissiveIntensity={1.6} />
-        </mesh>
+    </group>
+  );
+}
+
+/** Three painted canvas flats on a plank stage, held up from behind like the real thing. */
+export function TheatreSet({ lighting, still, children }: { lighting: LightingTheme; still: boolean; children: React.ReactNode }) {
+  const lamps = useRef<Group>(null);
+  useFrame(({ clock }) => {
+    if (lamps.current && !still) lamps.current.children.forEach((c, i) => { c.rotation.z = Math.sin(clock.getElapsedTime() * 0.8 + i) * 0.04; });
+  });
+  return (
+    <Shell lighting={lighting} still={still} set={<>
+      <Box at={[0, -0.35, 0]} size={[13.6, 0.7, 8.2]}><Stuff of="planks" tile={0.34} color="#b98a63" clearcoat={0.3} clearcoatRoughness={0.45} /></Box>
+      <Box at={[0, 2.6, -4]} size={[14, 6, 0.2]}><Stuff of="brick" tile={0.42} color="#8c7f7a" /></Box>
+      {([[-3.6, "#A6543F"], [0, "#C29A4C"], [3.6, "#4F7A72"]] as const).map(([x, c]) => (
+        <group key={x} position={[x, 0, -3.3]} rotation={[0, x * -0.035, 0]}>
+          {[-1.22, 1.22].map((dx) => <Box key={dx} at={[dx, 1.45, 0]} size={[0.56, 2.9, 0.07]}><Stuff of="cloth" tile={3} color={c} /></Box>)}
+          <Box at={[0, 2.62, 0]} size={[2, 0.56, 0.07]}><Stuff of="cloth" tile={3} color={c} /></Box>
+          <mesh position={[0, 1.17, -0.02]}><planeGeometry args={[1.95, 2.34]} /><meshBasicMaterial map={lampGlow()} color="#8a6a58" /></mesh>
+          {[-0.95, 0.95].map((dx) => <Box key={dx} at={[dx, 1.17, 0.05]} size={[0.08, 2.34, 0.06]}><Stuff of="planks" color="#d6b98a" /></Box>)}
+          <Box at={[0, 2.36, 0.05]} size={[2, 0.08, 0.06]}><Stuff of="planks" color="#d6b98a" /></Box>
+          <Rod at={[1.35, 1, -0.3]} r={0.03} l={2.2} turn={[0.28, 0, 0]} sides={8}><Stuff of="planks" color="#9b7a56" /></Rod>
+        </group>
       ))}
-      {[[-5, "#E4414C", 0.5], [-4.5, "#FFCA58", 0.34], [4.9, "#9B78FF", 0.55]].map(([x, c, h]) => (
-        <Block key={String(x)} at={[Number(x), Number(h) / 2, -2.2]} size={[0.6, Number(h), 0.5]} color={String(c)} turn={Number(x)} />
-      ))}
+      <group ref={lamps}>{[-3.8, -1.3, 1.3, 3.8].map((x) => <group key={x} userData={JOINT} position={[x, 4.7, 0.2]}><group position={[0, -0.8, 0]}><PendantLamp at={[0, 0, 0]} power={20} /></group></group>)}</group>
+      <Trunk at={[-4.9, 0.26, -2]} size={[0.75, 0.5, 0.5]} turn={0.3} color="#7c2f28" />
+      <Trunk at={[-4.8, 0.66, -2]} size={[0.5, 0.3, 0.36]} turn={-0.2} color="#6d5a35" />
+      <Trunk at={[4.8, 0.29, -2]} size={[0.8, 0.56, 0.52]} turn={-0.35} color="#3f3a5c" />
+      <group position={[4.2, 0, -2.3]}><Rod at={[0, 0.7, 0]} r={0.02} l={1.4}><Brass /></Rod><Bulb at={[0, 1.44, 0]} size={0.06} /></group>
+    </>}>
       {children}
     </Shell>
   );
