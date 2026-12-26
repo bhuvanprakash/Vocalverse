@@ -143,20 +143,20 @@ test("locks hold against directors, deletions and genre changes, and can be lift
 
 test("spoken timing edits are exact arithmetic on the right clip", () => {
   const p = scene();
-  const [m1, m2] = linesOf(p, "Meera");
+  const [m1, m2] = linesOf(p, "Meera"), last = linesOf(p, "Meera").at(-1)!;
   const at = (q: Project, id: string) => q.clips.find((c) => c.id === id)!;
   assert.ok(Math.abs(at(offline(p, "Move the second announcement 2 seconds later"), m2.id).start - m2.start - 2) < 1e-9);
   assert.ok(Math.abs(at(offline(p, "move it one second earlier", { clipId: m2.id, playhead: 0 }), m2.id).start - m2.start + 1) < 1e-9);
-  assert.equal(at(offline(p, "Fade out the final announcement over 1.5 seconds"), m2.id).fadeOut, 1.5);
+  assert.equal(at(offline(p, "Fade out the final announcement over 1.5 seconds"), last.id).fadeOut, 1.5);
   const thrice = offline(p, "repeat the first announcement three times");
-  assert.equal(linesOf(thrice, "Meera").length, 4);
+  assert.equal(linesOf(thrice, "Meera").length, linesOf(p, "Meera").length + 2);
   assert.ok(Math.abs(linesOf(thrice, "Raghu")[0].start - linesOf(p, "Raghu")[0].start - 2 * 2.1) < 1e-9);
   const quiet = offline(p, "insert 2 seconds of silence", { clipId: null, playhead: m2.start });
   assert.deepEqual([at(quiet, m1.id).start, at(quiet, m2.id).start - m2.start], [m1.start, 2]);
   const long = pauses(p).reduce((a, b) => (b.to - b.from > a.to - a.from ? b : a));
   const short = offline(p, "shorten the longest pause to half a second");
   assert.ok(Math.abs(projectEnd({ clips: short.clips.filter((c) => !c.loop) }) - projectEnd({ clips: p.clips.filter((c) => !c.loop) }) + (long.to - long.from - 0.5)) < 1e-6);
-  assert.ok(Math.abs(projectEnd(offline(p, "make the scene exactly 12 seconds long")) - 12) < 0.01);
+  assert.ok(Math.abs(projectEnd(offline(p, "make the scene exactly 20 seconds long")) - 20) < 0.01);
   assert.ok(Math.abs(projectEnd(offline(p, "Remove the final 3 seconds")) - projectEnd(p) + 3) < 1e-6);
   const bare = offline(p, "Remove all environmental sounds");
   assert.ok(bare.clips.every((c) => !c.loop) && bare.clips.length === p.clips.length - 1);
@@ -170,7 +170,7 @@ test("spoken timing edits are exact arithmetic on the right clip", () => {
 
 test("an ambiguous direction asks instead of guessing", () => {
   const p = scene();
-  assert.throws(() => offline(p, "fade out the announcement over 1 second"), (e) => e instanceof Unclear && e.options.length === 2);
+  assert.throws(() => offline(p, "fade out the announcement over 1 second"), (e) => e instanceof Unclear && e.options.length === linesOf(p, "Meera").length);
   assert.throws(() => offline(p, "make the scene exactly 2 seconds long"), /too short/);
   assert.throws(() => offline(p, "remove the final 300 seconds"), /whole scene/);
 });
@@ -240,7 +240,7 @@ test("everything new survives saving, exporting and an old project file", async 
 test("a project can never be edited into something that will not open again", () => {
   let p = scene();
   const id = linesOf(p, "Pintu")[0].id;
-  for (let i = 0; i < 194; i += 1) p = duplicateClip(p, id);
+  for (let i = 0; i < 200 - scene().clips.length; i += 1) p = duplicateClip(p, id);
   assert.equal(p.clips.length, 200);
   migrateProject(structuredClone(tidy(p)));
   assert.throws(() => tidy(duplicateClip(p, id)), /200 clips/);

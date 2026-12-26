@@ -33,7 +33,7 @@ test("pause, resume, skip, reveal and replay stay consistent", () => {
 test("captions match intro cues and strike dialogue", () => {
   const tm = new TransportMachine(scene);
   tm.enter();
-  tm.tick(12.2);
+  tm.tick(tm.getCues()[0].at + 0.2);
   const cap = tm.snapshot().activeCaption;
   assert.ok(cap);
   assert.equal(cap?.actor, "announcer");

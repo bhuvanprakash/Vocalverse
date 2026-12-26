@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { applyDirectorPatch, matchLocalCommand, validateDirectorPatch } from "../web/src/lib/director/plan.ts";
+import { applyDirectorPatch, matchLocalCommand, repairModelPatch, validateDirectorPatch } from "../web/src/lib/director/plan.ts";
 import { HistoryStack } from "../web/src/lib/director/history.ts";
 import scene from "../content/platform-zero.json" with { type: "json" };
 
@@ -31,6 +31,14 @@ test("validator rejects extra keys, stale revisions, unknown actors and out-of-r
   assert.equal(validateDirectorPatch({ revision: 1, genre: "horror", changes: [] }, 2).ok, false);
   assert.equal(validateDirectorPatch({ revision: 2, genre: "horror", changes: [{ id: "dragon" }] }, 1).ok, false);
   assert.equal(validateDirectorPatch({ revision: 2, genre: "horror", changes: [{ id: "train", gain: 99 }] }, 1).ok, false);
+});
+
+test("a model's small slip is repaired instead of losing the whole direction", () => {
+  const fixed = validateDirectorPatch(repairModelPatch({ genre: "horror", mood: "x", changes: [{ id: "chai", gain: 1.15, pan: null, mute: "false", role: "loud" }, { id: "train", role: "cheerful", rate: "9" }, { id: "dragon", gain: 1 }] }, 3, "default"), 3);
+  assert.ok(fixed.ok);
+  assert.equal(fixed.patch.genre, "horror");
+  assert.deepEqual(fixed.patch.changes, [{ id: "chai", gain: 1 }, { id: "train", role: "cheerful", rate: 2 }]);
+  for (const junk of [null, "no", {}, { genre: "default", changes: [{ id: "dragon", gain: 1 }] }]) assert.equal(repairModelPatch(junk, 3, "default"), null);
 });
 
 test("studio brief maps rainfall, distant train and drama without inventing a child actor", () => {

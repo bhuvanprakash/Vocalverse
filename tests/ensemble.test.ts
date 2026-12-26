@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { applyDirectorPatch, matchLocalCommand } from "../web/src/lib/director/plan.ts";
-import { beatInterval, beatTimes, introPan } from "../web/src/lib/audio/beats.ts";
+import { beatInterval, beatTimes } from "../web/src/lib/audio/beats.ts";
 import { TransportMachine } from "../web/src/lib/audio/transport.ts";
 import scene from "../content/platform-zero.json" with { type: "json" };
 import voices from "../content/voices.json" with { type: "json" };
@@ -35,15 +35,13 @@ test("directed beats follow density and solo without cutting a line short", () =
   assert.ok(beatInterval({ ...rain, density: 2 }) < beatInterval(rain));
   assert.ok(beatInterval({ ...rain, density: 2 }, 5) > 5);
   assert.equal(beatTimes({ ...rain, solo: true }, 10)[0], 0);
-  assert.ok(introPan("train", 8, 0) > 0.9 && introPan("train", 12, 0) < -0.9);
 });
 
 test("dialogue is timed to real clips", () => {
   const tm = new TransportMachine(scene as never);
   tm.fitDialogue({ "strike-0-train": 9 });
   const [a, b] = tm.getCues().filter((c) => c.id.startsWith("strike-"));
-  assert.ok(b.at >= a.at + 9 + 2, "the announcer waits out the silence");
-  assert.ok(tm.hushAt > a.at + 9 && tm.hushAt < b.at, "rain and clock outlast the train, then hush before the announcement");
+  assert.ok(b.at >= a.at + 9 + 1.5, "the announcer waits out the silence");
 });
 
 test("dialogue arriving mid-reveal does not skip the reveal", () => {

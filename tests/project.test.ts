@@ -102,7 +102,7 @@ test("scheduling, walking and restoring", () => {
   assert.deepEqual([who(walk, "Raghu").x, clipsOf(walk, "Raghu")[0].moveToX], [7, -7]);
   const back = applyActions(walk, { baseRevision: walk.revision, actions: [{ type: "restore_scene" }] }, p);
   assert.deepEqual(back.performers, p.performers);
-  assert.equal(removePerformer(p, who(p, "Raghu").id).clips.length, p.clips.length - 1);
+  assert.equal(removePerformer(p, who(p, "Raghu").id).clips.length, p.clips.length - clipsOf(p, "Raghu").length);
 });
 
 test("the offline director understands the promised commands", () => {
