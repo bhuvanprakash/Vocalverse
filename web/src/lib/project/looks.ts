@@ -1,0 +1,21 @@
+/** What a performer is, read from their name and what they play. First match wins, so the particular comes before the general. */
+const LOOKS = [
+  ["cooker", /pressure ?cooker|\bcooker\b|कुकर/i], ["pan", /\b(tawa|pan|griddle|kadhai|wok)\b|तवा|कड़ाही/i], ["kettle", /\b(kettle|teapot|ketli)\b|केतली/i], ["spoon", /\b(spoons?|ladle|chamcha|belan|fork)\b|चम्मच|बेलन/i], ["fridge", /\b(fridge|refrigerator)\b|फ्रिज/i],
+  ["tv", /\b(tv|television|monitor|screen)\b|टीवी/i], ["phone", /\b(tele)?phones?\b|\bmobile\b|फ़ोन|फोन/i], ["fan", /\b(ceiling |table )?fan\b|\bpankha\b|पंखा/i], ["computer", /\b(computer|laptop|printer|keyboard)\b|कंप्यूटर/i], ["bulb", /\b(bulb|street ?light|lamp|lantern|torch|tubelight)\b|बल्ब|लालटेन/i],
+  ["auto", /\b(auto|autorickshaw|rickshaw|taxi|car|bus|truck|scooter)\b|ऑटो|रिक्शा/i], ["rocket", /\b(rocket|spaceship|satellite|shuttle)\b|रॉकेट/i], ["boat", /\b(boat|ship|submarine|jahaaz)\b|नाव|जहाज/i], ["plane", /\b(aero|air)?plane\b|\bhelicopter\b/i],
+  ["ghost", /\b(ghost|bhoot|spirit|chudail)\b|भूत|चुड़ैल/i], ["robot", /\b(robot|android|machine|ai|alexa)\b|रोबोट|मशीन/i], ["alien", /\b(alien|martian)\b/i], ["astronaut", /\bastronaut\b|अंतरिक्ष यात्री/i], ["snowman", /\bsnowman\b/i],
+  ["tiger", /\b(tiger|cheetah|leopard|baagh)\b|बाघ|चीता/i], ["lion", /\b(lion|sher)\b|शेर/i], ["cat", /\b(cat|billi|kitten)\b|बिल्ली/i], ["dog", /\b(dog|kutta|puppy)\b|कुत्ता/i], ["cow", /\b(cow|buffalo|bull|goat|gaay|bhains)\b|गाय|भैंस|बकरी/i], ["monkey", /\b(monkey|bandar|ape)\b|बंदर/i],
+  ["elephant", /\b(elephant|haathi)\b|हाथी/i], ["mouse", /\b(mouse|rat|chuha)\b|चूहा/i], ["rabbit", /\b(rabbit|khargosh)\b|खरगोश/i], ["frog", /\b(frog|mendhak)\b|मेंढक/i], ["parrot", /\b(parrot|tota|mithu)\b|तोता/i], ["bird", /\b(crow|owl|bird|hen|chicken|rooster|duck|penguin|kauwa|ullu)\b|कौआ|उल्लू|मुर्ग/i],
+  ["fish", /\b(fish|shark|whale|octopus|machhli)\b|मछली/i], ["insect", /\b(mosquito|bee|fly|cockroach|ant|cricket insect|butterfly|machhar)\b|मच्छर|मक्खी/i],
+  ["king", /\b(king|raja|emperor|maharaja|prince|queen|rani|princess)\b|राजा|रानी|महाराज/i], ["judge", /\b(judge|lawyer|vakil|magistrate)\b|जज|वकील/i], ["police", /\b(police(?:man)?|inspector|constable|guard|daroga|watchman)\b|पुलिस|दरोगा|चौकीदार/i], ["doctor", /\b(doctor|nurse|surgeon)\b|डॉक्टर|नर्स/i],
+  ["chef", /\b(chef|cook|waiter|rasoiya|halwai)\b|रसोइया|हलवाई/i], ["farmer", /\b(farmer|kisan|sarpanch|villager|shepherd)\b|किसान|सरपंच/i], ["pirate", /\b(pirate|captain|sailor)\b|कप्तान/i], ["bride", /\b(bride|dulhan|aunty|dadi|grandmother|mother|maa)\b|दुल्हन|दादी|नानी|माँ/i], ["wizard", /\b(wizard|witch|magician|jadugar)\b|जादूगर/i],
+  ["teacher", /\b(teacher|professor|master ?ji|scientist|librarian|principal|student)\b|टीचर|मास्टर|वैज्ञानिक/i], ["clown", /\b(clown|joker)\b|जोकर/i], ["postman", /\b(postman|dakiya|letter|stamp|envelope|parcel)\b|डाकिया|चिट्ठी|टिकट/i],
+  ["sun", /\b(sun|suraj)\b|सूरज/i], ["moon", /\b(moon|chaand|chanda)\b|चाँद|चांद/i], ["star", /\bstar\b|तारा/i], ["tree", /\b(tree|banyan|peepal|leaf|forest)\b|पेड़/i], ["flower", /\b(flower|rose|genda)\b|फूल/i], ["mountain", /\b(mountain|hill|volcano|rock)\b|पहाड़/i], ["wave", /\b(sea|ocean|wave|river|water|tap|shower)\b|समुद्र|नदी|लहर|नल/i], ["fire", /\b(fire|flame|candle|diya|stove)\b|आग|दीया|चूल्हा/i],
+  ["book", /\b(books?|diary|dictionary|newspaper)\b|किताब|अख़बार/i], ["door", /\b(door|gate|window|lock|key)\b|दरवाज़ा|दरवाजा|ताला/i], ["chair", /\b(chair|sofa|table|bed|pillow|throne|cupboard)\b|कुर्सी|मेज़|तकिया/i], ["umbrella", /\bumbrella\b|छाता/i], ["drum", /\b(drum|dhol|tabla|guitar|sitar|harmonium|band)\b|ढोल|तबला/i], ["gavel", /\b(gavel|hammer)\b|हथौड़ा/i],
+  ["speaker", /\b(speaker|radio|mic|microphone|loudspeaker)\b|रेडियो/i], ["bag", /\b(suitcase|bag|trunk|luggage|wallet)\b|सूटकेस|बैग/i], ["shoe", /\b(shoe|chappal|slipper|sandal|sock)s?\b|जूता|चप्पल/i],
+] as const satisfies readonly (readonly [string, RegExp])[];
+export type Look = (typeof LOOKS)[number][0];
+export const LOOK_NAMES = LOOKS.map(([k]) => k);
+
+/** Someone's own name can be a word too ("Star", "Rose"), so what they play is read first. */
+export const lookOf = (a: { name: string; object: string }): Look | null => LOOKS.find(([, re]) => re.test(a.object))?.[0] ?? LOOKS.find(([, re]) => re.test(a.name))?.[0] ?? null;
