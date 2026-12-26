@@ -2,6 +2,7 @@
 
 import React from "react";
 import { X, Volume2, VolumeX, Sparkles } from "lucide-react";
+import { Movable } from "@/lib/components/Movable";
 import type { ActorState } from "@/lib/types";
 
 interface CastCardProps {
@@ -11,6 +12,7 @@ interface CastCardProps {
   onMute: () => void;
   onToggleProcessed: () => void;
   onRoleChange: (role: string) => void;
+  onReveal: () => void;
 }
 
 export function CastCard({
@@ -20,11 +22,13 @@ export function CastCard({
   onMute,
   onToggleProcessed,
   onRoleChange,
+  onReveal,
 }: CastCardProps) {
   if (!actor) return null;
 
   return (
-    <div className="absolute left-4 top-16 z-30 w-64 rounded-2xl border border-[#FFCA58]/35 bg-[#15172B]/92 backdrop-blur-md p-4 shadow-2xl text-[#FFF1D6]">
+    <Movable id="cast" label="character card" minWidth={220} className="left-3 top-[350px] z-30 w-64 border-[#FFCA58]/35 bg-[#15172B]/92 text-[#FFF1D6] sm:left-4 md:left-[452px] md:top-16">
+      <div className="px-4 pb-4">
       <div className="flex items-start justify-between gap-2">
         <div>
           <span className="inline-block rounded bg-[#9B78FF]/25 px-2 py-0.5 text-[9px] font-black uppercase tracking-widest text-[#9B78FF]">
@@ -78,6 +82,10 @@ export function CastCard({
         </button>
       </div>
 
+      <button type="button" onClick={onReveal} className="mt-3 min-h-9 w-full rounded-lg bg-[#FFCA58] px-2.5 text-xs font-black text-[#15172B]">
+        Reveal the voice
+      </button>
+
       <div className="mt-3 pt-3 border-t border-[#FFF1D6]/10">
         <div className="text-[10px] font-bold uppercase tracking-wider text-[#FFF1D6]/60 mb-1.5">
           Quick Role
@@ -97,6 +105,7 @@ export function CastCard({
           ))}
         </div>
       </div>
-    </div>
+      </div>
+    </Movable>
   );
 }

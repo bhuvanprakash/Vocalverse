@@ -5,6 +5,7 @@ import { TransportMachine } from "@/lib/audio/transport";
 import { vocalEngine } from "@/lib/audio/engine";
 import { HistoryStack } from "@/lib/director/history";
 import { applyDirectorPatch, GENRE_LIGHTING } from "@/lib/director/plan";
+import { applyScene, EMPTY_SCENE, tellScene, type SceneState } from "@/lib/director/scene";
 import type {
   ActorId,
   ActorState,
@@ -21,7 +22,7 @@ import type {
 
 export const PLATFORM_ZERO = sceneSeed as PlatformZeroScene;
 export const TAKES_MANIFEST = takesSeed as TakesManifest;
-export const SHOW_TAKES = TAKES_MANIFEST.approved.filter((t) => t.kind !== "night");
+export const SHOW_TAKES = TAKES_MANIFEST.approved.filter((t) => t.kind !== "night" && t.kind !== "story");
 /** An actor's own sound, not a scripted line. */
 export const isRegular = (t: TakesManifest["approved"][number]) => t.kind === "foley" || t.kind === "speech";
 
@@ -30,6 +31,7 @@ interface SnapshotState {
   genre: Genre;
   lighting: LightingTheme;
   revision: number;
+  scene: SceneState;
 }
 
 const history = new HistoryStack<SnapshotState>(30);
@@ -38,7 +40,7 @@ export const transport = new TransportMachine(PLATFORM_ZERO);
 function makeInitialActors(): ActorState[] {
   const hasApproved = SHOW_TAKES.length > 0;
   return PLATFORM_ZERO.actors.map((seed) => {
-    const match = SHOW_TAKES.find((t) => t.actor === seed.id && isRegular(t));
+    const match = SHOW_TAKES.find((t) => t.actor === seed.id && isRegular(t)) ?? SHOW_TAKES.find((t) => t.actor === seed.id);
     return {
       ...seed,
       rate: 1,
@@ -69,6 +71,10 @@ export interface ShowStore {
   lighting: LightingTheme;
   revision: number;
   actors: ActorState[];
+  scene: SceneState;
+  /** What a guest is saying now. */
+  guestLine: { id: string; label: string; text: string } | null;
+  setGuestLine: (line: ShowStore["guestLine"]) => void;
   statusMessage: string | null;
   lastPatchOrigin: string | null;
   canUndo: boolean;
@@ -97,7 +103,7 @@ export interface ShowStore {
   applyPatch: (patch: DirectorPatch) => void;
   undo: () => void;
   setActorLocalTake: (id: ActorId, url: string, key: string) => void;
-  hydrateWorld: (actors: ActorState[], genre: Genre, lighting: LightingTheme) => void;
+  hydrateWorld: (actors: ActorState[], genre: Genre, lighting: LightingTheme, scene?: SceneState) => void;
   setMode: (mode: AppMode) => void;
 }
 
@@ -116,6 +122,9 @@ export const useShowStore = create<ShowStore>((set, get) => ({
   lighting: "warm-platform",
   revision: 1,
   actors: makeInitialActors(),
+  scene: EMPTY_SCENE,
+  guestLine: null,
+  setGuestLine: (guestLine) => set({ guestLine }),
   statusMessage: null,
   lastPatchOrigin: null,
   canUndo: false,
@@ -193,7 +202,7 @@ export const useShowStore = create<ShowStore>((set, get) => ({
 
   resetActors: () => {
     const cur = get();
-    history.push({ actors: cur.actors, genre: cur.genre, lighting: cur.lighting, revision: cur.revision });
+    history.push({ actors: cur.actors, genre: cur.genre, lighting: cur.lighting, revision: cur.revision, scene: cur.scene });
     const next = makeInitialActors();
     vocalEngine.syncMix(next);
     set({
@@ -212,17 +221,19 @@ export const useShowStore = create<ShowStore>((set, get) => ({
       set({ statusMessage: `Ignored stale patch (rev ${patch.revision} < ${cur.revision}).` });
       return;
     }
-    history.push({ actors: cur.actors, genre: cur.genre, lighting: cur.lighting, revision: cur.revision });
+    history.push({ actors: cur.actors, genre: cur.genre, lighting: cur.lighting, revision: cur.revision, scene: cur.scene });
+    const scene = applyScene(cur.scene, patch.scene ?? []);
     const nextActors = applyDirectorPatch(cur.actors, patch, cur.genre);
     vocalEngine.syncMix(nextActors, cur.activeCaptionActor);
     set({
       actors: nextActors,
       genre: patch.genre,
-      lighting: patch.lighting ?? GENRE_LIGHTING[patch.genre],
+      lighting: patch.genre === cur.genre && patch.origin !== "local-preset" ? cur.lighting : patch.lighting ?? GENRE_LIGHTING[patch.genre],
+      scene,
       revision: patch.revision,
       canUndo: history.canUndo,
       lastPatchOrigin: patch.origin ?? "local-match",
-      statusMessage: patch.unsupportedNote ?? patch.summary ?? `Applied ${patch.genre}.`,
+      statusMessage: [tellScene(cur.scene, scene), patch.unsupportedNote ?? (patch.changes.length || patch.genre !== cur.genre || !patch.scene?.length || patch.origin === "local-preset" ? patch.summary : "")].filter(Boolean).join(" ") || "It is already like that.",
     });
   },
 
@@ -234,20 +245,23 @@ export const useShowStore = create<ShowStore>((set, get) => ({
       actors: prev.actors,
       genre: prev.genre,
       lighting: prev.lighting,
+      scene: prev.scene,
+      guestLine: null,
       revision: prev.revision,
       canUndo: history.canUndo,
       statusMessage: "Reverted to previous cue.",
     });
   },
 
-  hydrateWorld: (actors, genre, lighting) => {
+  hydrateWorld: (actors, genre, lighting, scene = EMPTY_SCENE) => {
     const cur = get();
-    history.push({ actors: cur.actors, genre: cur.genre, lighting: cur.lighting, revision: cur.revision });
+    history.push({ actors: cur.actors, genre: cur.genre, lighting: cur.lighting, revision: cur.revision, scene: cur.scene });
     vocalEngine.syncMix(actors);
     set({
       actors,
       genre,
       lighting,
+      scene,
       revision: cur.revision + 1,
       canUndo: history.canUndo,
       statusMessage: `Loaded saved world · ${genre}.`,

@@ -10,11 +10,16 @@ import { Mixer } from "@/lib/components/Mixer";
 import { CastCard } from "@/lib/components/CastCard";
 import { Director } from "@/lib/components/Director";
 import { decodeShare } from "@/lib/director/share";
+import { speakGuest } from "@/lib/audio/guests";
+import type { DirectorPatch } from "@/lib/types";
 import { SoundButton } from "@/lib/components/SoundButton";
+import { RevealVoice } from "@/lib/components/RevealVoice";
+import { vocalEngine } from "@/lib/audio/engine";
+import { revealFromShow } from "@/lib/project/fromShow";
 import { controls } from "@/lib/audio/controls";
 import { wakeVoices } from "@/lib/audio/liveCast";
 import { REVEAL_SECONDS } from "@/lib/stage/staging";
-import { isRegular, SHOW_TAKES, transport, useShowStore, type CaptionLang } from "@/lib/store/show";
+import { SHOW_TAKES, transport, useShowStore, type CaptionLang } from "@/lib/store/show";
 
 const Stage = dynamic(async () => {
   const [stage, paint] = await Promise.all([import("@/lib/components/Stage"), import("@/lib/stage/textures")]);
@@ -27,7 +32,7 @@ const Stage = dynamic(async () => {
 
 export default function HomePage() {
   const state = useShowStore();
-  const missingCount = Math.max(0, state.actors.length - SHOW_TAKES.filter(isRegular).length);
+  const missingCount = Math.max(0, state.actors.length - new Set(SHOW_TAKES.map((t) => t.actor)).size);
 
   const router = useRouter();
   const [saving, setSaving] = useState(false);
@@ -47,10 +52,11 @@ export default function HomePage() {
     const shared = decodeShare(new URLSearchParams(window.location.search).get("w") ?? "");
     if (!shared) return;
     const now = useShowStore.getState();
-    now.hydrateWorld(now.actors.map((a) => ({ ...a, ...shared.a.find((r) => r.id === a.id) })), shared.g, shared.l);
+    now.hydrateWorld(now.actors.map((a) => ({ ...a, ...shared.a.find((r) => r.id === a.id) })), shared.g, shared.l, shared.s);
     controls.openStage();
   }, []);
 
+  const [reveal, setReveal] = useState<Awaited<ReturnType<typeof revealFromShow>>>(null);
   const [liveAvailable, setLiveAvailable] = useState(false);
 
   useEffect(() => {
@@ -82,6 +88,15 @@ export default function HomePage() {
     controls.openStage();
   }, []);
 
+  /** Carries out a direction. Whoever it brought on says hello. */
+  const direct = (patch: DirectorPatch) => {
+    const before = new Set(useShowStore.getState().scene.guests.map((g) => g.id));
+    state.applyPatch(patch);
+    const now = useShowStore.getState(), guest = now.scene.guests.filter((g) => !before.has(g.id)).at(-1);
+    if (guest) void speakGuest(guest);
+    else if (now.guestLine && !now.scene.guests.some((g) => g.id === now.guestLine!.id)) now.setGuestLine(null);
+  };
+
   const directing = state.revealed && (state.reducedMotion || state.elapsed - transport.totalDuration >= REVEAL_SECONDS - 0.5);
   const selected = state.actors.find((a) => a.id === state.selectedActor) ?? null;
 
@@ -101,17 +116,13 @@ export default function HomePage() {
       )}
 
       {/* Minimal top theatre bar */}
-      <header className="absolute top-0 inset-x-0 z-30 flex items-center justify-between px-4 py-3 pointer-events-none">
+      <header hidden={state.act === "blackout"} className="absolute top-0 inset-x-0 z-30 flex items-center justify-between px-4 [&[hidden]]:hidden py-3 pointer-events-none">
         <div className="pointer-events-auto flex items-center gap-2.5">
-          <span className="hidden sm:inline rounded-full bg-[#15172B]/90 border border-[#FFCA58]/35 px-3 py-1 text-[11px] font-black uppercase tracking-[0.2em] text-[#FFCA58]">
-            Vocalverse
-          </span>
-          <span className="hidden sm:inline rounded-full bg-[#15172B]/80 border border-[#9B78FF]/35 px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest text-[#9B78FF]">
-            {state.mode === "rehearsal" ? "Silent rehearsal" : state.mode}
-          </span>
+          <span className="hidden font-display text-lg font-bold text-[#FFCA58] [text-shadow:0_1px_8px_#090A12] sm:inline">VOCALVERSE</span>
+          <span className="hidden text-xs text-[#FFF1D6]/75 [text-shadow:0_1px_6px_#090A12] md:inline">{{ rehearsal: "Silent rehearsal", approved: "Recorded voices", live: "Live voices" }[state.mode]}</span>
         </div>
 
-        <nav className="pointer-events-auto flex items-center gap-2">
+        <nav className="pointer-events-auto flex flex-wrap items-center justify-end gap-2 max-sm:w-full">
           {state.act !== "blackout" && (
             <>
               <SiteNav current="experience" />
@@ -170,6 +181,9 @@ export default function HomePage() {
         activeCaptionText={state.activeCaptionText}
         captionsEnabled={state.captionsEnabled}
         reducedMotion={state.reducedMotion}
+        scene={state.scene}
+        guestLine={state.guestLine}
+        onSelectGuest={(g) => void speakGuest(g)}
         onSelectActor={(id) => state.setSelectedActor(id)}
         onTickTransport={controls.tick}
         onReveal={controls.reveal}
@@ -195,9 +209,10 @@ export default function HomePage() {
           mode={state.mode}
           revision={state.revision}
           actors={state.actors}
+          scene={state.scene}
           canUndo={state.canUndo}
           statusMessage={state.statusMessage}
-          onApplyPatch={(patch) => state.applyPatch(patch)}
+          onApplyPatch={direct}
           onUndo={() => state.undo()}
           onStudio={() => void saveShow()}
           saving={saving}
@@ -215,9 +230,11 @@ export default function HomePage() {
           onToggleProcessed={() =>
             selected && state.updateActor(selected.id, { processed: !selected.processed })
           }
+          onReveal={() => { if (selected) void revealFromShow(selected.id).then((r) => (r ? setReveal(r) : state.setStatusMessage("This performer has no recording yet. Turn on live voices, or bring one in from the mixer."))); }}
           onRoleChange={(role) => selected && state.updateActor(selected.id, { role })}
         />
       )}
+      {reveal && <RevealVoice {...reveal} buffers={{ get: (id) => vocalEngine.bufferOf(id) }} onClose={() => setReveal(null)} />}
     </main>
   );
 }

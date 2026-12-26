@@ -1,3 +1,4 @@
+import type { SceneOp } from "./director/scene.ts";
 export const ACTOR_IDS = [
   "train",
   "rain",
@@ -68,9 +69,12 @@ export interface ActorState extends SceneActorSeed {
 }
 
 export interface IntroCue {
-  at: number;
   actor: ActorId;
-  action: "loop" | "approach" | "once" | "passLeft" | "strike";
+  text: string;
+  en?: string;
+  hi?: string;
+  /** Quiet held before this voice, in seconds. */
+  pause: number;
 }
 
 export interface StrikeLine {
@@ -112,8 +116,8 @@ export interface AuditionScript {
 export interface TakeEntry {
   id: string;
   actor: ActorId;
-  /** "night" lines belong to the Night Shift demo and never play in Platform Zero. */
-  kind: "foley" | "speech" | "dialogue" | "miscast" | "night";
+  /** "night" lines belong to the Night Shift demo and "story" lines to The Last Train. Neither plays in Platform Zero. */
+  kind: "foley" | "speech" | "dialogue" | "miscast" | "night" | "story";
   text?: string;
   role: string;
   url: string;
@@ -148,6 +152,8 @@ export interface DirectorPatch {
   lighting?: LightingTheme;
   summary?: string;
   changes: DirectorChange[];
+  /** What changes on the stage itself: guests, weather, sky, place, paint. */
+  scene?: SceneOp[];
   origin?: "server-sarvam" | "local-preset" | "local-match";
   unsupportedNote?: string;
 }

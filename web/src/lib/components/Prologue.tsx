@@ -2,9 +2,16 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { motion } from "motion/react";
-import { Headphones, Subtitles, Volume2, VolumeX, ArrowRight } from "lucide-react";
+import { Headphones, Subtitles, Volume2, VolumeX } from "lucide-react";
 import type { AppMode } from "@/lib/types";
+
+/** What people come to do, in their words. Each opens the studio at that step. */
+const DOORS = [
+  { href: "/studio?start=document", name: "Upload a page", note: "a photo or PDF, handwriting too, becomes a play" },
+  { href: "/studio?start=voice", name: "Tell a story aloud", note: "speak, and it is written down and cast" },
+  { href: "/studio?start=describe", name: "Describe a world", note: "a few lines become a set, a script and voices" },
+  { href: "/lab", name: "Test the voices", note: "measure Bulbul, listen blind, report what you find" },
+];
 
 interface PrologueProps {
   mode: AppMode;
@@ -44,64 +51,58 @@ export function Prologue({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#090A12] text-[#FFF1D6] px-6 text-center"
+      className="fixed inset-0 z-50 flex items-end overflow-y-auto bg-gradient-to-t from-[#090A12] from-55% via-[#090A12]/85 via-70% to-transparent text-[#FFF1D6] lg:items-center lg:bg-gradient-to-r lg:from-[#090A12] lg:from-25% lg:via-[#090A12]/75 lg:via-45% lg:to-70%"
       role="dialog"
       aria-label="VOCALVERSE Platform Zero opening curtain"
     >
-      <motion.div
-        initial={{ opacity: 0.95, y: 6 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.35, ease: "easeOut" }}
-        className="max-w-xl flex flex-col items-center gap-6"
-      >
-        <div className="inline-flex items-center gap-2 rounded-full border border-[#FFCA58]/30 bg-[#15172B] px-3.5 py-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#FFCA58]">
-          <Headphones className="w-3.5 h-3.5" aria-hidden="true" />
-          <span>Platform Zero · Episode 01</span>
-        </div>
-
-        <h1 className="text-3xl sm:text-5xl font-black tracking-tight leading-[1.08] text-[#FFF1D6]">
-          Put on your headphones.
-        </h1>
-
-        <p className="text-base sm:text-lg text-[#FFF1D6]/75 max-w-md leading-relaxed">
-          Everything you&apos;re about to hear is a voice.
+      <div className="flex w-full max-w-xl flex-col items-start gap-5 px-6 pb-8 pt-[34vh] sm:px-12 lg:py-10 lg:pl-[max(3rem,6vw)] lg:pr-0">
+        <p className="font-display text-xl font-bold text-[#FFCA58]">VOCALVERSE</p>
+        <h1 className="font-display text-4xl font-bold leading-[1.05] sm:text-6xl">Every sound here is an actor.</h1>
+        <p className="max-w-md text-base leading-relaxed text-[#FFF1D6]/80 sm:text-lg">
+          Bring a story in any of eleven Indian languages, English included. Sarvam casts it, voices it, and gives you a stage to direct.
         </p>
 
         {mode === "rehearsal" && (
-          <div className="rounded-xl border border-[#9B78FF]/40 bg-[#15172B]/90 px-4 py-2.5 text-xs text-[#FFF1D6]/85 max-w-md">
-            <span className="font-bold text-[#FFCA58] uppercase tracking-wider">Silent rehearsal mode</span> —{" "}
-            {missingCount > 0 ? `${missingCount} approved vocal takes missing.` : "No approved clips loaded yet."}{" "}
-            Timed captions, 3D cast reveal, mixer, and director controls are fully interactive.
-          </div>
+          <p className="max-w-md text-sm text-[#FFF1D6]/75">
+            Silent rehearsal mode. {missingCount > 0 ? `${missingCount} approved vocal takes missing.` : "No approved clips loaded yet."} Captions, the reveal and the director still work.
+          </p>
         )}
         {mode === "approved" && missingCount > 0 && (
-          <p className="max-w-md text-sm text-[#FFF1D6]/75">{missingCount} of 10 performers have no approved recording yet. They need live voices. Captions always run.</p>
+          <p className="max-w-md text-sm text-[#FFF1D6]/75">The whole show is recorded. {missingCount} of the 10 performers you direct afterwards have no approved recording yet.</p>
         )}
 
-        <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+        <div className="flex flex-wrap items-center gap-3">
           <button
             type="button"
             onClick={handleEnter}
             disabled={entering}
-            className="group inline-flex items-center gap-2.5 rounded-full bg-[#E4414C] hover:bg-[#f04f5a] disabled:opacity-60 px-8 py-3.5 text-sm font-black uppercase tracking-[0.18em] text-[#FFF1D6] shadow-[0_0_32px_rgba(228,65,76,0.45)] focus:outline-none focus:ring-2 focus:ring-[#FFCA58] transition"
+            className="inline-flex min-h-12 items-center gap-2.5 rounded-full bg-[#E4414C] px-7 text-base font-bold text-white transition-colors hover:bg-[#cf3540] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFCA58] disabled:opacity-60"
           >
-            <span>{entering ? "Waking the cast…" : "Enter Platform Zero"}</span>
-            <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" aria-hidden="true" />
+            <Headphones className="h-5 w-5" aria-hidden="true" />
+            {entering ? "Waking the cast…" : "Enter Platform Zero"}
           </button>
-
           <button
             type="button"
             onClick={onSkipToStage}
-            className="rounded-full border border-[#FFF1D6]/25 hover:border-[#FFCA58]/60 px-5 py-3.5 text-xs font-semibold uppercase tracking-widest text-[#FFF1D6]/80 hover:text-[#FFF1D6] focus:outline-none focus:ring-2 focus:ring-[#FFCA58] transition"
+            className="min-h-12 rounded-full border border-[#FFF1D6]/35 px-5 text-sm font-semibold text-[#FFF1D6]/90 hover:border-[#FFCA58] focus-visible:outline-2 focus-visible:outline-[#FFCA58]"
           >
             Skip to stage
           </button>
         </div>
+        <p className="text-sm text-[#FFF1D6]/70">A one-minute show, best with headphones. Then you direct it.</p>
 
-        <p className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm">
-          <Link href="/studio" className="py-2 font-bold text-[#FFCA58] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-[#FFCA58]">Create my own world</Link>
-          <Link href="/lab" className="py-2 font-bold text-[#FFCA58] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-[#FFCA58]">Explore the voice lab</Link>
-        </p>
+        <nav aria-label="Make your own" className="w-full max-w-md border-t border-[#FFF1D6]/20 pt-4">
+          <p className="mb-1 text-sm font-bold">Or make your own</p>
+          <ul>
+            {DOORS.map((d) => (
+              <li key={d.href}>
+                <Link href={d.href} className="flex flex-wrap items-baseline gap-x-2 rounded py-1.5 text-sm focus-visible:outline-2 focus-visible:outline-[#FFCA58] [&:hover>b]:underline">
+                  <b className="text-[#FFCA58] underline-offset-4">{d.name}</b> <span className="text-[#FFF1D6]/75">{d.note}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
 
         {error && (
           <div role="alert" className="text-xs text-[#E4414C] font-medium">
@@ -109,7 +110,7 @@ export function Prologue({
           </div>
         )}
 
-        <div className="flex flex-wrap items-center justify-center gap-6 pt-6 text-xs text-[#FFF1D6]/70">
+        <div className="flex flex-wrap items-center gap-6 text-sm text-[#FFF1D6]/75">
           <button
             type="button"
             onClick={onToggleCaptions}
@@ -139,7 +140,7 @@ export function Prologue({
             />
           </label>
         </div>
-      </motion.div>
+      </div>
     </div>
   );
 }

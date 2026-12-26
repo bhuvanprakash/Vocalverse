@@ -3,8 +3,10 @@
 import React, { Component, useEffect, useState } from "react";
 import { Canvas } from "@react-three/fiber";
 import { Eye, Play, Pause, RotateCcw, FastForward } from "lucide-react";
+import { motion } from "motion/react";
 import { StationScene } from "@/lib/stage/station";
 import { controls } from "@/lib/audio/controls";
+import type { Guest, SceneState } from "@/lib/director/scene";
 import type { ActorId, ActorState, LightingTheme, ShowAct } from "@/lib/types";
 
 class WebGLErrorBoundary extends Component<
@@ -33,6 +35,9 @@ interface StageProps {
   activeCaptionText: string | null;
   captionsEnabled: boolean;
   reducedMotion: boolean;
+  scene: SceneState;
+  guestLine: { id: string; label: string; text: string } | null;
+  onSelectGuest: (g: Guest) => void;
   onSelectActor: (id: ActorId) => void;
   onTickTransport: (dt: number) => void;
   onReveal: () => void;
@@ -106,7 +111,26 @@ function SvgFallbackStage({
   );
 }
 
+/** A new place or sky takes a moment to build, so the lights go down first and come up on it. */
+function useBlackout(scene: SceneState): [SceneState, boolean] {
+  const [set, setSet] = useState({ place: scene.place, sky: scene.sky }), changing = set.place !== scene.place || set.sky !== scene.sky, [dark, setDark] = useState(false);
+  useEffect(() => {
+    if (!changing) return;
+    setDark(true);
+    const t = setTimeout(() => setSet({ place: scene.place, sky: scene.sky }), 380);
+    return () => clearTimeout(t);
+  }, [changing, scene.place, scene.sky]);
+  useEffect(() => {
+    if (changing || !dark) return;
+    // Two drawn frames, so the lights only come up on a finished picture.
+    let id = requestAnimationFrame(() => { id = requestAnimationFrame(() => { id = requestAnimationFrame(() => setDark(false)); }); });
+    return () => cancelAnimationFrame(id);
+  }, [changing, dark]);
+  return [changing ? { ...scene, ...set } : scene, dark];
+}
+
 export function Stage(props: StageProps) {
+  const [scene, dark] = useBlackout(props.scene);
   const [webglSupported, setWebglSupported] = useState(true);
 
   useEffect(() => {
@@ -118,8 +142,6 @@ export function Stage(props: StageProps) {
       setWebglSupported(false);
     }
   }, []);
-
-  const showBlackoutVeil = props.act === "intro" && !props.revealed;
 
   return (
     <div className="relative w-full h-full min-h-[420px] bg-[#15172B] overflow-hidden select-none">
@@ -136,7 +158,7 @@ export function Stage(props: StageProps) {
         >
           <Canvas
             shadows="soft"
-            camera={{ position: [0, 4.45, 12.1], fov: 36 }}
+            camera={{ position: [-1.7, 2.3, 9.2], fov: 36 }}
             dpr={[1, 1.25]}
             gl={{ antialias: true, toneMapping: 4, toneMappingExposure: 1.12 }}
             onPointerMissed={() => {}}
@@ -146,11 +168,15 @@ export function Stage(props: StageProps) {
               lighting={props.lighting}
               revealed={props.revealed}
               revealSeconds={controls.revealSeconds}
+              focus={controls.focus}
               selectedActor={props.selectedActor}
               activeCaptionActor={props.activeCaptionActor}
               reducedMotion={props.reducedMotion}
               onSelectActor={props.onSelectActor}
               onTickTransport={props.onTickTransport}
+              scene={scene}
+              guestSpeaking={props.guestLine?.id ?? null}
+              onSelectGuest={props.onSelectGuest}
             />
           </Canvas>
         </WebGLErrorBoundary>
@@ -166,34 +192,37 @@ export function Stage(props: StageProps) {
       {/* Soft theatrical vignette framing the miniature stage */}
       <div className="pointer-events-none absolute inset-0 z-10 theatre-vignette" />
 
-      {/* Keep scene visually dim during the 0–15s audio-first intro until the strike lands */}
-      {showBlackoutVeil && (
-        <div className="pointer-events-none fixed inset-0 bg-[#090A12]/80 transition-opacity duration-1000 flex flex-col items-center justify-center px-6">
-          <p className="text-xs uppercase tracking-[0.28em] text-[#FFCA58]/80 mb-3">
-            Act I · Listen in the dark
-          </p>
-        </div>
+      <div aria-hidden="true" className={`pointer-events-none absolute inset-0 z-10 bg-[#0B0C16] transition-opacity ${dark ? "opacity-100 duration-300" : "opacity-0 duration-700"}`} />
+
+      {/* A title over the open shot, gone before the first voice. */}
+      {props.act === "intro" && !props.revealed && (
+        <motion.p
+          initial={{ opacity: 0 }} animate={{ opacity: [0, 1, 1, 0] }} transition={{ duration: 3, times: [0, 0.2, 0.7, 1] }}
+          className="pointer-events-none absolute inset-x-0 top-[16%] z-10 px-6 text-center font-display text-3xl font-bold text-[#FFF1D6] [text-shadow:0_2px_24px_#090A12] sm:text-5xl"
+        >
+          Act I: the late train
+        </motion.p>
       )}
 
       {/* Captions strip */}
-      {props.captionsEnabled && props.activeCaptionText && (
+      {props.captionsEnabled && (props.activeCaptionText || props.guestLine) && (
         <div
           aria-live="polite"
-          className="pointer-events-none absolute bottom-20 sm:bottom-24 left-1/2 -translate-x-1/2 z-20 max-w-2xl w-[calc(100%-2rem)] text-center"
+          className="pointer-events-none absolute bottom-[7.75rem] sm:bottom-24 left-1/2 -translate-x-1/2 z-20 max-w-2xl w-[calc(100%-2rem)] text-center"
         >
           <div className="inline-block rounded-2xl border border-[#FFCA58]/35 bg-[#15172B]/90 backdrop-blur px-5 py-2.5 shadow-xl">
             <span className="mr-2 text-[10px] font-black uppercase tracking-[0.2em] text-[#54D6A5]">
-              {props.activeCaptionLabel}
+              {props.activeCaptionText ? props.activeCaptionLabel : props.guestLine?.label}
             </span>
             <span className="text-sm sm:text-base font-medium text-[#FFF1D6]">
-              {props.activeCaptionText}
+              {props.activeCaptionText ?? props.guestLine?.text}
             </span>
           </div>
         </div>
       )}
 
       {/* Primary Act CTA */}
-      <div className="absolute bottom-5 left-1/2 -translate-x-1/2 z-20 flex flex-wrap items-center justify-center gap-2.5 w-[calc(100%-1.5rem)]">
+      <div hidden={props.act === "blackout"} className="absolute bottom-5 left-1/2 -translate-x-1/2 z-20 flex [&[hidden]]:hidden flex-wrap items-center justify-center gap-2.5 w-[calc(100%-1.5rem)]">
         {!props.revealed && (props.act === "intro" || props.act === "strike") && (
           <button
             type="button"
