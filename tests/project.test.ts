@@ -8,7 +8,7 @@ import { migrateProject, newClip, projectEnd, type Asset, type Project } from ".
 import { packProject, toSrt, unpackProject, zip } from "../web/src/lib/project/files.ts";
 import { detectLanguage, voiceRequest } from "../web/src/lib/project/cast.ts";
 
-const asset = (id: string, duration: number): Asset => ({ id, text: "", speaker: "s", model: "m", language: "hi-IN", duration, latencyMs: null, source: "bulbul", createdAt: "" });
+const asset = (id: string, duration: number): Asset => ({ id, text: "", speaker: "s", model: "m", language: "hi-IN", duration, latencyMs: null, source: "bulbul", createdAt: "", settings: null, requestId: null });
 
 function scene(): Project {
   const p = planToProject(TEMPLATES[0].plan);
@@ -124,7 +124,7 @@ test("the offline director understands the promised commands", () => {
 test("scene plans from a model are clamped or refused, never trusted", () => {
   const plan = structuredClone(TEMPLATES[0].plan) as unknown as Record<string, never>;
   const wild = ScenePlanSchema.parse({ ...plan, environment: "the moon", performers: [{ name: "A", body: "dragon", emotion: "???", x: 900, z: -900 }], timeline: [{ performer: "A", kind: "dialogue", text: "hi" }, { performer: "Nobody", kind: "dialogue", text: "boo" }] });
-  assert.equal(wild.environment, "theatre");
+  assert.equal(wild.environment, "built");
   assert.deepEqual([wild.performers[0].body, wild.performers[0].emotion, wild.performers[0].x, wild.performers[0].z], [null, "neutral", 8, -12]);
   assert.equal(planToProject(wild).clips.length, 1, "lines for unknown performers are dropped");
   assert.equal(ScenePlanSchema.safeParse({ ...plan, timeline: [] }).success, false);

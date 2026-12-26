@@ -30,7 +30,7 @@ beforeEach(() => { calls = []; replies = []; prism = json({}, 500) as () => Resp
 after(() => { globalThis.fetch = real.fetch; process.env = real.env; });
 
 const post = (route: (r: Request) => Promise<Response>, body: unknown) => route(new Request("http://localhost/", { method: "POST", body: JSON.stringify(body), headers: { "x-forwarded-for": String(Math.random()) } }));
-const stage = { genre: "comedy", environment: "station", seconds: 10, cast: [{ id: "a", name: "Raghu" }] };
+const stage = { genre: "comedy", environment: "station", seconds: 10, cast: [{ id: "a", name: "Raghu", lines: [{ n: 0, at: 1, text: "बस। मैं नहीं करूँगा।" }] }] };
 
 test("retries a busy server once, never a refused key or empty wallet", async () => {
   let retried = 0;
@@ -82,9 +82,13 @@ test("director route: valid edits pass, invented operations are refused whole, o
   replies = [chat({ summary: "Quieter", actions: [{ type: "set_volume", target: "a", value: 0.2 }] })];
   const ok = await post(direct, { command: "quieter", revision: 7, scene: stage });
   assert.deepEqual([ok.status, (await ok.json()).baseRevision], [200, 7]);
-  replies = [chat({ summary: "x", actions: [{ type: "set_volume", target: "a", value: 0.2 }, { type: "run_code", code: "alert(1)" }] })];
+  const invented = chat({ summary: "x", actions: [{ type: "set_volume", target: "a", value: 0.2 }, { type: "run_code", code: "alert(1)" }] });
+  replies = [invented, chat({ summary: "Quieter", actions: [{ type: "set_volume", target: "a", value: 0.2 }] })];
+  assert.equal((await post(direct, { command: "x", revision: 1, scene: stage })).status, 200, "it may correct itself once");
+  replies = [invented, invented];
   assert.equal((await post(direct, { command: "x", revision: 1, scene: stage })).status, 422);
-  replies = [chat({ summary: "x", actions: [{ type: "set_volume", target: "a", value: 50 }] })];
+  const loud = chat({ summary: "x", actions: [{ type: "set_volume", target: "a", value: 50 }] });
+  replies = [loud, loud];
   assert.equal((await post(direct, { command: "x", revision: 1, scene: stage })).status, 422);
   prism = json({ answers: { kind: { choice: "other", confidence: 0.97 } } }) as () => Response;
   replies = [chat({ summary: "x", actions: [{ type: "set_genre", genre: "comedy" }] })];
@@ -98,6 +102,60 @@ test("scene route returns a checked plan, and Prism only recasts when sure", asy
   const body = await (await post(scene, { brief: "a pigeon applies for a job" })).json();
   assert.equal(body.plan.performers[0].emotion, "scared");
   assert.equal(body.plan.performers[1].emotion, TEMPLATES[0].plan.performers[1].emotion);
-  replies = [chat({ title: "x" })];
+  replies = [chat({ title: "x" }), chat(TEMPLATES[0].plan)];
+  assert.equal((await post(scene, { brief: "a pigeon applies for a job" })).status, 200, "it may correct itself once");
+  const stray = structuredClone(TEMPLATES[0].plan);
+  stray.timeline[1].performer = "Nobody";
+  replies = [chat(stray), chat(stray)];
+  assert.match((await (await post(scene, { brief: "a pigeon applies for a job" })).json()).error, /Nobody/, "a line is never dropped in silence");
+  replies = [chat({ title: "x" }), chat({ title: "x" })];
   assert.equal((await post(scene, { brief: "a pigeon applies for a job" })).status, 502);
+});
+
+// Every reply below is one Sarvam 105B really gave.
+test("director route: noise is dropped, and edits that point at nothing are sent back once", async () => {
+  const ask = async (...answers: unknown[]) => {
+    calls = [];
+    replies = answers.map((actions) => chat({ summary: "x", actions }));
+    const res = await post(direct, { command: "Raghu", revision: 1, scene: stage });
+    return { status: res.status, body: await res.json(), asked: calls.filter((c) => c.url.endsWith("/chat/completions")) };
+  };
+  const quiet = [{ type: "set_volume", target: "a", value: 0.2 }];
+  const extra = await ask([{ type: "generate_dialogue", target: "a", text: "बस", kind: "dialogue" }]);
+  assert.deepEqual([extra.status, extra.asked.length, extra.body.actions], [200, 1, [{ type: "generate_dialogue", target: "a", text: "बस" }]]);
+  const lost: [unknown, RegExp][] = [
+    [{ type: "set_delivery", clip: { who: "a", kind: "dialogue", pick: "selected" }, emotion: "sad" }, /nothing is selected/],
+    [{ type: "add_event", name: "e", when: "after_event", event: "Raghu speaks", then: [{ do: "stop", target: "a" }] }, /no event called/],
+    [{ type: "set_emotion", target: "ghost", emotion: "sad" }, /nobody called/],
+    [{ type: "generate_dialogue", target: "a", text: "(whispering)" }, /at least 1 character/],
+  ];
+  for (const [action, why] of lost) {
+    const r = await ask([action], quiet);
+    assert.deepEqual([r.status, r.asked.length], [200, 2]);
+    assert.match(String(r.asked[1].init.body), why);
+    assert.equal((await ask([action], [action])).status, 422);
+  }
+  assert.equal((await ask([{ type: "set_emotion", target: "a", emotion: "proud" }, { type: "set_emotion", target: "a", emotion: "scared" }], quiet)).asked.length, 2);
+  assert.equal((await ask([{ type: "generate_dialogue", target: "a", text: "टिप टिप... (whispering)" }])).body.actions[0].text, "टिप टिप...");
+  const rewrite = (text: string) => [{ type: "replace_dialogue", target: "a", text, index: 0 }];
+  const same = await ask(rewrite("बस, मैं नहीं करूँगा..."), rewrite("अंधेरे में कोई इंजन नहीं चलता।"));
+  assert.deepEqual([same.asked.length, same.body.actions[0].text], [2, "अंधेरे में कोई इंजन नहीं चलता।"], "old words with new dots are not a rewrite");
+  assert.equal((await ask([...rewrite("बस मैं नहीं करूँगा"), ...quiet], [...rewrite("बस मैं नहीं करूँगा"), ...quiet])).body.actions.length, 1, "the rest still happens, and the summary says so");
+  assert.equal((await ask([{ type: "set_environment", environment: "theatre" }])).body.actions[0].type, "change_environment");
+  const late = await ask([{ type: "generate_dialogue", target: "a", text: "सुनो", at: 1.1 }]);
+  assert.deepEqual([late.asked.length, "at" in late.body.actions[0]], [1, false], "nobody is talked over");
+  const later = await ask([{ type: "add_character", name: "Dog", text: "भौं" }, { type: "set_emotion", target: "Dog", emotion: "sad" }]);
+  assert.equal(later.asked.length, 1, "someone added a moment ago may be named");
+});
+
+test("director route: unnumbered rewrites go to one line each", async () => {
+  const cast = [{ id: "a", name: "Raghu", lines: [{ n: 0, at: 0, sound: true, text: "छुक" }, { n: 1, at: 1, text: "एक" }, { n: 2, at: 2, text: "दो" }] }];
+  const go = async (...texts: string[]) => {
+    replies = [chat({ summary: "x", actions: texts.map((text) => ({ type: "replace_dialogue", target: "a", text })) })];
+    const body = await (await post(direct, { command: "Raghu", revision: 1, scene: { ...stage, cast } })).json();
+    return body.actions.map((a: { index?: number }) => a.index);
+  };
+  assert.deepEqual(await go("नया", "और नया"), [1, 2]);
+  assert.deepEqual(await go("छुक छुक", "नया", "और नया"), [0, 1, 2]);
+  assert.deepEqual(await go("नया"), [undefined]);
 });
