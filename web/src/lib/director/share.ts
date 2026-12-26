@@ -1,4 +1,5 @@
 import { GENRES, type ActorState, type Genre, type LightingTheme } from "../types.ts";
+import { SceneSchema, type SceneState } from "./scene.ts";
 import { LIGHTINGS } from "../project/schema.ts";
 
 export interface SharePayload {
@@ -6,6 +7,8 @@ export interface SharePayload {
   g: Genre;
   l: LightingTheme;
   a: Pick<ActorState, "id" | "role" | "gain" | "pan" | "rate" | "density" | "mute" | "solo" | "processed">[];
+  /** The scene, when something was changed about it. */
+  s?: SceneState;
 }
 
 export function encodeShare(payload: SharePayload): string {
@@ -24,7 +27,9 @@ export function decodeShare(raw: string): SharePayload | null {
     const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
     const parsed = JSON.parse(new TextDecoder().decode(bytes)) as SharePayload;
     if (!parsed || typeof parsed.b !== "string" || !GENRES.includes(parsed.g) || !LIGHTINGS.includes(parsed.l) || !Array.isArray(parsed.a)) return null;
-    return parsed;
+    const scene = SceneSchema.safeParse(parsed.s);
+    const { s: _, ...rest } = parsed;
+    return scene.success ? { ...rest, s: scene.data } : rest;
   } catch {
     return null;
   }

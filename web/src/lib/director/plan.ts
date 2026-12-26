@@ -1,3 +1,4 @@
+import { checkScene, repairScene } from "./scene.ts";
 import {
   ACTOR_IDS,
   GENRES,
@@ -56,6 +57,8 @@ export const GENRE_LIGHTING: Record<Genre, LightingTheme> = {
   chaos: "circus-chaos",
 };
 
+const GENRE_NAMES: Record<Genre, string> = { default: "the usual mood", comedy: "comedy", horror: "horror", drama: "drama", scifi: "sci-fi", detective: "detective", chaos: "chaos" };
+
 const GENRE_DEFAULTS: Record<Genre, DirectorChange[]> = {
   default: ACTOR_IDS.map((id) => ({ id, role: "default", rate: 1, density: 1, processed: false })),
   comedy: [
@@ -111,10 +114,37 @@ function clamp(n: number, min: number, max: number): number {
 }
 
 const VALID_ACTOR_KEYS = new Set(["id", "role", "gain", "pan", "rate", "density", "mute", "solo", "processed"]);
-const VALID_PATCH_KEYS = new Set(["revision", "genre", "lighting", "summary", "changes", "origin", "unsupportedNote"]);
+const VALID_PATCH_KEYS = new Set(["revision", "genre", "lighting", "summary", "changes", "scene", "origin", "unsupportedNote"]);
 const ROLE_SET = new Set<string>(ALLOWED_ROLES);
 const ACTOR_SET = new Set<string>(ACTOR_IDS);
 const GENRE_SET = new Set<string>(GENRES);
+
+const LIMITS = { gain: [0, 1], pan: [-1, 1], rate: [0.5, 2], density: [0.2, 2] } as const;
+
+/**
+ * Repairs a model's small slips before the strict check: "louder" past full volume becomes full volume, and a role, field or
+ * performer that does not exist is left out. The rest of the direction still counts. Null when nothing usable is left.
+ */
+export function repairModelPatch(raw: unknown, revision: number, currentGenre: Genre): Record<string, unknown> | null {
+  const r = (raw ?? {}) as Record<string, unknown>;
+  const asked: unknown[] = Array.isArray(r.changes) ? r.changes : [];
+  const changes = asked.flatMap((item) => {
+    const c = (item ?? {}) as Record<string, unknown>;
+    if (!ACTOR_SET.has(String(c.id))) return [];
+    const out: Record<string, unknown> = { id: c.id };
+    if (ROLE_SET.has(String(c.role))) out.role = c.role;
+    for (const [key, [min, max]] of Object.entries(LIMITS)) {
+      const v = typeof c[key] === "string" ? parseFloat(c[key]) : c[key];
+      if (typeof v === "number" && Number.isFinite(v)) out[key] = clamp(v, min, max);
+    }
+    for (const key of ["mute", "solo", "processed"]) if (typeof c[key] === "boolean") out[key] = c[key];
+    return Object.keys(out).length > 1 ? [out] : [];
+  });
+  const genre = GENRE_SET.has(String(r.genre)) ? (r.genre as Genre) : currentGenre;
+  const scene = repairScene(r.scene);
+  if (!changes.length && !scene.length && genre === currentGenre && (asked.length > 0 || !GENRE_SET.has(String(r.genre)))) return null;
+  return { revision, genre, summary: r.summary, changes, ...(scene.length && { scene }) };
+}
 
 export function validateDirectorPatch(input: unknown, expectedMinRevision = 0): { ok: true; patch: DirectorPatch } | { ok: false; error: string } {
   if (!input || typeof input !== "object" || Array.isArray(input)) {
@@ -186,6 +216,9 @@ export function validateDirectorPatch(input: unknown, expectedMinRevision = 0): 
     changes.push(clean);
   }
 
+  const scene = raw.scene === undefined ? [] : checkScene(raw.scene);
+  if (!scene) return { ok: false, error: "The scene changes are not usable." };
+
   return {
     ok: true,
     patch: {
@@ -194,6 +227,7 @@ export function validateDirectorPatch(input: unknown, expectedMinRevision = 0): 
       lighting: GENRE_LIGHTING[genre as Genre],
       summary: typeof raw.summary === "string" ? raw.summary.slice(0, 180) : undefined,
       changes,
+      ...(scene.length && { scene }),
       origin: raw.origin as DirectorPatch["origin"],
       unsupportedNote: typeof raw.unsupportedNote === "string" ? raw.unsupportedNote.slice(0, 220) : undefined,
     },
@@ -362,12 +396,12 @@ export function matchLocalCommand(
     genre,
     lighting: GENRE_LIGHTING[genre],
     summary: matched
-      ? `Local rule match: ${genre}${changes.length ? ` + ${changes.length} actor change(s)` : ""}`
-      : "No local rule matched.",
+      ? `Done: ${[genre !== currentGenre || genreNamed ? GENRE_NAMES[genre] : "", changes.map((c) => c.id).join(", ")].filter(Boolean).join(", with changes to ")}.`
+      : "Nothing changed.",
     changes,
     origin: "local-match",
     unsupportedNote: matched
       ? undefined
-      : "Offline matcher only supports documented genres & cast rules. Connect Sarvam 105B for arbitrary free text.",
+      : "Nothing changed. Try: add 10 butterflies, make it snow, take us to the beach, or make the train louder.",
   };
 }
