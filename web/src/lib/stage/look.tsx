@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { PerformanceMonitor } from "@react-three/drei";
 import {
-  Color, DepthTexture, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Matrix4, type MeshStandardMaterial, type Texture, PerspectiveCamera, Plane, Vector2, Vector3, Vector4, WebGLRenderTarget,
+  Color, DepthTexture, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Matrix4, type Object3D, type MeshStandardMaterial, type Texture, PerspectiveCamera, Plane, Vector2, Vector3, Vector4, WebGLRenderTarget,
 } from "three";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
@@ -47,6 +47,7 @@ export function wetGround(height: number) {
           float lod = sqrt(roughnessFactor) * 6.5;
           vec2 px = exp2(lod) / vec2(textureSize(uRefl, 0)) * 0.6;
           vec3 mirrored = (textureLod(uRefl, ruv + px, lod).rgb + textureLod(uRefl, ruv - px, lod).rgb + textureLod(uRefl, ruv + vec2(px.x, -px.y), lod).rgb + textureLod(uRefl, ruv - vec2(px.x, -px.y), lod).rgb) * 0.25;
+          mirrored = min(mirrored, vec3(1.3));
           float grazing = pow(1.0 - saturate(dot(normalize(vNormal), geometryViewDir)), 3.0);
           float gloss = 1.0 - roughnessFactor;
           outgoingLight += mirrored * mix(0.1, 0.95, grazing) * gloss * gloss * uWet;
@@ -150,7 +151,7 @@ export function Look({ floors = [0], still, grade, aperture = 0.024 }: { floors?
   const [quality, setQuality] = useState(3);
   const dpr = viewport.dpr;
   const frame = useRef(0);
-  const born = useRef(0);
+  const born = useRef(0), ready = useRef<boolean | null>(null);
 
   const rig = useMemo(() => {
     const composer = new EffectComposer(gl, new WebGLRenderTarget(4, 4, { type: HalfFloatType }));
@@ -212,6 +213,22 @@ export function Look({ floors = [0], still, grade, aperture = 0.024 }: { floors?
 
   useFrame((state, dt) => {
     const cam = camera as PerspectiveCamera;
+    if (!ready.current) {
+      if (ready.current === null) {
+        // Every shader is built at the same time while the page stays free, instead of one after the other in the first picture.
+        ready.current = false;
+        const drawn: Object3D[] = [];
+        scene.updateMatrixWorld();
+        scene.traverseVisible((o) => { if (o.layers.test(cam.layers)) drawn.push(o); });
+        gl.setRenderTarget(rig.sharp);
+        const go = () => { ready.current = true; born.current = performance.now(); };
+        gl.compileAsync({ traverse: (f: (o: Object3D) => void) => drawn.forEach(f), traverseVisible: () => {} } as unknown as Object3D, cam, scene).then(go, go);
+        gl.setRenderTarget(null);
+        setTimeout(go, 4000);
+      }
+      return;
+    }
+    gl.domElement.dataset.quality ??= String(quality);
     // Everything has moved by now, so the passes below need not walk the scene again.
     scene.matrixWorldAutoUpdate = true;
     scene.updateMatrixWorld();
@@ -221,7 +238,7 @@ export function Look({ floors = [0], still, grade, aperture = 0.024 }: { floors?
     const n = frame.current++;
     gl.shadowMap.autoUpdate = false;
     gl.shadowMap.needsUpdate = n % 2 === 0;
-    if (quality > 0 && n % 2 === 1) {
+    if (quality > 0 && n % 2 === 1 && floors.length) {
       for (const f of floors) mirrorAt(f).uniforms.uWet.value = 0;
       renderMirror(mirrorAt(floors[((n - 1) / 2) % floors.length]), gl, scene, cam);
     }
@@ -230,7 +247,9 @@ export function Look({ floors = [0], still, grade, aperture = 0.024 }: { floors?
     const u = rig.lens.uniforms;
     u.uNear.value = cam.near;
     u.uFar.value = cam.far;
-    u.uFocus.value = eye.setFromMatrixPosition(cam.matrixWorld).distanceTo(target ?? look.set(0, 1, 0)) - 1;
+    u.uFocus.value = eye.setFromMatrixPosition(cam.matrixWorld).distanceTo(target ?? look.set(0, 1, 0));
+    // Focus a little in front of the middle of the set, but right on the thing in a close shot.
+    u.uFocus.value -= Math.min(1, u.uFocus.value * 0.105);
     // Tight focus on the closed set; from further back the whole cast must stay sharp.
     u.uSharp.value = 2 + Math.max(0, u.uFocus.value - 8.8) * 0.75;
     u.uAperture.value = aperture;
@@ -240,7 +259,7 @@ export function Look({ floors = [0], still, grade, aperture = 0.024 }: { floors?
     rig.composer.render(dt);
   }, 1);
 
-  useEffect(() => { gl.domElement.dataset.quality = String(quality); }, [gl, quality]);
+  useEffect(() => { if (ready.current) gl.domElement.dataset.quality = String(quality); }, [gl, quality]);
 
   return <PerformanceMonitor bounds={() => [50, 60]} onDecline={() => performance.now() - born.current > 3000 && setQuality((n) => Math.max(0, n - 1))} />;
 }

@@ -25,6 +25,8 @@ export interface VoiceActorProps {
   to?: Vec3;
   /** Live x while a performer is walking during playback. */
   walk?: () => number | null;
+  /** Which way to look now. */
+  face?: () => number;
   cue?: keyof Staging;
   stage?: React.RefObject<Staging>;
   color: string;
@@ -97,7 +99,7 @@ const BROW: Record<string, number> = { shy: 0.32, "stage fright": 0.32, nervous:
  * Handcrafted sculpted clay voice actor. Mouth and gestures follow the performer's real, post-mute audio level.
  */
 export function VoiceActor({
-  id, body, dressed = null, position, to, walk, cue, stage, color, hatColor, scale = 1, micScale = 1, bowTie = false, selected, muted, speaking = false,
+  id, body, dressed = null, position, to, walk, face: facing, cue, stage, color, hatColor, scale = 1, micScale = 1, bowTie = false, selected, muted, speaking = false,
   soloed = false, role, phase = 0, onSelect, onDragStart, reducedMotion,
 }: VoiceActorProps) {
   const bodyRef = useRef<Group>(null);
@@ -155,7 +157,7 @@ export function VoiceActor({
     g.position.z += (z - g.position.z) * glide;
     g.position.y = y + p.y;
     g.rotation.z += (p.lean - g.rotation.z) * k;
-    g.rotation.y += (p.turn - g.rotation.y) * k;
+    g.rotation.y += (p.turn + (facing?.() ?? 0) - g.rotation.y) * k * (facing ? 0.5 : 1);
     if (headRef.current) {
       headRef.current.rotation.x += (p.headX - headRef.current.rotation.x) * k;
       headRef.current.rotation.y += (p.headY - headRef.current.rotation.y) * k;
@@ -436,7 +438,7 @@ interface Spot {
 
 /** Marks on the stage floor, before and after the reveal. */
 const MARKS: Record<Exclude<ActorId, "rain">, Spot> = {
-  train: { position: [-2.7, 0.44, -1.2], to: [-3.35, 0.6, 2.62], cue: "train", scale: 0.98, mic: 0.82 },
+  train: { position: [-2.7, 0.44, -1.2], to: [-3.35, 1, 2.62], cue: "train", scale: 0.98, mic: 0.82 },
   steps: { position: [0.1, 0.42, -2.35], scale: 0.84 },
   clock: { position: [-2.05, 0.42, -2.3], scale: 0.8 },
   bell: { position: [-1.0, 0.42, -1.4], scale: 0.86 },
@@ -508,23 +510,27 @@ function Cloud({ stage, onSelect }: { stage: React.RefObject<Staging>; onSelect:
   const puffs = useRef<(Mesh | null)[]>([]);
   const tufts = useMemo(() => [cottonGeometry(1), cottonGeometry(4), cottonGeometry(7)], []);
   useEffect(() => () => tufts.forEach((g) => g.dispose()), [tufts]);
+  const all = useRef<Group>(null);
   useFrame(() => {
     const v = stage.current.cloud;
+    // While it is still only a cloud, the cloud does the talking.
+    const said = (vocalEngine.levels.rain ?? 0) * (1 - stage.current.open);
+    all.current?.scale.set(1 + said * 0.1, 1 - said * 0.13, 1 + said * 0.1);
     puffs.current.forEach((m, i) => {
       if (!m) return;
       const [x, y, z, r] = PUFFS[i];
       m.position.set(CLOUD[0] + x * (1 + v * 0.75), CLOUD[1] + y + v * 0.42, CLOUD[2] + z - v * 0.45);
-      m.scale.setScalar(r * (1 - v * 0.22));
+      m.scale.setScalar(r * (1 - v * 0.22) * (1 + said * 0.12 * Math.sin(i * 2.1)));
     });
   });
   return (
-    <group onClick={(e) => { e.stopPropagation(); onSelect(); }}>
+    <group position={CLOUD}><group ref={all}><group position={[-CLOUD[0], -CLOUD[1], -CLOUD[2]]} onClick={(e) => { e.stopPropagation(); onSelect(); }}>
       {PUFFS.map((_, i) => (
         <mesh key={i} castShadow receiveShadow geometry={tufts[i % 3]} rotation={[i, i * 2, 0]} ref={(el) => { puffs.current[i] = el; }}>
           <Stuff of="cotton" tile={3} color="#b9bfd2" sheen={1} sheenRoughness={0.6} sheenColor="#aebbe0" />
         </mesh>
       ))}
-    </group>
+    </group></group></group>
   );
 }
 

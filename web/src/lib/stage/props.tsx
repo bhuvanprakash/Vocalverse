@@ -1,18 +1,21 @@
 "use client";
 
-import React, { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import React, { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame, type ThreeElements } from "@react-three/fiber";
 import {
-  AdditiveBlending, BufferGeometry, Color, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh, Object3D, Path, PlaneGeometry, Shape, Skeleton, SkinnedMesh, SphereGeometry, Uint16BufferAttribute, Vector2,
-  type Bone, type Group, type MeshPhysicalMaterial, type Sprite, type Texture,
+  AdditiveBlending, BufferGeometry, Color, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh, Object3D, Path, PlaneGeometry, Shape, Skeleton, SkinnedMesh, SphereGeometry, Uint16BufferAttribute, Vector2, Vector3,
+  type Bone, type Group, type MeshPhysicalMaterial, type ShaderMaterial, type Sprite, type Texture,
 } from "three";
-import { mergeGeometries, toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { wetGround } from "./look";
 import {
   awningCloth, beamFade, bumpy, chaiSign, clockFace, lampGlow, nightSky, numberPlate, puff, stationSign, surface, type SurfaceName,
+  draw, once,
 } from "./textures";
 
 export type V3 = [number, number, number];
+/** Gives a shader the very settings object the page moves. Passed as a prop they would be copied, and its clock would stand still. */
+export const sharing = (uniforms: ShaderMaterial["uniforms"]) => (m: ShaderMaterial | null) => { if (m) m.uniforms = uniforms; };
 const STEEL = "#A9ADB3", SOOT = "#1B1A1C";
 export const WARM = "#FFB463";
 
@@ -38,7 +41,7 @@ const MAPS = ["map", "normalMap", "roughnessMap"] as const;
  * Tint and tiling are baked into the vertices, and each `JOINT` group becomes a bone.
  * The originals stay in place, hidden, for clicks and for rebuilding when `sig` changes.
  */
-export function Merged({ sig = "", children }: { sig?: string; children: React.ReactNode }) {
+export function Merged({ sig = "", far = false, children }: { sig?: string; /** Too far away for its shadows to be seen. */ far?: boolean; children: React.ReactNode }) {
   const root = useRef<Group>(null);
   useLayoutEffect(() => {
     const g = root.current;
@@ -51,7 +54,7 @@ export function Merged({ sig = "", children }: { sig?: string; children: React.R
       if (o.userData.live) return;
       if (o.userData.joint) joint = joints.push(o) - 1;
       const mesh = o as Mesh, m = mesh.material as MeshPhysicalMaterial;
-      if (mesh.isMesh && !(o as InstancedMesh).isInstancedMesh && !Array.isArray(m) && !m.transparent && !Object.hasOwn(m, "onBeforeCompile")) {
+      if (mesh.isMesh && !(o as InstancedMesh).isInstancedMesh && !Array.isArray(m) && m.color && !m.transparent && !Object.hasOwn(m, "onBeforeCompile")) {
         const of = m.userData.of as SurfaceName | undefined;
         const src = mesh.geometry, count = src.attributes.position.count;
         const part = new BufferGeometry();
@@ -60,9 +63,11 @@ export function Merged({ sig = "", children }: { sig?: string; children: React.R
         part.applyMatrix4(joints[joint].matrixWorld.clone().invert().multiply(mesh.matrixWorld));
         const rep = of ? (m.normalMap ?? m.map)?.repeat : undefined, uv = part.attributes.uv;
         if (rep) for (let i = 0; i < count; i += 1) uv.setXY(i, uv.getX(i) * rep.x, uv.getY(i) * rep.y);
+        const own = m.vertexColors ? src.attributes.color : undefined;
         const tint = new Float32Array(count * 3), bone = new Uint16Array(count * 4), weight = new Float32Array(count * 4);
         for (let i = 0; i < count; i += 1) {
           m.color.toArray(tint, i * 3);
+          if (own) for (let k = 0; k < 3; k += 1) tint[i * 3 + k] *= own.getComponent(i, k);
           bone[i * 4] = joint;
           weight[i * 4] = 1;
         }
@@ -79,9 +84,9 @@ export function Merged({ sig = "", children }: { sig?: string; children: React.R
           material.color.set("#ffffff");
           material.vertexColors = true;
           if (of) for (const k of MAPS) if (m[k]) material[k] = surface(of)[k];
-          piles.set(key, (pile = { material, shadow: mesh.castShadow, parts: [] }));
+          piles.set(key, (pile = { material, shadow: mesh.castShadow && !far, parts: [] }));
         }
-        pile.shadow ||= mesh.castShadow;
+        pile.shadow ||= mesh.castShadow && !far;
         pile.parts.push(part);
         hidden.push(mesh);
       }
@@ -107,7 +112,7 @@ export function Merged({ sig = "", children }: { sig?: string; children: React.R
     });
     // Layers rather than `visible`, so live children of a merged mesh are still drawn.
     hidden.forEach((o) => o.layers.set(31));
-    g.add(...made);
+    if (made.length) g.add(...made);
     return () => {
       hidden.forEach((o) => o.layers.set(0));
       made.forEach((o) => { g.remove(o); o.geometry.dispose(); o.material.dispose(); });
@@ -118,19 +123,32 @@ export function Merged({ sig = "", children }: { sig?: string; children: React.R
 }
 
 const boxes = new Map<string, BufferGeometry>();
-/** Sleepers, planks and window bars repeat the same few sizes, so each size is built once per page. */
+/**
+ * A box with round edges, straight from the formula: every corner is a piece of a sphere, so its normals are known exactly.
+ * One step across an edge already shades like a smooth curve; the old way needed eight and a search for creases.
+ */
 function wornBox([w, h, d]: V3, radius: number): BufferGeometry {
   const key = [w, h, d, radius].join();
   let g = boxes.get(key);
   if (!g) {
-    const e = 1e-5, r = radius - e, s = new Shape();
-    s.absarc(e, e, e, -Math.PI / 2, -Math.PI, true);
-    s.absarc(e, h - r * 2, e, Math.PI, Math.PI / 2, true);
-    s.absarc(w - r * 2, h - r * 2, e, Math.PI / 2, 0, true);
-    s.absarc(w - r * 2, e, e, 0, -Math.PI / 2, true);
-    g = new ExtrudeGeometry(s, { depth: d - radius * 2, bevelEnabled: true, bevelSegments: 8, steps: 1, bevelSize: radius - e, bevelThickness: radius, curveSegments: 2 });
-    g.center();
-    boxes.set(key, (g = toCreasedNormals(g, 0.4)));
+    const cuts = radius > 0.028 ? 3 : 1, n = cuts * 2 + 2, half = [w / 2 - radius, h / 2 - radius, d / 2 - radius];
+    const bend = Array.from({ length: n }, (_, i) => (i <= cuts ? -Math.tan((1 - i / cuts) * (Math.PI / 4)) : Math.tan(((i - cuts - 1) / cuts) * (Math.PI / 4)))), side = (i: number) => (i <= cuts ? -1 : 1);
+    const pos: number[] = [], nor: number[] = [], uv: number[] = [], idx: number[] = [], p = [0, 0, 0], q = [0, 0, 0];
+    for (let axis = 0; axis < 3; axis += 1) for (const s of [1, -1]) {
+      const a = (axis + 1) % 3, b = (axis + 2) % 3, base = pos.length / 3;
+      for (let j = 0; j < n; j += 1) for (let i = 0; i < n; i += 1) {
+        const l = 1 / Math.hypot(bend[i], bend[j], 1);
+        q[a] = bend[i] * l; q[b] = bend[j] * l; q[axis] = s * l;
+        p[a] = side(i) * half[a] + q[a] * radius; p[b] = side(j) * half[b] + q[b] * radius; p[axis] = s * (half[axis] + l * radius);
+        pos.push(p[0], p[1], p[2]); nor.push(q[0], q[1], q[2]);
+        // In the size of the thing itself, so a surface has the same grain on every box.
+        if (axis === 0) uv.push(p[2], p[1]); else if (axis === 1) uv.push(p[0], p[2]); else uv.push(p[0], p[1]);
+        if (i < n - 1 && j < n - 1) { const k = base + j * n + i; if (s > 0) idx.push(k, k + 1, k + n, k + 1, k + n + 1, k + n); else idx.push(k, k + n, k + 1, k + 1, k + n, k + n + 1); }
+      }
+    }
+    g = new BufferGeometry();
+    g.setAttribute("position", new Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new Float32BufferAttribute(nor, 3)); g.setAttribute("uv", new Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+    boxes.set(key, g);
   }
   return g;
 }
@@ -170,7 +188,7 @@ export function Ground({ height, thick, size, at, color = "#ffffff", tile = 0.42
 
 /* ---------- theatre ---------- */
 
-function foldGeometry(width: number, height: number, folds: number, depth: number, hang: number) {
+export function foldGeometry(width: number, height: number, folds: number, depth: number, hang: number) {
   const g = new PlaneGeometry(width, height, folds * 10, 24);
   const p = g.attributes.position;
   for (let i = 0; i < p.count; i += 1) {
@@ -186,8 +204,8 @@ function foldGeometry(width: number, height: number, folds: number, depth: numbe
 }
 const Velvet = () => <Stuff of="cloth" tile={3} color="#7A0F1C" side={DoubleSide} sheen={1} sheenRoughness={0.35} sheenColor="#D9566A" bump={0.4} />;
 
-/** Proscenium: two heavy drapes, a swagged valance and a line of footlights. */
-export function Proscenium() {
+/** The theatre round the stage: two heavy drapes and a swagged valance, and below a line of footlights. */
+export function Curtain() {
   const side = useMemo(() => foldGeometry(1.7, 5.1, 6, 0.13, 0), []);
   const top = useMemo(() => foldGeometry(13.8, 0.85, 34, 0.07, 0.22), []);
   useEffect(() => () => { side.dispose(); top.dispose(); }, [side, top]);
@@ -195,6 +213,12 @@ export function Proscenium() {
     <>
       {[-6, 6].map((x) => <mesh key={x} castShadow receiveShadow geometry={side} position={[x, 2.45, 3.2]}><Velvet /></mesh>)}
       <mesh castShadow geometry={top} position={[0, 4.75, 3.3]}><Velvet /></mesh>
+    </>
+  );
+}
+export function Footlights() {
+  return (
+    <>
       <Box at={[0, -0.02, 4.02]} size={[13.6, 0.2, 0.22]}><Stuff of="paint" tile={0.6} color="#8A6428" metalness={0.75} /></Box>
       {Array.from({ length: 13 }, (_, i) => (
         <group key={i} position={[-5.4 + i * 0.9, 0.1, 3.96]}>
@@ -226,53 +250,13 @@ export function Sky() {
 
 /* ---------- station ---------- */
 
-/** The station building: limewashed brick, five lit arches, a tiled parapet. */
-export function Arcade({ wall: tint = "#C9B48C" }: { wall?: string }) {
-  const wall = useMemo(() => {
-    const s = new Shape([new Vector2(-6.8, 0), new Vector2(6.8, 0), new Vector2(6.8, 3.25), new Vector2(-6.8, 3.25)]);
-    for (let i = 0; i < 6; i += 1) {
-      const x = -5.5 + i * 2.2;
-      const h = new Path();
-      h.moveTo(x - 0.62, 0.02);
-      h.lineTo(x - 0.62, 1.55);
-      h.absarc(x, 1.55, 0.62, Math.PI, 0, true);
-      h.lineTo(x + 0.62, 0.02);
-      s.holes.push(h);
-    }
-    return new ExtrudeGeometry(s, { depth: 0.32, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.02, bevelSegments: 2, curveSegments: 24 });
-  }, []);
-  useEffect(() => () => wall.dispose(), [wall]);
-  return (
-    <group position={[0, 0, -3.35]}>
-      <mesh castShadow receiveShadow geometry={wall}><Stuff of="plaster" tile={0.32} color={tint} /></mesh>
-      {Array.from({ length: 6 }, (_, i) => (
-        <group key={i} position={[-5.5 + i * 2.2, 0, 0]}>
-          <mesh position={[0, 1.1, -0.5]}>
-            <planeGeometry args={[1.8, 2.4]} />
-            <meshBasicMaterial map={lampGlow()} color={i % 3 === 1 ? "#6b5a50" : "#ffffff"} />
-          </mesh>
-          {/* Fanlight and door frame, dark against the room behind */}
-          {[-0.3, 0, 0.3].map((x) => <Box key={x} at={[x, 1.08, 0.06]} size={[0.035, 2.15, 0.05]}><Stuff of="planks" color="#33402f" /></Box>)}
-          {[0.75, 1.55].map((y) => <Box key={y} at={[0, y, 0.06]} size={[1.24, 0.05, 0.06]}><Stuff of="planks" color="#33402f" /></Box>)}
-          <Box at={[0, 0.38, 0.06]} size={[1.22, 0.72, 0.05]}><Stuff of="planks" tile={1.2} color="#4e6149" /></Box>
-          <Box at={[1.1, 1.3, 0.38]} size={[0.26, 2.6, 0.1]}><Stuff of="plaster" tile={0.6} color="#B79E74" /></Box>
-        </group>
-      ))}
-      <Box at={[0, 0.2, 0.36]} size={[13.6, 0.4, 0.1]}><Stuff of="plaster" tile={0.6} color="#5E2A22" /></Box>
-      <Box at={[0, 2.72, 0.4]} size={[13.6, 0.14, 0.22]}><Stuff of="plaster" tile={0.6} color="#D8C49C" /></Box>
-      <Box at={[0, 3.32, 0.26]} size={[13.8, 0.16, 0.6]}><Stuff of="plaster" tile={0.6} color="#D8C49C" /></Box>
-      {[-2.7, 2.7].map((x) => <pointLight key={x} position={[x, 1.8, 1]} color={WARM} intensity={5} distance={5} decay={2} />)}
-    </group>
-  );
-}
-
 const RAIL: [number, number][] = [[-0.06, 0], [0.06, 0], [0.06, 0.012], [0.014, 0.024], [0.014, 0.062], [0.034, 0.072], [0.034, 0.098], [-0.034, 0.098], [-0.034, 0.072], [-0.014, 0.062], [-0.014, 0.024], [-0.06, 0.012]];
 
 /** Rails on timber sleepers in a bed of loose stone. */
 export function Track({ z }: { z: number }) {
   const rail = useMemo(() => new ExtrudeGeometry(new Shape(RAIL.map(([x, y]) => new Vector2(x, y))), { depth: 13, bevelEnabled: false }), []);
   const stone = useMemo(() => {
-    const g = new IcosahedronGeometry(0.055, 0);
+    const g = new IcosahedronGeometry(0.04, 0);
     const p = g.attributes.position;
     for (let i = 0; i < p.count; i += 1) {
       const k = 0.72 + bumpy(p.getX(i) * 90, p.getY(i) * 90, p.getZ(i) * 90) * 0.6;
@@ -295,7 +279,7 @@ export function Track({ z }: { z: number }) {
       o.scale.setScalar(0.55 + d * 0.8);
       o.updateMatrix();
       m.setMatrixAt(i, o.matrix);
-      m.setColorAt(i, c.setHSL(0.07 + a * 0.05, 0.06 + b * 0.1, 0.1 + d * 0.16));
+      m.setColorAt(i, c.setHSL(0.07 + a * 0.05, 0.06 + b * 0.1, 0.05 + d * d * 0.15));
     }
     m.instanceMatrix.needsUpdate = true;
     if (m.instanceColor) m.instanceColor.needsUpdate = true;
@@ -303,7 +287,7 @@ export function Track({ z }: { z: number }) {
   return (
     <group position={[0, 0, z]}>
       <Box at={[0, 0.005, 0]} size={[13.2, 0.03, 1.5]}><meshStandardMaterial color="#17130f" roughness={1} /></Box>
-      <instancedMesh ref={stones} args={[stone, undefined, 2600]} receiveShadow>
+      <instancedMesh ref={stones} args={[stone, undefined, 5200]} receiveShadow>
         <meshStandardMaterial roughness={0.62} />
       </instancedMesh>
       {Array.from({ length: 21 }, (_, i) => (
@@ -332,7 +316,7 @@ export function LampPost({ at, power = 14 }: { at: V3; power?: number }) {
       </mesh>
       <Bulb at={[0, 2.52, 0]} size={0.055} power={9} />
       <Turned at={[0, 2.65, 0]} profile={CAP}><Stuff of="paint" color="#26332c" metalness={0.4} /></Turned>
-      <pointLight position={[0, 2.5, 0.12]} color={WARM} intensity={power} distance={8} decay={2} />
+      {power > 0 && <pointLight position={[0, 2.5, 0.12]} color={WARM} intensity={power} distance={8} decay={2} />}
     </group>
   );
 }
@@ -474,19 +458,28 @@ export function Trunk({ at, size, turn = 0, color }: { at: V3; size: V3; turn?: 
   );
 }
 
-const KETTLE: [number, number][] = [[0, 0], [0.1, 0], [0.13, 0.05], [0.125, 0.11], [0.07, 0.17], [0.06, 0.18], [0.045, 0.2], [0.015, 0.21], [0.018, 0.235], [0, 0.24]];
+const KETTLE: [number, number][] = [[0, 0], [0.1, 0], [0.13, 0.05], [0.125, 0.11], [0.07, 0.17], [0.06, 0.18], [0.05, 0.176], [0, 0.17]];
+const LID: [number, number][] = [[0.064, 0], [0.062, 0.008], [0.046, 0.024], [0.016, 0.034], [0.019, 0.058], [0, 0.063]];
 const KULHAD: [number, number][] = [[0, 0], [0.026, 0], [0.033, 0.04], [0.042, 0.08], [0.036, 0.08], [0.028, 0.015], [0, 0.012]];
 const JAR: [number, number][] = [[0, 0], [0.06, 0], [0.066, 0.02], [0.066, 0.13], [0.045, 0.16], [0.045, 0.18]];
 
-export function ChaiStall() {
+/** `talk` is how loudly the kettle is speaking, 0 to 1: its lid rattles and it steams. */
+export function ChaiStall({ talk }: { talk?: () => number } = {}) {
   const steam = useRef<(Sprite | null)[]>([]);
+  const kettle = useRef<Group>(null), lid = useRef<Group>(null);
   useFrame(({ clock }) => steam.current.forEach((s, i) => {
     if (!s) return;
     const c = (clock.getElapsedTime() * 0.28 + i / 4) % 1;
     s.position.set(-0.3 + Math.sin(c * 5 + i) * 0.03, 1.36 + c * 0.5, 0.12);
-    s.scale.setScalar(0.1 + c * 0.32);
-    s.material.opacity = Math.sin(c * Math.PI) * 0.22;
+    const v = talk?.() ?? 0;
+    s.scale.setScalar((0.1 + c * 0.32) * (1 + v * 0.9));
+    s.material.opacity = Math.sin(c * Math.PI) * (0.22 + v * 0.5);
   }));
+  useFrame(({ clock }) => {
+    const v = talk?.() ?? 0, t = clock.getElapsedTime();
+    if (kettle.current) { kettle.current.rotation.z = Math.sin(t * 31) * v * 0.07; kettle.current.scale.set(1 + v * 0.06, 1 - v * 0.05, 1 + v * 0.06); }
+    if (lid.current) { lid.current.position.y = 0.178 + v * 0.05; lid.current.rotation.z = -v * 0.45 + Math.sin(t * 39) * v * 0.12; }
+  });
   return (
     <group>
       {[0.14, 0.38, 0.62, 0.86].map((y) => <Box key={y} at={[0, y, 0.44]} size={[1.4, 0.225, 0.04]}><Stuff of="planks" tile={0.9} color="#c08a5e" /></Box>)}
@@ -501,7 +494,8 @@ export function ChaiStall() {
       <PendantLamp at={[0.1, 1.72, 0.1]} power={3.4} />
       <Rod at={[-0.34, 1.1, 0.1]} r={0.15} l={0.1}><Iron /></Rod>
       <mesh position={[-0.34, 1.152, 0.1]} rotation={[-Math.PI / 2, 0, 0]}><ringGeometry args={[0.1, 0.135, 28]} /><meshStandardMaterial color="#100" emissive="#ff5a1c" emissiveIntensity={4} /></mesh>
-      <group position={[-0.34, 1.16, 0.1]}>
+      <group ref={kettle} userData={JOINT} position={[-0.34, 1.16, 0.1]}>
+        <group ref={lid} userData={JOINT} position={[0, 0.178, 0]}><Turned profile={LID}><Brass /></Turned></group>
         <Turned profile={KETTLE}><Stuff of="iron" tile={1.5} color="#f0e4d2" metalness={1} roughness={0.5} bump={0.5} map={null} /></Turned>
         <Rod at={[0.15, 0.1, 0]} r={0.03} r2={0.014} l={0.14} turn={[0, 0, -0.9]} sides={12}><Steel /></Rod>
         <mesh position={[0, 0.17, 0]}><torusGeometry args={[0.1, 0.009, 8, 24, Math.PI]} /><Iron /></mesh>
@@ -533,7 +527,7 @@ export function Signal({ lamp }: { lamp: React.RefObject<Mesh | null> }) {
 
 /* ---------- the locomotive ---------- */
 
-function Wheel({ at, r = 0.25 }: { at: V3; r?: number }) {
+export function Wheel({ at, r = 0.25 }: { at: V3; r?: number }) {
   return (
     <group position={at} name="wheel">
       <mesh castShadow><torusGeometry args={[r - 0.022, 0.026, 12, 44]} /><Stuff of="iron" color="#d8d0c8" metalness={0.95} roughness={0.6} /></mesh>
@@ -545,30 +539,60 @@ function Wheel({ at, r = 0.25 }: { at: V3; r?: number }) {
     </group>
   );
 }
-const Maroon = ({ tile = 1 }: { tile?: number }) => <Stuff of="paint" tile={tile} color="#8A1A1E" clearcoat={0.55} clearcoatRoughness={0.28} metalness={0.15} />;
+/** What the locomotive is painted. */
+export const Livery = createContext("#8A1A1E");
+const Maroon = ({ tile = 1 }: { tile?: number }) => <Stuff of="paint" tile={tile} color={useContext(Livery)} clearcoat={0.55} clearcoatRoughness={0.28} metalness={0.15} />;
 const Black = () => <Stuff of="paint" color="#2a292b" metalness={0.45} />;
 const DOME: [number, number][] = [[0.15, 0], [0.13, 0.03], [0.125, 0.12], [0.1, 0.19], [0.05, 0.225], [0, 0.23]];
 const FUNNEL: [number, number][] = [[0.17, 0], [0.12, 0.05], [0.1, 0.12], [0.105, 0.32], [0.15, 0.36], [0.155, 0.4], [0.12, 0.41], [0.1, 0.38]];
 
 /** Built in two halves so it can come apart in the reveal. */
-export function Locomotive({ front, rear }: { front: React.RefObject<Group | null>; rear: React.RefObject<Group | null> }) {
+const coals = once(() => draw(256, 256, (c) => {
+  c.fillStyle = "#1a0400"; c.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 260; i += 1) {
+    const a = i * 2.4, d = Math.sqrt(i / 260) * 122, x = 128 + Math.cos(a) * d, y = 128 + Math.sin(a) * d, heat = Math.max(0, 1 - d / 128) * 0.75 + ((i * 37) % 10) / 32;
+    const g = c.createRadialGradient(x, y, 0, x, y, 15);
+    g.addColorStop(0, `rgba(255,${Math.round(70 + heat * 150)},${Math.round(heat * 70)},${0.35 + heat * 0.6})`); g.addColorStop(1, "rgba(120,10,0,0)");
+    c.fillStyle = g; c.fillRect(x - 15, y - 15, 30, 30);
+  }
+}));
+/** `door` swings the smokebox door on its hinge, with the fire behind it: the mouth of the engine. */
+export function Locomotive({ front, rear, door }: { front: React.RefObject<Group | null>; rear: React.RefObject<Group | null>; door?: React.RefObject<Group | null> }) {
   return (
     <group>
       <group ref={front} userData={JOINT}>
         <Box at={[0.68, 0.42, 0]} size={[1.42, 0.09, 0.62]}><Black /></Box>
         <Box at={[0.6, 0.53, 0]} size={[1.24, 0.03, 0.86]}><Black /></Box>
+        {/* What is seen when it opens: the boiler's tubes, and a footplate that slides out for the driver to stand on */}
+        <Rod at={[-0.024, 0.92, 0]} r={0.29} l={0.012} turn={Z90} sides={40}><Iron /></Rod>
+        {Array.from({ length: 37 }, (_, i) => { const a = i * 2.4, d = Math.sqrt(i / 37) * 0.245; return <Rod key={i} at={[-0.034, 0.92 + Math.cos(a) * d, Math.sin(a) * d]} r={0.017} l={0.014} turn={Z90} sides={10}><Brass /></Rod>; })}
+        <Box at={[-0.5, 0.435, 0]} size={[1, 0.02, 0.56]}><Stuff of="deckplate" tile={0.6} color="#8b8f94" metalness={0.6} /></Box>
         <Rod at={[0.5, 0.92, 0]} r={0.31} l={1.04} turn={Z90} sides={48}><Maroon tile={2} /></Rod>
         <Rod at={[1.18, 0.92, 0]} r={0.32} l={0.36} turn={Z90} sides={48}><Black /></Rod>
         {[0.06, 0.36, 0.68, 0.99].map((x) => <Rod key={x} at={[x, 0.92, 0]} r={0.319} l={0.028} turn={Z90} sides={48}><Brass /></Rod>)}
         {/* Smokebox door */}
-        <mesh position={[0.905, 0.92, 0]} rotation={[0, 0, -Math.PI / 2]} castShadow><sphereGeometry args={[0.54, 36, 12, 0, Math.PI * 2, 0, 0.5]} /><Black /></mesh>
-        <Rod at={[1.37, 0.92, 0]} r={0.27} l={0.03} turn={Z90} sides={48}><Black /></Rod>
-        <Rod at={[1.46, 0.92, 0]} r={0.02} l={0.07} turn={Z90}><Steel /></Rod>
+        <mesh position={[1.3615, 0.92, 0]} rotation={[0, Math.PI / 2, 0]}><circleGeometry args={[0.25, 40]} /><meshStandardMaterial color="#100" emissive="#ffffff" emissiveMap={coals()} emissiveIntensity={2.6} /></mesh>
+        <group ref={door} userData={JOINT} position={[1.37, 0.92, -0.27]}>
+          <mesh position={[-0.465, 0, 0.27]} rotation={[0, 0, -Math.PI / 2]} castShadow><sphereGeometry args={[0.54, 36, 12, 0, Math.PI * 2, 0, 0.5]} /><Black /></mesh>
+          <Rod at={[0, 0, 0.27]} r={0.27} l={0.03} turn={Z90} sides={48}><Black /></Rod>
+          <Rod at={[0.09, 0, 0.27]} r={0.02} l={0.07} turn={Z90}><Steel /></Rod>
+        </group>
         {Array.from({ length: 18 }, (_, i) => <mesh key={i} position={[1.363, 0.92 + Math.cos(i * 0.349) * 0.297, Math.sin(i * 0.349) * 0.297]}><sphereGeometry args={[0.011, 8, 6]} /><Iron /></mesh>)}
         <Turned at={[1.16, 1.2, 0]} profile={FUNNEL}><Stuff of="paint" color="#2a292b" metalness={0.45} side={DoubleSide} /></Turned>
         <mesh position={[1.16, 1.585, 0]} rotation={X90}><torusGeometry args={[0.145, 0.018, 10, 32]} /><Brass /></mesh>
         <Turned at={[0.52, 1.19, 0]} profile={DOME}><Brass /></Turned>
         <Turned at={[0.12, 1.2, 0]} profile={DOME} scale={0.72}><Maroon /></Turned>
+        {/* Rows of rivets where the boiler plates meet */}
+        {[0.21, 0.52, 0.84].map((x) => Array.from({ length: 22 }, (_, i) => { const a = 0.35 + (i / 21) * 5.6; return <mesh key={`${x}${i}`} position={[x, 0.92 - Math.cos(a) * 0.311, Math.sin(a) * 0.311]}><sphereGeometry args={[0.0075, 6, 4]} /><Brass /></mesh>; }))}
+        {/* Safety valves, whistle, and guards over the wheels */}
+        {[-0.05, 0.05].map((z) => <Turned key={z} at={[0.3, 1.22, z]} profile={[[0.03, 0], [0.026, 0.05], [0.014, 0.06], [0.014, 0.14], [0.026, 0.15], [0.02, 0.175], [0, 0.18]]}><Brass /></Turned>)}
+        <Turned at={[0.02, 1.2, 0.17]} profile={[[0.012, 0], [0.012, 0.13], [0.03, 0.14], [0.03, 0.25], [0.012, 0.28], [0, 0.29]]}><Brass /></Turned>
+        <Box at={[0.6, 0.538, 0]} size={[1.27, 0.018, 0.9]}><Stuff of="paint" color="#8f2a22" /></Box>
+        {[0.35, -0.35].map((z) => <group key={`p${z}`}>{[0.24, 0.76].map((x) => <mesh key={x} castShadow position={[x, 0.25, z * 0.93]} rotation={X90}><cylinderGeometry args={[0.295, 0.295, 0.13, 28, 1, true, Math.PI / 2 + 0.35, Math.PI - 0.7]} /><Stuff of="paint" color="#2a292b" metalness={0.45} side={DoubleSide} /></mesh>)}</group>)}
+        {/* Hook, chain and brake hoses on the buffer beam */}
+        <mesh position={[1.49, 0.38, 0]} rotation={X90}><torusGeometry args={[0.035, 0.012, 8, 20, 4.6]} /><Iron /></mesh>
+        {[0, 1, 2].map((i) => <mesh key={i} position={[1.5, 0.32 - i * 0.045, 0]} rotation={[0, i % 2 ? Math.PI / 2 : 0, 0]}><torusGeometry args={[0.024, 0.007, 6, 14]} /><Iron /></mesh>)}
+        {[-0.14, 0.14].map((z) => <mesh key={z} position={[1.47, 0.36, z]} rotation={[0, 0, -0.4]}><torusGeometry args={[0.07, 0.014, 8, 18, 3.4]} /><Black /></mesh>)}
         {/* Headlamp */}
         <Rod at={[1.36, 1.33, 0]} r={0.09} l={0.14} turn={Z90} sides={28}><Brass /></Rod>
         <mesh position={[1.435, 1.33, 0]} rotation={[0, Math.PI / 2, 0]}><circleGeometry args={[0.075, 28]} /><meshStandardMaterial color="#201208" emissive="#ffd9a0" emissiveIntensity={9} /></mesh>
@@ -600,6 +624,10 @@ export function Locomotive({ front, rear }: { front: React.RefObject<Group | nul
         {[[-0.05, 0.4], [-0.05, -0.4], [-0.99, 0.4], [-0.99, -0.4]].map(([x, z]) => <Box key={`${x}${z}`} at={[x, 1.24, z]} size={[0.09, 0.54, 0.05]}><Maroon /></Box>)}
         {[0.4, -0.4].map((z) => <Box key={z} at={[-0.52, 1.46, z]} size={[1.03, 0.1, 0.05]}><Maroon /></Box>)}
         <Box at={[-0.01, 1.22, 0]} size={[0.04, 0.56, 0.8]}><Black /></Box>
+        {/* Brass round the cab openings, ribs on the roof, steps up, and coal in the bunker */}
+        {[0.428, -0.428].map((z) => <group key={`f${z}`}>{[[-0.52, 1.405, 0.86, 0.018], [-0.52, 0.99, 0.86, 0.018]].map(([x, y, l, h]) => <Box key={y} at={[x, y, z]} size={[l, h, 0.014]}><Brass /></Box>)}{[-0.1, -0.94].map((x) => <Box key={x} at={[x, 1.2, z]} size={[0.018, 0.42, 0.014]}><Brass /></Box>)}</group>)}
+        {[-1, -0.68, -0.36, -0.04].map((x) => <group key={x} position={[x, 0.95, 0]} rotation={[0, Math.PI / 2, 0]}><mesh rotation={[0, 0, Math.PI / 2 - 0.64]}><torusGeometry args={[0.763, 0.009, 6, 24, 1.28]} /><Iron /></mesh></group>)}
+        {Array.from({ length: 34 }, (_, i) => <mesh key={`c${i}`} castShadow position={[-0.99 + bumpy(i, 1, 2) * 0.22, 0.99 + bumpy(i, 4, 3) * 0.07, (bumpy(i, 7, 5) - 0.5) * 0.7]} rotation={[i, i * 2, i * 3]}><icosahedronGeometry args={[0.045 + (i % 4) * 0.008, 0]} /><Stuff of="rock" color="#2b2b30" roughness={0.5} metalness={0.2} /></mesh>)}
         <mesh position={[-0.035, 1.12, 0]} rotation={[0, -Math.PI / 2, 0]}><circleGeometry args={[0.12, 24]} /><meshStandardMaterial color="#200" emissive="#ff6a1f" emissiveIntensity={6} /></mesh>
         <pointLight position={[-0.45, 1.25, 0]} color="#ff9040" intensity={1.6} distance={1.9} decay={2} />
         <mesh castShadow position={[-0.52, 0.95, 0]} rotation={[0, 0, Math.PI / 2]}><cylinderGeometry args={[0.76, 0.76, 1.2, 40, 1, true, Math.PI / 2 - 0.64, 1.28]} /><Stuff of="paint" tile={2} color="#2a292b" metalness={0.45} side={DoubleSide} /></mesh>
@@ -619,45 +647,52 @@ export function Locomotive({ front, rear }: { front: React.RefObject<Group | nul
 
 /* ---------- weather ---------- */
 
-/** Thin motion-blurred streaks and the rings they leave on the ground. `amount` is 0..4. */
-export function Rainfall({ amount, still, floor = 0.02 }: { amount: () => number; still: boolean; floor?: number }) {
-  const drops = useRef<InstancedMesh>(null), rings = useRef<InstancedMesh>(null);
-  const o = useMemo(() => new Object3D(), []);
-  useFrame(({ clock }) => {
+const RAIN = 5200, RINGS = 700;
+const scatter = (n: number) => { const a = new Float32Array(n * 3); for (let i = 0; i < n; i += 1) a.set([(i * 0.61803399 + 0.5) % 1, (i * 0.75487767 + 0.5) % 1, (i * 0.56984029 + 0.5) % 1], i * 3); return a; };
+/**
+ * Rain over the whole country. The drops fill a block of air that goes where the camera looks and wraps round at its edges, so it has no end to find.
+ * The graphics card moves them; the page only says how hard it rains. `amount` is 0..4.
+ */
+export function Rainfall({ amount, still, floor = 0.02 }: { amount: () => number; still: boolean; /** Height of the platform the rings lie on. */ floor?: number }) {
+  const drops = useRef<InstancedMesh>(null), rings = useRef<InstancedMesh>(null), looking = useMemo(() => new Vector3(), []);
+  const uniforms = useMemo(() => ({ uTime: { value: 0 }, uMid: { value: new Vector3() }, uFloor: { value: floor } }), [floor]);
+  const seeds = useMemo(() => [scatter(RAIN), scatter(RINGS)], []);
+  useFrame(({ clock, camera }) => {
     if (!drops.current || !rings.current) return;
-    const t = still ? 0 : clock.getElapsedTime(), k = amount();
-    drops.current.count = Math.min(900, Math.round(k * 260));
-    rings.current.count = still ? 0 : Math.min(160, Math.round(k * 46));
-    for (let i = 0; i < drops.current.count; i += 1) {
-      const a = (i * 0.61803) % 1, b = (i * 0.75487) % 1, c = (i * 0.5698) % 1;
-      const fall = (t * (1.5 + c * 0.5) + a * 7) % 1;
-      o.position.set(-6.4 + a * 12.8 - fall * 0.35, 5.2 - fall * 5.2, -2.9 + b * 6.6);
-      o.rotation.set(0, 0, -0.067);
-      o.scale.set(1, 0.7 + c * 0.8, 1);
-      o.updateMatrix();
-      drops.current.setMatrixAt(i, o.matrix);
-    }
-    for (let i = 0; i < rings.current.count; i += 1) {
-      const life = (t * 1.7 + ((i * 0.61803) % 1)) % 1, n = Math.floor(t * 1.7 + ((i * 0.61803) % 1));
-      const a = ((i * 7 + n * 13) * 0.7548) % 1, b = ((i * 11 + n * 5) * 0.5698) % 1;
-      o.position.set(-5.4 + a * 10.8, floor, -1.4 + b * 3.2);
-      o.rotation.set(-Math.PI / 2, 0, 0);
-      const s = 0.012 + life * 0.05;
-      o.scale.set(s, s, (1 - life) * 0.01);
-      o.updateMatrix();
-      rings.current.setMatrixAt(i, o.matrix);
-    }
-    drops.current.instanceMatrix.needsUpdate = rings.current.instanceMatrix.needsUpdate = true;
+    const k = Math.max(0, amount());
+    if (!still) uniforms.uTime.value = clock.getElapsedTime();
+    camera.getWorldDirection(looking);
+    uniforms.uMid.value.set(looking.x, 0, looking.z).normalize().multiplyScalar(14).add(camera.position);
+    drops.current.count = Math.min(RAIN, Math.round(k * 1500));
+    rings.current.count = still ? 0 : Math.min(RINGS, Math.round(k * 200));
   });
   return (
     <>
-      <instancedMesh ref={drops} args={[undefined, undefined, 900]} frustumCulled={false}>
-        <planeGeometry args={[0.005, 0.42]} />
-        <meshBasicMaterial color="#cfdcf2" transparent opacity={0.17} depthWrite={false} side={DoubleSide} />
+      <instancedMesh ref={drops} args={[undefined, undefined, RAIN]} frustumCulled={false}>
+        <planeGeometry args={[1, 1]}><instancedBufferAttribute attach="attributes-seed" args={[seeds[0], 3]} /></planeGeometry>
+        <shaderMaterial transparent depthWrite={false} side={DoubleSide} ref={sharing(uniforms)} vertexShader={`uniform float uTime; uniform vec3 uMid; attribute vec3 seed; varying float vA; varying float vY;
+          void main() {
+            vec3 box = vec3(34.0, 11.0, 34.0);
+            float fall = fract(seed.y + uTime * (0.75 + seed.x * 0.25)), len = 0.3 + seed.z * 0.34;
+            vec3 p = vec3(0.0, box.y * (1.0 - fall), 0.0);
+            p.xz = uMid.xz + (fract((seed.xz * box.xz - uMid.xz) / box.xz) - 0.5) * box.xz; p.x -= fall * 0.75;
+            vec3 away = p - cameraPosition; float far = length(away);
+            vec3 down = normalize(vec3(0.068, 1.0, 0.0)), across = normalize(cross(away, down));
+            p += across * position.x * max(0.005, far * 0.00075) + down * position.y * len;
+            vA = smoothstep(1.2, 3.5, far) * (1.0 - smoothstep(24.0, 31.0, far)); vY = position.y;
+            gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+          }`} fragmentShader={"varying float vA; varying float vY; void main() { gl_FragColor = vec4(0.62, 0.71, 0.88, 0.24 * vA * smoothstep(0.5, 0.1, abs(vY))); }"} />
       </instancedMesh>
-      <instancedMesh ref={rings} args={[undefined, undefined, 160]} frustumCulled={false}>
-        <ringGeometry args={[0.8, 1, 20]} />
-        <meshBasicMaterial color="#dbe6f7" transparent opacity={0.16} depthWrite={false} />
+      <instancedMesh ref={rings} args={[undefined, undefined, RINGS]} frustumCulled={false}>
+        <ringGeometry args={[0.8, 1, 18]}><instancedBufferAttribute attach="attributes-seed" args={[seeds[1], 3]} /></ringGeometry>
+        <shaderMaterial transparent depthWrite={false} ref={sharing(uniforms)} vertexShader={`uniform float uTime, uFloor; attribute vec3 seed; varying float vA;
+          void main() {
+            float beat = uTime * 1.7 + seed.x, life = fract(beat), n = floor(beat);
+            vec2 at = fract(seed.yz + vec2(n * 0.7548, n * 0.5698)); vec3 p = vec3((at.x - 0.5) * 26.0, 0.0, at.y * 9.0 - 3.2);
+            p.y = p.z > -0.7 && p.z < 1.9 ? uFloor : 0.02;
+            p.xz += position.xy * (0.012 + life * 0.05); vA = 1.0 - life;
+            gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+          }`} side={DoubleSide} fragmentShader={"varying float vA; void main() { gl_FragColor = vec4(0.7, 0.78, 0.92, 0.16 * vA); }"} />
       </instancedMesh>
     </>
   );

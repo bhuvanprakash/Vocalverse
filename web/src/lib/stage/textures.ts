@@ -86,11 +86,11 @@ export function surface(name: SurfaceName, repeatX = 1, repeatY = repeatX): Surf
   return s;
 }
 
-function once<T>(make: () => T): () => T {
+export function once<T>(make: () => T): () => T {
   let v: T | undefined;
   return () => (v ??= make());
 }
-function draw(w: number, h: number, paint: (c: CanvasRenderingContext2D) => void): CanvasTexture {
+export function draw(w: number, h: number, paint: (c: CanvasRenderingContext2D) => void): CanvasTexture {
   const canvas = document.createElement("canvas");
   canvas.width = w;
   canvas.height = h;

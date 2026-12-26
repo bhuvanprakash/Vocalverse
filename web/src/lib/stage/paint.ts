@@ -59,10 +59,11 @@ const RECIPES = {
   /** Limewash over brick, stained by many monsoons and flaking near damp patches. */
   plaster: (u: number, v: number): Texel => {
     const big = fbm(u, v, 3, 6), grain = fbm(u, v, 56, 3), runs = noise(u * 36, v * 2, 36, 2);
-    const gone = step(0.69, 0.72, fbm(u + 0.2, v + 0.6, 5, 5));
+    // The top coat goes first, then the render under it, and only in the middle of the worst places the brick shows.
+    const loss = fbm(u + 0.2, v + 0.6, 5, 7), bare = step(0.645, 0.66, loss), gone = step(0.7, 0.72, loss), hair = (1 - step(0, 0.006, Math.abs(fbm(u + 0.7, v + 0.3, 6, 5) - 0.5))) * step(0.52, 0.66, fbm(u + 0.4, v + 0.9, 4, 3));
     const wall = tint([236, 230, 218], (0.62 + big * 0.42) * (0.9 + grain * 0.14) * (0.88 + runs * 0.16));
-    const under = RECIPES.brick(u, v);
-    return { c: blend(wall, under.c, gone), h: mix(0.75 + grain * 0.08 + big * 0.1, under.h * 0.5, gone), r: 0.88 };
+    const under = RECIPES.brick(u, v), render = tint([168, 156, 138], 0.6 + grain * 0.5), old: RGB = [under.c[0] * 0.8 + 14, under.c[1] * 0.92 + 16, under.c[2] * 0.95 + 16];
+    return { c: tint(blend(blend(wall, render, bare), old, gone), 1 - hair * 0.3), h: mix(mix(0.75 + grain * 0.08 + big * 0.1, 0.58 + grain * 0.12, bare), under.h * 0.42, gone) - hair * 0.12, r: 0.88 };
   },
   planks: (u: number, v: number): Texel => {
     const n = 6, plank = Math.floor(v * n), f = v * n - plank;
@@ -76,7 +77,7 @@ const RECIPES = {
   /** Old gloss paint: tinted by the material; chips and soot come from here. */
   paint: (u: number, v: number): Texel => {
     const orange = fbm(u, v, 64, 2), grime = fbm(u, v, 4, 6);
-    const chip = step(0.715, 0.735, fbm(u + 0.4, v + 0.8, 12, 5));
+    const chip = step(0.76, 0.79, fbm(u + 0.4, v + 0.8, 34, 4)) * step(0.45, 0.6, fbm(u + 0.2, v + 0.5, 5, 3));
     const k = 0.62 + grime * 0.6;
     return { c: blend(tint([238, 234, 228], k), [58, 44, 38], chip), h: 0.6 + orange * 0.05 - chip * 0.35, r: mix(0.2 + (1 - grime) * 0.4, 0.85, chip) };
   },
@@ -109,17 +110,83 @@ const RECIPES = {
     const a = fbm(u, v, 10, 6), strands = Math.abs(fbm(u + 0.3, v, 18, 4) - 0.5) * 2;
     return { c: tint([240, 240, 246], 0.66 + a * 0.4), h: a * 0.8 + (1 - strands) * 0.4, r: 1 };
   },
+  /** Short turf seen from standing height: blades over soil, with bare and yellowed patches. */
+  turf: (u: number, v: number): Texel => {
+    const patch = fbm(u, v, 4, 5), bare = step(0.6, 0.76, fbm(u + 0.3, v + 0.7, 6, 5));
+    const blade = noise(u * 150, v * 70, 150, 70) * 0.55 + noise(u * 70 + 3, v * 150, 70, 150) * 0.45;
+    const green = blend([112, 132, 66], [158, 158, 92], patch);
+    return { c: blend(tint(green, 0.45 + blade * 0.85), tint([128, 104, 76], 0.6 + blade * 0.5), bare * 0.7), h: blade * 0.8 + patch * 0.2, r: 0.95 };
+  },
+  /** Trodden earth: fine grit, small stones, dried cracks. */
+  soil: (u: number, v: number): Texel => {
+    const big = fbm(u, v, 3, 6), grit = fbm(u, v, 70, 3), stone = step(0.7, 0.76, fbm(u + 0.4, v + 0.2, 34, 2));
+    const crack = 1 - step(0.0, 0.035, Math.abs(fbm(u + 0.6, v + 0.1, 7, 4) - 0.5));
+    const k = (0.62 + big * 0.62) * (0.72 + grit * 0.5) * (1 - crack * 0.35);
+    return { c: blend(tint([214, 196, 172], k), tint([226, 222, 214], 0.6 + grit * 0.5), stone * 0.75), h: big * 0.25 + grit * 0.3 + stone * 0.55 - crack * 0.3, r: 0.96 };
+  },
+  /** Dry sand combed into ripples by the wind. */
+  dune: (u: number, v: number): Texel => {
+    const bend = fbm(u, v, 4, 4), grain = hash(Math.floor(u * 512), Math.floor(v * 512));
+    const ripple = Math.sin((v * 22 + bend * 3.2 + noise(u * 6, v * 3, 6, 3) * 0.8) * Math.PI * 2) * 0.5 + 0.5;
+    const soft = ripple ** 1.6;
+    return { c: tint([240, 226, 200], (0.76 + soft * 0.12 + bend * 0.16) * (0.93 + grain * 0.12)), h: soft * 0.5 + bend * 0.3 + grain * 0.08, r: 0.97 };
+  },
+  drift: (u: number, v: number): Texel => {
+    const soft = fbm(u, v, 3, 5), grain = fbm(u, v, 90, 2), glint = hash(Math.floor(u * 512), Math.floor(v * 512)) > 0.992 ? 1 : 0;
+    return { c: tint([244, 248, 255], 0.84 + soft * 0.16 + grain * 0.05), h: soft * 0.8 + grain * 0.22, r: 0.86 - glint * 0.6 };
+  },
+  /** Weathered cliff: strata, cracks and lichen. */
+  rock: (u: number, v: number): Texel => {
+    const warp = fbm(u, v, 4, 5), layer = noise(u * 3 + warp * 2, v * 26 + warp * 9, 3, 26), grit = fbm(u, v, 44, 4);
+    const crack = 1 - step(0, 0.05, Math.abs(fbm(u + 0.2, v + 0.5, 5, 5) - 0.5)), lichen = step(0.6, 0.72, fbm(u + 0.7, v + 0.1, 9, 5));
+    const c = tint(blend([196, 190, 182], [150, 144, 138], layer), (0.55 + grit * 0.75) * (1 - crack * 0.55));
+    return { c: blend(c, [150, 150, 112], lichen * 0.35), h: layer * 0.3 + grit * 0.5 - crack * 0.6 + warp * 0.3, r: 0.93 };
+  },
+  bark: (u: number, v: number): Texel => {
+    const warp = fbm(u, v, 4, 4), ridge = Math.abs(noise(u * 16 + warp * 3, v * 5, 16, 5) - 0.5) * 2, grit = fbm(u, v, 50, 3);
+    return { c: tint(blend([74, 58, 46], [170, 146, 120], ridge ** 0.7), 0.6 + grit * 0.7), h: ridge * 0.85 + grit * 0.25, r: 0.95 };
+  },
+  /** A looked-after wall: smooth paint with roller marks, hairline cracks and hand-height smudges. */
+  wall: (u: number, v: number): Texel => {
+    const big = fbm(u, v, 3, 5), grain = fbm(u, v, 80, 3), hair = (1 - step(0, 0.005, Math.abs(fbm(u + 0.1, v + 0.4, 3, 6) - 0.52))) * step(0.52, 0.62, fbm(u + 0.6, v + 0.2, 4, 3));
+    return { c: tint([243, 240, 233], (0.86 + big * 0.16) * (0.96 + grain * 0.07) * (1 - hair * 0.1)), h: 0.6 + grain * 0.12 + big * 0.1 - hair * 0.14, r: 0.82 + grain * 0.1 };
+  },
+  /** Glazed square tiles, no two quite alike; every other one darker. */
+  tiles: (u: number, v: number): Texel => {
+    const n = 4, x = u * n, y = v * n, i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j;
+    const solid = step(0.008, 0.024, Math.min(fx, 1 - fx, fy, 1 - fy)), id = hash(i + 3, j + 9), dirt = fbm(u, v, 5, 5), scuff = fbm(u + 0.3, v, 36, 3);
+    const k = ((i + j) % 2 ? 0.52 : 1) * (0.92 + id * 0.1) * (0.84 + dirt * 0.22);
+    return { c: blend([98, 92, 84], tint([244, 241, 234], k), solid), h: solid * 0.6 + id * 0.05, r: mix(0.9, 0.16 + scuff * 0.22 + dirt * 0.16, solid) };
+  },
+  marble: (u: number, v: number): Texel => {
+    const n = 2, x = u * n, y = v * n, i = Math.floor(x), j = Math.floor(y), solid = step(0.002, 0.007, Math.min(x - i, 1 - x + i, y - j, 1 - y + j));
+    const o = hash(i + 5, j + 2), warp = fbm(u + o, v + o * 0.7, 4, 6), vein = 1 - step(0, 0.045, Math.abs(fbm(u + warp * 0.25 + o, v + o, 3, 5) - 0.5));
+    return { c: blend([150, 142, 130], blend([240, 236, 228], [168, 160, 152], vein * 0.6 + warp * 0.22), solid), h: solid * 0.5, r: mix(0.8, 0.1 + warp * 0.14, solid) };
+  },
+  /** Dry flagstones, swept, with grit and weeds in the joints. */
+  paving: (u: number, v: number): Texel => {
+    const b = bond(u, v, 3, 4, 0.045), grain = fbm(u, v, 60, 4), stain = fbm(u, v, 4, 5);
+    return { c: blend([92, 90, 70], tint(blend([204, 194, 178], [168, 164, 160], b.id), (0.66 + stain * 0.46) * (0.76 + grain * 0.44)), b.solid), h: b.solid * 0.6 + grain * 0.22 + b.id * 0.14, r: 0.84 + grain * 0.12 };
+  },
+  /** Painted steel floor: seams, rivets, wheel marks. */
+  deckplate: (u: number, v: number): Texel => {
+    const n = 2, x = u * n, y = v * n, fx = x - Math.floor(x), fy = y - Math.floor(y), edge = Math.min(fx, 1 - fx, fy, 1 - fy), solid = step(0.004, 0.012, edge);
+    const rx = Math.abs(((fx * 8) % 1) - 0.5), ry = Math.abs(((fy * 8) % 1) - 0.5), rivet = edge > 0.03 && edge < 0.09 ? 1 - step(0.1, 0.22, Math.hypot(rx, ry)) : 0;
+    const scuff = noise(u * 5, v * 90, 5, 90) * 0.5 + fbm(u, v, 30, 3) * 0.5, grime = fbm(u, v, 4, 5);
+    return { c: tint([188, 194, 202], (0.55 + grime * 0.5) * (0.86 + scuff * 0.22) * (0.4 + solid * 0.6) * (1 + rivet * 0.16)), h: solid * 0.6 + rivet * 0.35 + scuff * 0.06, r: 0.32 + scuff * 0.28 + grime * 0.16 };
+  },
 } satisfies Record<string, (u: number, v: number) => Texel>;
 export type SurfaceName = keyof typeof RECIPES;
 
-const DEPTH: Record<SurfaceName, number> = { platform: 3.4, brick: 5, plaster: 3.4, planks: 4, paint: 2.2, iron: 2.6, cloth: 2.6, knit: 5, skin: 0.9, cotton: 5 };
+const DEPTH: Record<SurfaceName, number> = { platform: 3.4, brick: 5, plaster: 3.4, planks: 4, paint: 2.2, iron: 2.6, cloth: 2.6, knit: 5, skin: 0.9, cotton: 5, turf: 3.4, soil: 3.6, dune: 5, drift: 3.4, rock: 6, bark: 7, wall: 1.6, tiles: 2.4, marble: 1.2, paving: 4, deckplate: 2.6 };
 
 export const SURFACES = Object.keys(RECIPES) as SurfaceName[];
 
+const SMALL = new Set<SurfaceName>(["paint", "iron", "cloth", "knit", "skin", "cotton"]);
 export interface Pixels { size: number; map: Uint8Array; normal: Uint8Array; rough: Uint8Array }
 
 export function bake(name: SurfaceName): Pixels {
-  const size = name === "platform" || name === "plaster" || name === "brick" || name === "planks" ? 512 : 256;
+  const size = name === "platform" || name === "plaster" || name === "brick" || name === "planks" || !SMALL.has(name) ? 512 : 256;
   const recipe: (u: number, v: number) => Texel = RECIPES[name];
   const heights = new Float32Array(size * size);
   const col = new Uint8Array(size * size * 4), nor = new Uint8Array(size * size * 4), rou = new Uint8Array(size * size * 4);

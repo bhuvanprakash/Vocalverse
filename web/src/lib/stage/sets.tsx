@@ -4,8 +4,10 @@ import React, { useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import { Color, DoubleSide, type Group } from "three";
-import { Look } from "./look";
-import { Box, Brass, Bulb, Ground, Iron, JOINT, LampPost, Merged, PendantLamp, Proscenium, Rainfall, Rod, Sky, Stuff, Trunk, WARM } from "./props";
+import { Look, wetGround } from "./look";
+import { Cables, City } from "./rooms";
+import { Over, Small } from "./small";
+import { Box, Brass, Bulb, Ground, Iron, JOINT, LampPost, Merged, PendantLamp, Curtain, Footlights, Rainfall, Rod, Sky, Stuff, Trunk, WARM } from "./props";
 import { THEME_PALETTES } from "./reveal";
 import { NightLight } from "./station";
 import { lampGlow } from "./textures";
@@ -14,17 +16,17 @@ import type { LightingTheme } from "@/lib/types";
 const FLOORS = [0];
 
 /** `light` replaces the night, and `open` leaves the theatre curtains out. */
-export function Shell({ lighting, still, set, sig, light, open, day, children }: { lighting: LightingTheme; still: boolean; set: React.ReactNode; sig?: string; light?: React.ReactNode; open?: boolean; day?: boolean; children: React.ReactNode }) {
+export function Shell({ lighting, still, set, sig, light, open, day, floors = FLOORS, view, aperture, children }: { lighting: LightingTheme; still: boolean; set: React.ReactNode; sig?: string; light?: React.ReactNode; open?: boolean; day?: boolean; floors?: number[]; view?: { aim: number }; aperture?: number; children: React.ReactNode }) {
   return (
     <>
       {light ?? <NightLight palette={THEME_PALETTES[lighting]} />}
       <Merged sig={sig}>
-        {!open && <Proscenium />}
+        {!open && <><Curtain /><Footlights /></>}
         {set}
       </Merged>
       {children}
-      <OrbitControls makeDefault enablePan={false} minDistance={6.8} maxDistance={22} minPolarAngle={Math.PI / 6} maxPolarAngle={Math.PI / 2.2} minAzimuthAngle={-Math.PI / 3} maxAzimuthAngle={Math.PI / 3} target={[0, 1.2, 0]} />
-      <Look floors={FLOORS} still={still} grade={day ? `#${new Color(THEME_PALETTES[lighting].key).lerp(new Color("#ffffff"), 0.8).getHexString()}` : THEME_PALETTES[lighting].key} />
+      <OrbitControls makeDefault enablePan={false} minDistance={3} maxDistance={22} minPolarAngle={Math.PI / 6} maxPolarAngle={view ? 1.53 : Math.PI / 2.2} minAzimuthAngle={-Math.PI / 3} maxAzimuthAngle={Math.PI / 3} target={[0, view?.aim ?? 1.2, 0]} />
+      <Look floors={floors} aperture={aperture} still={still} grade={day ? `#${new Color(THEME_PALETTES[lighting].key).lerp(new Color("#ffffff"), 0.8).getHexString()}` : THEME_PALETTES[lighting].key} />
     </>
   );
 }
@@ -57,7 +59,9 @@ export function StreetSet({ lighting, rain, still, children }: { lighting: Light
       <Sky />
       <Box at={[0, 0.05, -2.75]} size={[13.6, 0.12, 0.7]}><Stuff of="plaster" tile={0.8} color="#7d7a78" /></Box>
       <Houses />
-      <LampPost at={[-4.7, 0, 0.5]} power={18} />
+      <City night glow={1} wall="#8a7f86" from={-6.5} low /><Cables y={3.3} z={-2.4} />
+      <group position={[-3.5, 0, -1.9]}><Small kind="bicycle" i={0} /></group><group position={[2, 0.1, -2.3]}><Small kind="fruit" i={0} /></group><group position={[-1.7, 0.1, -2.35]}><Small kind="cups" i={0} /></group><group position={[5.4, 0, 1]}><Small kind="papers" i={0} /></group><Over kind="puddles" open night />
+      <LampPost at={[-4.7, 0, 0.5]} power={18} /><LampPost at={[5.7, 0, -2.3]} power={14} />
       <group position={[4.45, 0, -1.25]} rotation={[0, -0.55, 0]}><Autorickshaw /></group>
     </>}>
       <Rainfall amount={() => rain} still={still} />
@@ -95,7 +99,7 @@ function Shop({ lit }: { lit: boolean }) {
   );
 }
 
-export function Autorickshaw() {
+export function Autorickshaw({ lamp = true }: { lamp?: boolean }) {
   const yellow = <Stuff of="paint" color="#D9A520" clearcoat={0.4} />, green = <Stuff of="paint" color="#2E6B40" clearcoat={0.4} />;
   return (
     <group>
@@ -108,7 +112,7 @@ export function Autorickshaw() {
       <Box at={[-0.42, 0.78, 0]} size={[0.4, 0.14, 0.78]} r={0.05}><Stuff of="cloth" color="#5b2620" /></Box>
       <Rod at={[0.81, 0.62, 0]} r={0.085} l={0.05} turn={[0, 0, Math.PI / 2]}><Brass /></Rod>
       <mesh position={[0.84, 0.62, 0]} rotation={[0, Math.PI / 2, 0]}><circleGeometry args={[0.07, 24]} /><meshStandardMaterial color="#201208" emissive="#ffd9a0" emissiveIntensity={6} /></mesh>
-      <pointLight position={[1.15, 0.6, 0]} color="#ffd9a0" intensity={2} distance={2.6} decay={2} />
+      {lamp && <pointLight position={[1.15, 0.6, 0]} color="#ffd9a0" intensity={2} distance={2.6} decay={2} />}
       {[[-0.5, 0.42], [-0.5, -0.42], [0.62, 0]].map(([x, z]) => (
         <group key={`${x}${z}`} position={[x, 0.19, z]}>
           <mesh castShadow><torusGeometry args={[0.14, 0.05, 14, 32]} /><meshStandardMaterial color="#17171a" roughness={0.8} /></mesh>
@@ -119,6 +123,7 @@ export function Autorickshaw() {
   );
 }
 
+const BOARDS = wetGround(0);
 /** Three painted canvas flats on a plank stage, held up from behind like the real thing. */
 export function TheatreSet({ lighting, still, children }: { lighting: LightingTheme; still: boolean; children: React.ReactNode }) {
   const lamps = useRef<Group>(null);
@@ -127,8 +132,10 @@ export function TheatreSet({ lighting, still, children }: { lighting: LightingTh
   });
   return (
     <Shell lighting={lighting} still={still} set={<>
-      <Box at={[0, -0.35, 0]} size={[13.6, 0.7, 8.2]}><Stuff of="planks" tile={0.34} color="#b98a63" clearcoat={0.3} clearcoatRoughness={0.45} /></Box>
-      <Box at={[0, 2.6, -4]} size={[14, 6, 0.2]}><Stuff of="brick" tile={0.42} color="#8c7f7a" /></Box>
+      <Box at={[0, -0.35, 0]} size={[13.6, 0.7, 8.2]}><Stuff of="planks" tile={0.34} color="#c89a70" onBeforeCompile={BOARDS} customProgramCacheKey={() => "wet0"} /></Box>
+      <Box at={[0, 2.6, -4]} size={[14, 6, 0.2]}><Stuff of="brick" tile={0.42} color="#c2b0a6" /></Box>
+      <Over kind="bulbs" open={false} night /><group position={[-5.4, 0, -2.9]}><Small kind="ladder" i={0} /></group><group position={[5.2, 0, -0.9]}><Small kind="ropes" i={0} /></group><group position={[-5.3, 0, -0.7]}><Small kind="books" i={0} /></group><group position={[-1.8, 0, -2.6]}><Small kind="papers" i={1} /></group><group position={[1.8, 0, -2.6]}><Small kind="lantern" i={1} /></group><group position={[5.3, 0, 1.2]}><Small kind="radio" i={1} /></group>
+      {[-1, 1].map((d) => <pointLight key={d} position={[d * 3.4, 3.4, 1.4]} color={d < 0 ? "#ffc27a" : "#ffb0a0"} intensity={22} distance={10} decay={2} />)}
       {([[-3.6, "#A6543F"], [0, "#C29A4C"], [3.6, "#4F7A72"]] as const).map(([x, c]) => (
         <group key={x} position={[x, 0, -3.3]} rotation={[0, x * -0.035, 0]}>
           {[-1.22, 1.22].map((dx) => <Box key={dx} at={[dx, 1.45, 0]} size={[0.56, 2.9, 0.07]}><Stuff of="cloth" tile={3} color={c} /></Box>)}
