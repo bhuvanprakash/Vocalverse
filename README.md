@@ -13,6 +13,8 @@ Headphones on. The train, the rain, and the bell are people.
 
 A sound theatre where nothing is a sound effect. You type a direction — *make it horror, but keep the train cheerful* — and only the people you named change. Built for the Sarvam Year-End Hackathon, Beta Testers track.
 
+The same box changes the station while you watch: *add 10 butterflies*, *put a tiger on the train*, *take us to the moon*, *make it snow*, *paint the train blue*, *remove the tiger*. Typing slips, Hindi and Hinglish are understood, and known things need no request at all. For anything else Sarvam 105B picks a body plan, colours and a Hindi line from fixed lists, the stage builds it, and Bulbul gives it a voice.
+
 Hunting clips and learning a DAW is the old job. Text-to-speech gives a line, not a scene. Here a page, a spoken story, or one sentence becomes a cast, a script, and a timeline.
 
 For people who tell stories in Indian languages without a studio — and for anyone who wants to hear what a voice model can actually perform.

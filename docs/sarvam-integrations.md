@@ -7,6 +7,8 @@ Every call goes through `web/src/lib/server/sarvam.ts`: timeout, one retry for r
 | Bulbul | `/text-to-speech` | `/api/speech` | Yes, `bulbul:v4-flash` |
 | 105B | chat completions, JSON mode | `/api/direct`, `/api/studio/direct`, `/api/studio/scene`, `/api/studio/line` | Yes |
 | Prism | `/v2/systemone` | inside the Studio routes | Yes |
+| Document AI | `/doc-ai/v1/job/parse`, then `/status` and `/results` | `/api/import/document` | Yes, one computer-made page |
+| Dictate | `/v2/dictate`, `/v2/dictate/jobs` | `/api/import/dictate` | Yes, two Bulbul recordings |
 | Saaras | speech to text | `/api/audition` | Yes, with one Bulbul recording |
 | Mayura | `/translate` | `/api/translate` | Yes |
 
@@ -24,4 +26,7 @@ Every call goes through `web/src/lib/server/sarvam.ts`: timeout, one retry for r
 | First Platform Zero visit with live voices | about 19 Bulbul, plus a few miscast lines |
 | Direction | 1 of 105B, 1 of Prism |
 | New scene | 1 of 105B, 1 of Prism, then 1 Bulbul per line when you press Voice |
+| Reading a document | 1 of Document AI, ₹0.50 a page |
+| Telling a story | 1 of Dictate, ₹0.50 a minute |
+| Reading a story into scenes | 1 of 105B for about every 3,000 characters, and 1 of Prism if a speaker is unclear. "Read it as written" uses none |
 | Lab batch | the number on the button, after you tick the box. At most 40 |

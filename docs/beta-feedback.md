@@ -12,7 +12,21 @@ Only things that were observed. No listening test or batch of auditions has been
 | 105B planning a scene | Once returned a setting outside our list, despite JSON mode. We now fall back to a default | 1 of 2 plans |
 | Prism request format | Our first two attempts were refused with 422 before we found the `questions` and `criteria` shape. A full example in the docs would help | 3 calls |
 
+## Document AI, Dictate and story reading (26 December 2026)
+
+| What | Observation | Sample |
+| --- | --- | --- |
+| Document AI Parse | Every word right on a page mixing English, romanised Hindi and Devanagari, in 3 s | 1 computer-made page in a handwriting font |
+| Document AI, handwritten setting | The whole page came back as one block with a box covering the page, so title, paragraphs and page number were not told apart | same page |
+| Document AI documentation | How long files are kept is given as 8 days in one place and 45 in another | docs |
+| Dictate, short | 0.9 s, text right | 1 clip of 8 s |
+| Dictate, long job | Done by the second check, 6 s after sending. It put a new paragraph at each change of speaker. It wrote an English sentence in Devanagari | 1 clip of 35 s |
+| 105B reading a story | About 1 s for seven paragraphs. Faithful readings kept the words but differed each time: once it called a spoken sentence a sound, once it folded spoken lines into narration | 7 readings |
+
 ## Requests
+
+- A way to delete a document from Document AI, as Dictate allows.
+- Paragraph boxes for handwritten pages.
 
 - An emotion or style setting for Bulbul, so scared and angry do not have to be faked with pace and pitch.
 - A way to ask for a sound rather than a word ("टिप टिप" as rain).
