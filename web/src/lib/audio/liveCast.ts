@@ -1,7 +1,7 @@
 import auditions from "@content/auditions.json";
 import { ACTOR_IDS, type ActorId } from "@/lib/types";
 import { vocalEngine } from "@/lib/audio/engine";
-import { PLATFORM_ZERO, TAKES_MANIFEST, transport, useShowStore } from "@/lib/store/show";
+import { isRegular, PLATFORM_ZERO, SHOW_TAKES, transport, useShowStore } from "@/lib/store/show";
 
 interface AuditionRow {
   id: string;
@@ -20,6 +20,7 @@ interface Line {
   key: string;
   actor: ActorId;
   text: string;
+  pace?: number;
   /** Regular performance for this actor (not a scripted line). */
   take: boolean;
 }
@@ -36,6 +37,7 @@ export const takeText = (actor: ActorId) => TAKES.find((t) => t.actor === actor)
 const STRIKE: Line[] = PLATFORM_ZERO.strike.map((l, i) => ({
   key: `strike-${i}-${l.actor}`,
   actor: l.actor,
+  pace: l.pace,
   text: l.speak ?? l.text,
   take: false,
 }));
@@ -56,7 +58,7 @@ async function speak(line: Line): Promise<void> {
   const res = await fetch("/api/speech", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ text: line.text, actor: line.actor, language: languageFor(line.text) }),
+    body: JSON.stringify({ text: line.text, actor: line.actor, language: languageFor(line.text), pace: line.pace }),
   });
   const json = (await res.json().catch(() => ({}))) as { audioBase64?: string; error?: string };
   if (!res.ok) throw new HttpError(json.error ?? `HTTP ${res.status}`, res.status);
@@ -102,13 +104,12 @@ async function wake(): Promise<void> {
   store.setState({ voices: "loading" });
 
   await Promise.all(
-    TAKES_MANIFEST.approved.map(async (take) => {
+    SHOW_TAKES.map(async (take) => {
       const buf = await vocalEngine.loadBuffer(take.id, take.url);
-      const regular = take.kind === "foley" || take.kind === "speech";
-      if (buf && regular && !vocalEngine.takeFor(take.actor)) vocalEngine.setTake(take.actor, take.id);
+      if (buf && isRegular(take) && !vocalEngine.takeFor(take.actor)) vocalEngine.setTake(take.actor, take.id);
     })
   );
-  const approved = new Set(TAKES_MANIFEST.approved.map((t) => t.actor));
+  const approved = new Set(SHOW_TAKES.filter(isRegular).map((t) => t.actor));
   const errors = await loadMissing([...TAKES, ...STRIKE]);
 
   transport.fitDialogue(

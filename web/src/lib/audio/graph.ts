@@ -1,5 +1,6 @@
 import { resolveMix } from "./mix.ts";
-import { projectEnd, type Clip, type Effect, type Performer, type Project } from "../project/schema.ts";
+import { laneOf, sampleTimes, travel, valueAt } from "../project/automation.ts";
+import { projectEnd, type Clip, type Effect, type Param, type Performer, type Point, type Project } from "../project/schema.ts";
 
 export type Buffers = { get(assetId: string): AudioBuffer | undefined };
 
@@ -77,6 +78,36 @@ export function speechSpans(p: Project): [number, number][] {
 export const audibleGains = (p: Project) =>
   resolveMix(p.performers.map((a) => ({ id: a.id, gain: a.gain, pan: 0, mute: a.mute, solo: a.solo })));
 
+/** Follows an automation curve with short straight ramps: the same on a live context and an offline one. */
+function follow(param: AudioParam, points: readonly Point[], from: number, to: number, at: number, map: (v: number) => number = (v) => v): void {
+  const times = sampleTimes(points, from, to);
+  times.forEach((t, i) => {
+    const v = map(valueAt(points, t));
+    if (i === 0) param.setValueAtTime(v, at);
+    else param.linearRampToValueAtTime(v, at + (t - from));
+  });
+}
+
+/** Three short echoes with a soft top, fed by whoever has some reverb send. */
+function echoes(ctx: BaseAudioContext, input: AudioNode, output: AudioNode, level: number): void {
+  const tone = ctx.createBiquadFilter();
+  tone.type = "lowpass";
+  tone.frequency.value = 2600;
+  tone.Q.value = 0.7;
+  const wet = ctx.createGain();
+  wet.gain.value = level;
+  input.connect(tone);
+  for (const [time, feedback] of [[0.067, 0.42], [0.113, 0.36], [0.179, 0.3]]) {
+    const delay = ctx.createDelay(0.5);
+    delay.delayTime.value = time;
+    const back = ctx.createGain();
+    back.gain.value = feedback;
+    tone.connect(delay).connect(back).connect(delay);
+    delay.connect(wet);
+  }
+  wet.connect(output);
+}
+
 function effectChain(ctx: BaseAudioContext, effect: Effect, input: AudioNode, output: AudioNode, stops: ((t?: number) => void)[]): void {
   const filter = (type: BiquadFilterType, frequency: number, q = 0.7) => {
     const f = ctx.createBiquadFilter();
@@ -93,19 +124,7 @@ function effectChain(ctx: BaseAudioContext, effect: Effect, input: AudioNode, ou
     input.connect(filter("highpass", 450)).connect(filter("lowpass", 2800, 1.2)).connect(output);
   } else if (effect === "hall") {
     input.connect(output);
-    const tone = filter("lowpass", 2600);
-    const wet = ctx.createGain();
-    wet.gain.value = 0.32;
-    input.connect(tone);
-    for (const [time, feedback] of [[0.067, 0.42], [0.113, 0.36], [0.179, 0.3]]) {
-      const delay = ctx.createDelay(0.5);
-      delay.delayTime.value = time;
-      const back = ctx.createGain();
-      back.gain.value = feedback;
-      tone.connect(delay).connect(back).connect(delay);
-      delay.connect(wet);
-    }
-    wet.connect(output);
+    echoes(ctx, input, output, 0.32);
   } else {
     // Ring modulation: the oscillator only shapes the voice's gain, it is never heard on its own.
     const ring = ctx.createGain();
@@ -154,17 +173,47 @@ export function buildGraph(
   const tracks = new Map<string, GainNode>();
   const inputs = new Map<string, GainNode>();
   const analysers = new Map<string, AnalyserNode>();
-  const still: { performerId: string; spread: number; panner: PannerNode }[] = [];
+  const still: { performerId: string; spread: number; panner: PannerNode; acrossOnly?: boolean; depthOnly?: boolean }[] = [];
   const sources: AudioBufferSourceNode[] = [];
   const stops: (() => void)[] = [];
   const missing: string[] = [];
   const gains = new Map(audibleGains(p).map((g) => [g.id, g.gain]));
+  const lane = (id: string, param: Param) => laneOf(p, id, param)?.points;
+  let hall: GainNode | null = null;
 
   for (const perf of p.performers) {
     const input = ctx.createGain();
     const track = ctx.createGain();
     track.gain.value = gains.get(perf.id) ?? 0;
-    effectChain(ctx, perf.effect, input, track, stops);
+    // Curves sit between the treatment and the fader, so mute, solo and volume still work on top of them.
+    let curved: AudioNode = track;
+    const volume = lane(perf.id, "volume");
+    if (volume) {
+      const ride = ctx.createGain();
+      follow(ride.gain, volume, o.from, to, o.at);
+      ride.connect(curved);
+      curved = ride;
+    }
+    const cutoff = lane(perf.id, "filter");
+    if (cutoff) {
+      const f = ctx.createBiquadFilter();
+      f.type = "lowpass";
+      f.Q.value = 0.7;
+      follow(f.frequency, cutoff, o.from, to, o.at);
+      f.connect(curved);
+      curved = f;
+    }
+    effectChain(ctx, perf.effect, input, curved, stops);
+    const send = lane(perf.id, "reverb");
+    if (send) {
+      if (!hall) {
+        hall = ctx.createGain();
+        echoes(ctx, hall, master, 0.6);
+      }
+      const amount = ctx.createGain();
+      follow(amount.gain, send, o.from, to, o.at);
+      track.connect(amount).connect(hall);
+    }
     if (o.analyse) {
       const analyser = ctx.createAnalyser();
       analyser.fftSize = 256;
@@ -190,7 +239,8 @@ export function buildGraph(
       missing.push(c.id);
       continue;
     }
-    const layers = c.loop ? Math.max(1, Math.round(perf.density)) : 1;
+    const thick = c.loop ? lane(perf.id, "density") : undefined;
+    const layers = !c.loop ? 1 : Math.max(1, thick ? Math.ceil(Math.max(...thick.map((q) => q.v))) : Math.round(perf.density));
     for (let k = 0; k < layers; k += 1) playLayer(c, perf, buffer, input, begin, end, k, layers);
   }
 
@@ -203,7 +253,8 @@ export function buildGraph(
     const src = ctx.createBufferSource();
     const gain = ctx.createGain();
     // Layers thicken the bed; the square root keeps the overall level steady.
-    const level = 1 / Math.sqrt(layers);
+    const thick = c.loop ? lane(perf.id, "density") : undefined;
+    const level = thick ? 1 : 1 / Math.sqrt(layers);
     const env = (t: number) => envelope(c, t) * level;
     gain.gain.setValueAtTime(env(into), when);
     const points = [Math.max(EDGE, c.fadeIn), c.duration - Math.max(EDGE, c.fadeOut), c.duration];
@@ -211,6 +262,16 @@ export function buildGraph(
     if (end < c.start + c.duration - 0.01) {
       gain.gain.setValueAtTime(env(end - c.start - EDGE), stopAt - EDGE);
       gain.gain.linearRampToValueAtTime(0, stopAt);
+    }
+
+    let last: AudioNode = gain;
+    if (thick) {
+      // A layer joins as the density passes its number, so a thickening bed never jumps.
+      const join = ctx.createGain();
+      const amount = (d: number) => Math.max(0, Math.min(1, k === 0 ? Math.max(d, 0.25) : d - k)) / Math.sqrt(Math.max(1, d));
+      follow(join.gain, thick, begin, end, when, amount);
+      gain.connect(join);
+      last = join;
     }
 
     const duck = ctx.createGain();
@@ -235,10 +296,16 @@ export function buildGraph(
     panner.rolloffFactor = 1.2;
     const spread = k === 0 ? 0 : (k % 2 ? 1 : -1) * 1.4 * Math.ceil(k / 2);
     panner.positionY.value = 0;
-    panner.positionZ.value = perf.z - p.listener.z;
-    if (c.moveToX === null) {
+    const depth = lane(perf.id, "distance");
+    const across = lane(perf.id, "pan");
+    if (depth) follow(panner.positionZ, depth, begin, end, when, (v) => -v);
+    else panner.positionZ.value = perf.z - p.listener.z;
+    if (across) {
+      follow(panner.positionX, across, begin, end, when, (v) => v + spread - p.listener.x);
+      if (!depth) still.push({ performerId: perf.id, spread, panner, depthOnly: true });
+    } else if (c.moveToX === null) {
       panner.positionX.value = perf.x + spread - p.listener.x;
-      still.push({ performerId: perf.id, spread, panner });
+      still.push({ performerId: perf.id, spread, panner, acrossOnly: Boolean(depth) });
     } else {
       const xAt = (t: number) => perf.x + (c.moveToX! - perf.x) * (t / c.duration) + spread - p.listener.x;
       panner.positionX.setValueAtTime(xAt(into), when);
@@ -249,18 +316,25 @@ export function buildGraph(
       src.playbackRate.setValueAtTime(rateAt(into), when);
       src.playbackRate.linearRampToValueAtTime(rateAt(end - c.start), stopAt);
     }
-    if (c.moveToX === null) src.playbackRate.value = rate;
+    const pace = lane(perf.id, "rate");
+    // Source seconds already played before this point, which a speed curve makes uneven.
+    const used = pace ? rate * travel(pace, c.start, begin) : into * rate;
+    if (pace) {
+      src.playbackRate.cancelScheduledValues(0);
+      follow(src.playbackRate, pace, begin, end, when, (v) => v * rate);
+    } else if (across || c.moveToX === null) src.playbackRate.value = rate;
 
-    src.connect(gain).connect(duck).connect(panner).connect(input);
+    src.connect(gain);
+    last.connect(duck).connect(panner).connect(input);
     if (c.loop) {
       src.buffer = loopBuffer(ctx, buffer, perf.density);
       src.loop = true;
-      const phase = (into * rate + k * 0.37 * src.buffer.duration) % src.buffer.duration;
+      const phase = (used + k * 0.37 * src.buffer.duration) % src.buffer.duration;
       src.start(when, phase);
       src.stop(stopAt);
     } else {
       src.buffer = buffer;
-      src.start(when, Math.min(buffer.duration, c.offset + into * rate));
+      src.start(when, Math.min(buffer.duration, c.offset + used));
       src.stop(stopAt);
     }
     sources.push(src);
@@ -273,11 +347,11 @@ export function buildGraph(
       const now = ctx.currentTime;
       master.gain.setTargetAtTime(next.master, now, 0.03);
       for (const g of audibleGains(next)) tracks.get(g.id)?.gain.setTargetAtTime(g.gain, now, 0.03);
-      for (const { performerId, spread, panner } of still) {
+      for (const { performerId, spread, panner, acrossOnly, depthOnly } of still) {
         const perf = next.performers.find((a) => a.id === performerId);
         if (!perf) continue;
-        panner.positionX.setTargetAtTime(perf.x + spread - next.listener.x, now, 0.05);
-        panner.positionZ.setTargetAtTime(perf.z - next.listener.z, now, 0.05);
+        if (!depthOnly) panner.positionX.setTargetAtTime(perf.x + spread - next.listener.x, now, 0.05);
+        if (!acrossOnly) panner.positionZ.setTargetAtTime(perf.z - next.listener.z, now, 0.05);
       }
     },
     stop() {

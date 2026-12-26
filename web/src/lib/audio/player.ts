@@ -1,14 +1,18 @@
+import { playable, type Fired } from "@/lib/project/events";
 import { projectEnd, type Project } from "@/lib/project/schema";
 import { buildGraph, type Buffers, type Graph } from "./graph";
 import { vocalEngine } from "./engine";
 
 /** Parts of a project that need rescheduling; mix and position changes do not. */
-const shape = (p: Project) => JSON.stringify([p.clips, p.performers.map((a) => [a.id, a.rate, a.density, a.effect, a.mute, a.solo])]);
+const shape = (p: Project) => JSON.stringify([p.clips, p.automation, p.events, p.performers.map((a) => [a.id, a.rate, a.density, a.effect, a.mute, a.solo])]);
 
 /** Studio transport. The audio clock is the only clock: position is always derived from it. */
 class ProjectPlayer {
   private graph: Graph | null = null;
+  /** With its events carried out. */
   private project: Project | null = null;
+  private source: Project | null = null;
+  private fired: Fired = {};
   private buffers: Buffers = new Map();
   private at = 0;
   private startedAt = 0;
@@ -21,6 +25,10 @@ class ProjectPlayer {
     return this.graph !== null;
   }
 
+  get performing(): Project | null {
+    return this.project;
+  }
+
   get position(): number {
     if (!this.graph) return this.at;
     return this.at + Math.max(0, vocalEngine.now - this.startedAt);
@@ -28,7 +36,8 @@ class ProjectPlayer {
 
   async play(p: Project, buffers: Buffers): Promise<boolean> {
     if (!(await vocalEngine.unlock())) return false;
-    this.project = p;
+    this.source = p;
+    p = this.project = playable(p, this.fired);
     this.buffers = buffers;
     const end = p.loop?.end ?? projectEnd(p);
     if (this.at >= end - 0.02 || (p.loop && this.at < p.loop.start)) this.at = p.loop?.start ?? 0;
@@ -57,6 +66,7 @@ class ProjectPlayer {
     else {
       this.pause();
       this.at = 0;
+      this.fired = {};
       this.onStateChange?.();
     }
   }
@@ -79,11 +89,28 @@ class ProjectPlayer {
   }
 
   /** Call after every project edit. */
-  sync(p: Project): void {
-    this.project = p;
+  sync(source: Project): void {
+    if (source === this.source) return;
+    this.source = source;
+    const p = (this.project = playable(source, this.fired));
     if (!this.graph) return;
     if (shape(p) !== this.built) this.start(this.position);
     else this.graph.update(p);
+  }
+
+  /** The listener sets off an event now. It happens again at the same place until playback returns to the start. */
+  fire(eventId: string): void {
+    if (!this.source) return;
+    this.fired = { ...this.fired, [eventId]: this.position };
+    const p = this.source;
+    this.source = null;
+    this.sync(p);
+  }
+  get firedEvents(): Fired {
+    return this.fired;
+  }
+  forget(): void {
+    this.fired = {};
   }
 
   /** Post-mute energy per performer, for mouths and meters. */

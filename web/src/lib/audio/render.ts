@@ -1,4 +1,5 @@
 import { projectEnd, type Project } from "../project/schema.ts";
+import { playable } from "../project/events.ts";
 import { buildGraph, type Buffers } from "./graph.ts";
 
 const RATE = 44_100;
@@ -67,10 +68,11 @@ export interface RenderResult {
 
 /** Renders through the same graph as live playback, faster than real time. */
 export async function renderProject(
-  p: Project,
+  source: Project,
   buffers: Buffers,
   o: { from?: number; to?: number; onProgress?: (done: number) => void; signal?: AbortSignal } = {}
 ): Promise<RenderResult> {
+  const p = playable(source);
   const from = o.from ?? 0;
   const to = o.to ?? projectEnd(p);
   if (to - from < 0.05) throw new Error("There is nothing to export yet.");
