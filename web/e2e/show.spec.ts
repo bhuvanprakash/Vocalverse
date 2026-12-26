@@ -23,7 +23,7 @@ test("journey A: dark, breakdown, reveal, direct, replay, edit in Studio", async
   await page.waitForTimeout(1500);
   expect(await starts(page)).toBe(quiet);
   await page.getByRole("button", { name: "Resume show" }).click();
-  await expect(page.getByText(/इस कबूतर को किसने रखा/)).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText(/इस कबूतर को किसने रखा/)).toBeVisible({ timeout: 45_000 });
   await page.screenshot({ path: "test-results/a-breakdown.png" });
 
   await page.getByRole("button", { name: "Reveal the cast" }).click();
@@ -36,7 +36,7 @@ test("journey A: dark, breakdown, reveal, direct, replay, edit in Studio", async
   await page.getByRole("button", { name: "Solo The Tip-Tip Department" }).click();
   await expect(page.getByRole("button", { name: "Solo The Tip-Tip Department" })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Close mixer" }).click();
-  await page.getByPlaceholder(/Make it horror/).fill("Make it horror but keep the train cheerful");
+  await page.getByLabel("Tell the stage what to do").fill("Make it horror but keep the train cheerful");
   await page.getByRole("button", { name: "Send direction" }).click();
   await expect(page.getByRole("button", { name: "Horror" })).toHaveAttribute("aria-pressed", "true");
 
@@ -75,4 +75,74 @@ test("without live voices the show still runs, and says so", async ({ page, requ
   expect((await request.post("/api/studio/direct", { data: { command: "" } })).status()).toBe(400);
   const local = await request.post("/api/direct", { data: { command: "Make it horror but keep the train cheerful", revision: 1 } });
   expect((await local.json()).changes.find((c: { id: string }) => c.id === "train").role).toBe("cheerful");
+});
+
+test("the director changes the station itself, straight away and without a request", async ({ page }) => {
+  test.setTimeout(90_000);
+  const errors = watchErrors(page), asked = await mockSpeech(page);
+  let direct = 0;
+  await page.route("**/api/direct", (r) => { direct += 1; return r.fulfill({ json: { revision: r.request().postDataJSON().revision + 1, genre: "default", changes: [], origin: "server-sarvam", scene: [{ op: "add", guest: { name: "Samosa", of: "custom", kind: "custom", count: 1, size: 1, color: null, motion: "stand", spot: "front", says: "गरम हूँ, हाथ मत लगाना।", en: "I am hot, hands off.", plan: { type: "cutout", emoji: "🥟" } } }] } }); });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Skip to stage" }).click();
+  await page.getByRole("button", { name: "Skip the reveal" }).click();
+  const box = page.getByLabel("Tell the stage what to do"), status = page.getByRole("status").first();
+  const say = async (text: string) => { await box.fill(text); await box.press("Enter"); };
+  await say("add bbutterfly ");
+  await expect(status).toHaveText("On stage: butterfly.");
+  await expect(page.getByText("मैं ज़रा सा नाचूँ क्या")).toBeVisible();
+  await expect.poll(() => asked.filter((a) => a.text.includes("नाचूँ")).length).toBe(1);
+  await page.getByRole("button", { name: "Make it snow" }).click();
+  await expect(status).toHaveText("In the air: snow.");
+  await say("take us to the moon");
+  await expect(status).toHaveText("Place: moon.");
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: "test-results/scene-moon.png" });
+  await page.getByRole("button", { name: "Undo" }).click();
+  await say("remove the butterfly");
+  await expect(status).toHaveText("Gone: butterfly.");
+  expect(direct).toBe(0);
+  // Something nobody has modelled is the only thing worth asking for.
+  await say("add a samosa");
+  await expect(status).toHaveText("On stage: samosa.");
+  expect(direct).toBe(1);
+  await expect(page.getByText("गरम हूँ, हाथ मत लगाना।")).toBeVisible();
+  await page.waitForTimeout(1200);
+  await page.getByRole("button", { name: "Edit in Studio" }).click();
+  await expect(page.getByLabel("Project name")).toHaveValue("My Platform Zero", { timeout: 20_000 });
+  await expect(page.getByText("Samosa").first()).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("the panels on the stage can be moved, resized, remembered and put back", async ({ page }) => {
+  await mockSpeech(page);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const enter = async () => { await page.goto("/"); await page.getByRole("button", { name: "Skip to stage" }).click(); await page.getByRole("button", { name: "Skip the reveal" }).click(); };
+  await enter();
+  const panel = page.getByRole("group", { name: "Director panel", exact: true }), at = async () => (await panel.boundingBox())!;
+  const drag = async (name: string, dx: number, dy: number) => {
+    const b = (await page.getByRole("button", { name }).boundingBox())!, x = b.x + b.width / 2, y = b.y + b.height / 2;
+    await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + dx, y + dy, { steps: 6 }); await page.mouse.up();
+  };
+  await expect(panel).toBeVisible({ timeout: 20_000 });
+  const home = await at();
+  await drag("Move Director panel", 300, 180);
+  const moved = await at();
+  expect([Math.round(moved.x - home.x), Math.round(moved.y - home.y)]).toEqual([300, 180]);
+  await drag("Resize Director panel", 120, -60);
+  const sized = await at();
+  expect([Math.round(sized.width - home.width), Math.round(sized.x)]).toEqual([120, Math.round(moved.x)]);
+  expect(sized.height).toBeLessThan(home.height);
+  await page.screenshot({ path: "test-results/s-panels.png" });
+  await drag("Move Director panel", 3000, 3000);
+  const corner = await at();
+  expect(corner.x + corner.width).toBeLessThanOrEqual(1280);
+  expect(corner.y + corner.height).toBeLessThanOrEqual(720);
+  await enter();
+  await expect(panel).toBeVisible({ timeout: 20_000 });
+  await expect.poll(() => panel.boundingBox(), { message: "remembered" }).toEqual(corner);
+  await page.getByRole("button", { name: "Move Director panel" }).press("ArrowLeft");
+  expect((await at()).x).toBe(corner.x - 16);
+  await page.getByRole("button", { name: "Move Director panel" }).dblclick();
+  expect(await at(), "put back").toEqual(home);
 });

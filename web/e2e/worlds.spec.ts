@@ -21,7 +21,7 @@ test("a new story gets its own set, and the camera and light go to whoever speak
   // The planner's reply is settled on the server; here the mock stands in for that whole answer.
   await page.route("**/api/studio/scene", (r) => { scenes += 1; return r.fulfill({ json: { plan: { ...PLAN, environment: "built" }, castBy: "test" } }); });
   await page.goto("/studio");
-  await page.getByRole("button", { name: /Describe an audio world/ }).click();
+  await page.getByRole("button", { name: /Describe a world/ }).click();
   await page.getByLabel("Describe a world").fill("A pressure cooker's farewell speech, with a jealous tawa");
   await page.getByRole("button", { name: "Write the scene" }).click();
   await expect(page.getByRole("combobox", { name: /^Set\b/ })).toHaveValue("kitchen");
@@ -68,7 +68,7 @@ test("a script with two scenes changes the set when its line comes, and a set ca
   const errors = watchErrors(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/studio");
-  await page.getByRole("button", { name: /Start with a script/ }).click();
+  await page.getByRole("button", { name: /Paste a script/ }).click();
   await page.getByRole("textbox").first().fill("INT. KITCHEN - DAY\n\nCOOKER: I am leaving.\nTAWA: Good.\n\nEXT. BEACH - SUNSET\n\nCOOKER: This is not a kitchen.\nTAWA: No.");
   await page.getByRole("button", { name: "Read the script" }).click();
   await page.getByRole("button", { name: /^Build/ }).click();
@@ -81,7 +81,9 @@ test("a script with two scenes changes the set when its line comes, and a set ca
   await expect(details).toHaveValue("beach");
   await page.keyboard.press("Escape");
 
+  await page.getByRole("button", { name: "All controls" }).click();
   await page.getByRole("textbox", { name: "Describe a set" }).fill("a stormy pirate ship with a treasure chest");
+  await expect(page.getByTestId("noticed")).toContainText("The good ship, storm");
   await page.getByRole("button", { name: "Build it" }).click();
   await expect(details).toHaveValue("ship");
   await page.getByText("Change this set").click();
@@ -90,6 +92,10 @@ test("a script with two scenes changes the set when its line comes, and a set ca
   await expect(things.getByRole("button", { name: "chest", exact: true })).toHaveAttribute("aria-pressed", "true");
   await things.getByRole("button", { name: "fridge" }).click();
   await expect(things.getByRole("button", { name: "fridge" })).toHaveAttribute("aria-pressed", "true");
+  const small = page.getByRole("group", { name: "Small things" }), air = page.getByRole("group", { name: "In the air" });
+  await expect(air.getByRole("button", { name: "rain" })).toHaveAttribute("aria-pressed", "true");
+  await small.getByRole("button", { name: "kite" }).click();
+  await expect(small.getByRole("button", { name: "kite" })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: /Browse all/ }).click();
   await page.getByRole("button", { name: "Underwater" }).click();
   await expect(details).toHaveValue("underwater");
@@ -110,4 +116,24 @@ test("the studio mixer moves and mutes performers from the keyboard", async ({ p
   const volume = page.getByRole("slider", { name: "Volume of Tawa Singh" });
   await volume.fill("0.3");
   await expect(volume).toHaveValue("0.3");
+});
+
+test("the studio shows only things until the cast is revealed, and can hide them again", async ({ page }) => {
+  const errors = watchErrors(page);
+  await openScene(page, "Interview at Platform Zero", false);
+  const button = page.getByRole("button", { name: "Reveal the cast" });
+  await expect(button).toBeVisible();
+  // A person is taller or shorter than the thing they were, so their name moves when they swap.
+  const heights = () => page.locator("span[data-who]").evaluateAll((l) => l.map((e) => Math.round(e.getBoundingClientRect().top)));
+  // The stage is up once the names have left the corner they start in.
+  await expect.poll(async () => new Set(await heights()).size, { timeout: 15_000 }).toBeGreaterThan(1);
+  await page.waitForTimeout(1500);
+  const things = await heights();
+  await button.click();
+  await expect(page.getByRole("button", { name: "Hide the cast" })).toBeVisible();
+  await page.waitForTimeout(6000);
+  expect(await heights()).not.toEqual(things);
+  await page.getByRole("button", { name: "Hide the cast" }).click();
+  await expect.poll(heights, { timeout: 5000 }).toEqual(things);
+  expect(errors).toEqual([]);
 });

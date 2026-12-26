@@ -55,6 +55,7 @@ test("alternate realities stay separate, and locks hold until overridden", async
   await openScene(page, "Interview at Platform Zero");
   const cast = page.locator('[aria-label="Cast"]');
   await cast.getByRole("button", { name: /^Pintu/ }).click();
+  await page.getByRole("button", { name: "All controls" }).click();
   await page.getByRole("button", { name: "Personality and delivery" }).click();
   await page.getByRole("button", { name: "Voice", exact: true }).click();
   await page.getByRole("button", { name: /What if/ }).click();
@@ -90,23 +91,24 @@ test("timing in words: preview, question, undo, events and curves", async ({ pag
   const clips = page.locator('[aria-label="Timeline"] [role=button][aria-pressed]');
   await direct("Remove all environmental sounds");
   await expect(page.getByText(/^Removes Tip-Tip Department/)).toBeVisible();
-  await expect(clips).toHaveCount(6);
+  await expect(clips).toHaveCount(10);
   await page.getByRole("button", { name: "Do it" }).click();
-  await expect(clips).toHaveCount(5);
+  await expect(clips).toHaveCount(9);
   await page.getByRole("button", { name: "Undo" }).click();
-  await expect(clips).toHaveCount(6);
+  await expect(clips).toHaveCount(10);
   await direct("Fade out the announcement over 1 second");
   await expect(page.getByText("Which line do you mean?")).toBeVisible();
   await page.screenshot({ path: "test-results/d-question.png" });
   await page.getByRole("alert").getByRole("button", { name: /Can you go chhuk/ }).click();
   await expect(page.getByText(/fades out over 0.9 s/)).toBeVisible();
   await direct("When the train arrives, stop the rain and make the pigeon panic");
-  await expect(clips).toHaveCount(7);
+  await expect(clips).toHaveCount(11);
   expect(asks, "arithmetic asks no model").toBe(0);
   await page.keyboard.press("Escape");
   await page.locator("body").press("Escape");
   await expect(page.getByText(/s, with Raghu/)).toBeVisible();
 
+  await page.getByRole("button", { name: "All controls" }).click();
   await page.getByRole("button", { name: "Curves" }).click();
   const lane = page.getByRole("group", { name: /Volume curve/ });
   await expect(lane).toBeInViewport({ ratio: 0.9 });
@@ -128,7 +130,7 @@ test("a pasted script becomes a scene, without generating anything", async ({ pa
   const asked = await mockSpeech(page);
   await page.goto("/studio");
   await page.screenshot({ path: "test-results/d-start.png" });
-  await page.getByRole("button", { name: /Start with a script/ }).click();
+  await page.getByRole("button", { name: /Paste a script/ }).click();
   await page.getByRole("button", { name: "Use the example" }).click();
   await expect(page.getByLabel("Title")).toHaveValue("Railway Station, Midnight");
   await expect(page.getByText(/takes 5 Bulbul requests/)).toBeVisible();
@@ -150,7 +152,7 @@ test("limits, damaged projects and failed takes never lose work", async ({ page 
   await page.reload();
   await expect(page.locator('[aria-label="Timeline"] [role=button][aria-pressed]')).toHaveCount(200);
   await page.route("**/api/speech", (r) => (r.request().method() === "POST" ? r.fulfill({ status: 429, json: { error: "Daily Sarvam call budget reached (SARVAM_MAX_CALLS_PER_DAY)." } }) : r.fallback()));
-  await page.locator('[aria-label="Timeline"] [role=button][aria-pressed]').filter({ hasText: "good time" }).click();
+  await page.locator('[aria-label="Timeline"] [role=button][aria-pressed]').filter({ hasText: "He is with me" }).click();
   await page.getByRole("button", { name: "Retake", exact: true }).click();
   await page.getByRole("button", { name: "Retake (1 Bulbul request)" }).click();
   await expect(page.getByText(/budget reached.*Your current take is unchanged/)).toBeVisible();

@@ -14,7 +14,7 @@ test("journey B: describe, review, build, voice, edit, direct, export", async ({
   });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/studio");
-  await page.getByRole("button", { name: /Describe an audio world/ }).click();
+  await page.getByRole("button", { name: /Describe a world/ }).click();
   await page.getByLabel("Describe a world").fill("A rainy street where a streetlight argues with an autorickshaw");
   await page.screenshot({ path: "test-results/b-start.png" });
   await page.getByRole("button", { name: "Write the scene" }).click();
@@ -24,29 +24,29 @@ test("journey B: describe, review, build, voice, edit, direct, export", async ({
   expect(asked.length, "nothing is generated before the plan is accepted").toBe(0);
   await page.getByRole("button", { name: "Build this world" }).click();
 
-  await page.getByRole("button", { name: "Voice 5 lines" }).click();
+  await page.getByRole("button", { name: "Voice 10 lines" }).click();
   await expect(page.getByRole("button", { name: /^Voice \d/ })).toBeHidden({ timeout: 15_000 });
-  await expect.poll(() => asked.length).toBe(5);
+  await expect.poll(() => asked.length).toBe(10);
   expect(asked.map((a) => a.text)).toContain("मीटर टूटा हुआ है।");
-  await expect(page.locator('[aria-label="Timeline"] svg path')).toHaveCount(5 + 7, { timeout: 5000 }).catch(() => {});
+  await expect(page.locator('[aria-label="Timeline"] svg path')).toHaveCount(10 + 7, { timeout: 5000 }).catch(() => {});
   await page.waitForTimeout(1200);
   await page.screenshot({ path: "test-results/b-voiced.png" });
 
   // Split at the playhead, undo, redo by keyboard.
   const clips = page.locator('[aria-label="Timeline"] [role=button][aria-pressed]');
-  await expect(clips).toHaveCount(5);
+  await expect(clips).toHaveCount(10);
   const line = clips.filter({ hasText: "दो बजे" });
   const box = (await line.boundingBox())!;
   await line.click({ position: { x: box.width / 2, y: 20 } });
   const ruler = (await page.getByRole("slider", { name: "Playhead" }).boundingBox())!;
   await page.mouse.click(box.x + box.width / 2, ruler.y + 8);
   await page.getByRole("button", { name: "Split" }).click();
-  await expect(clips).toHaveCount(6);
+  await expect(clips).toHaveCount(11);
   await page.locator("body").press("ControlOrMeta+z");
-  await expect(clips).toHaveCount(5);
+  await expect(clips).toHaveCount(10);
 
   // Drag a clip later in time.
-  const last = clips.filter({ hasText: "पूछा" });
+  const last = clips.filter({ hasText: "शुक्रिया" });
   const from = (await last.boundingBox())!;
   await page.mouse.move(from.x + from.width / 2, from.y + 20);
   await page.mouse.down();
@@ -82,7 +82,7 @@ test("journey B: describe, review, build, voice, edit, direct, export", async ({
   await page.keyboard.press("Escape");
   await page.waitForTimeout(800);
   await page.reload();
-  await expect(clips).toHaveCount(5);
+  await expect(clips).toHaveCount(10);
   await expect(page.getByRole("button", { name: /^Voice \d/ })).toBeHidden();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(1500);
@@ -101,7 +101,7 @@ test("offline director, failed voices, project management", async ({ page }) => 
   await page.route("**/api/studio/direct", (r) => r.fulfill({ status: 503, json: { error: "Sarvam is unavailable" } }));
   await openScene(page, "Opening Night", false);
   await page.getByRole("button", { name: /^Voice \d/ }).click();
-  await expect(page.getByText(/6 failed: Bulbul returned HTTP 500/)).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText(/11 failed: Bulbul returned HTTP 500/)).toBeVisible({ timeout: 15_000 });
   fail = false;
   await page.getByRole("button", { name: "Retry" }).click();
   await expect(page.getByText(/failed:/)).toBeHidden({ timeout: 15_000 });

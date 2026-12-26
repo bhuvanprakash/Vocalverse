@@ -20,7 +20,7 @@ test("a language version keeps the original, the names, the sounds and their pos
   await expect(page.getByText(/2 configured voices speak Tamil/)).toBeVisible();
   await page.getByRole("button", { name: "Translate into a new version" }).click();
   await expect(page.getByText(/It is a new voice, not the same person/)).toBeVisible();
-  await expect(clipsOf(page).filter({ hasText: "தமிழ்" })).toHaveCount(4);
+  await expect(clipsOf(page).filter({ hasText: "தமிழ்" })).toHaveCount(7);
   await expect(clipsOf(page).filter({ hasText: "टिप टिप" })).toHaveCount(1);
   await page.getByRole("tab", { name: "Original" }).click();
   expect(await labels(), "translating touched the original").toEqual(before);
@@ -59,7 +59,7 @@ test("casting: ranked real voices, same line, compare, cast", async ({ page }) =
   expect(a.voice?.speaker).not.toBe(b.voice?.speaker);
   await page.screenshot({ path: "test-results/x-casting.png" });
   await box.getByRole("button", { name: "Cast", exact: true }).nth(1).click();
-  await expect(page.getByRole("button", { name: /^Voice 2 lines$/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Voice 3 lines$/ })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -130,8 +130,9 @@ test("switching versions while voicing never puts a new performance into the ori
   await page.getByRole("button", { name: /What if/ }).click();
   await page.getByRole("button", { name: /^Horror/ }).click();
   await expect(page.getByRole("tab", { name: "Horror" })).toBeVisible();
-  // A direction voices its few changed lines by itself.
-  await expect(page.getByText(/^Voicing \d lines/)).toBeVisible();
+  // More lines than a direction re-voices by itself, so nothing is spent until asked.
+  await page.getByRole("button", { name: /^Voice \d+ lines$/ }).click();
+  await expect(page.getByText(/^Voicing/).first()).toBeVisible();
   await page.waitForTimeout(300);
   await page.getByRole("tab", { name: "Original" }).click();
   await page.waitForTimeout(3500);
