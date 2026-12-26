@@ -59,7 +59,7 @@ input{font:inherit;min-height:38px;background:#0E1020;color:inherit;border:1px s
 #s{position:sticky;top:0;background:#15172B;padding:10px 0}
 </style><h1>Listen and decide</h1><p>Play a clip to unlock its buttons. Answers save at once and you can change them.</p><div id="s" role="status"></div><main></main>
 <script>
-const GROUPS=[["Platform Zero","Kept clips play for every visitor.",e=>!["night","sound"].includes(e.kind)],["The Night Shift","Kept clips come with the demo project.",e=>e.kind==="night"],["Sound tests","Same voice, three spellings. How well does it perform the sound? 1 is bad, 5 is great. These only go in the report.",e=>e.kind==="sound"]];
+const GROUPS=[["Platform Zero","Kept clips play for every visitor.",e=>!["night","sound","story"].includes(e.kind)],["The Night Shift","Kept clips come with the demo project.",e=>e.kind==="night"],["The Last Train","Kept clips come with the built-in story.",e=>e.kind==="story"],["Sound tests","Same voice, three spellings. How well does it perform the sound? 1 is bad, 5 is great. These only go in the report.",e=>e.kind==="sound"]];
 const main=document.querySelector("main"),status=document.querySelector("#s"),audio=new Audio();let list=[];
 const count=()=>{const n=list.filter(e=>e.reviewStatus==="pending").length;status.textContent=n?n+" of "+list.length+" left to judge":"All "+list.length+" judged. Tell Claude you are done."};
 const el=(t,p={},...k)=>{const n=Object.assign(document.createElement(t),p);n.append(...k);return n};

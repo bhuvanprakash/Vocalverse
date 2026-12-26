@@ -123,7 +123,7 @@ def call_bulbul(base_url: str, api_key: str, payload: dict, timeout: float = 30.
 def main() -> int:
     load_env()
     parser = argparse.ArgumentParser(description="VOCALVERSE local audition CLI (dry run default)")
-    parser.add_argument("--subset", default="core", help="core (3 train + 3 rain), show (17 lines the app plays), all, strike, actor id, or script id")
+    parser.add_argument("--subset", default="core", help="core (3 train + 3 rain), show (22 lines Platform Zero plays), all, strike, actor id, or script id")
     parser.add_argument("--live", action="store_true", help="Actually call Sarvam API (requires ENABLE_LIVE=true & key)")
     parser.add_argument("--budget", type=int, default=6, help="Max live requests allowed in this run")
     parser.add_argument("--repeat", type=int, default=1, help="Repeat trials per script for variability")
