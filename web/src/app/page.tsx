@@ -7,6 +7,7 @@ import { Subtitles } from "lucide-react";
 import { SiteNav } from "@/lib/components/SiteNav";
 import { Prologue } from "@/lib/components/Prologue";
 import { Mixer } from "@/lib/components/Mixer";
+import { BecomeBar } from "@/lib/components/BecomeBar";
 import { CastCard } from "@/lib/components/CastCard";
 import { Director } from "@/lib/components/Director";
 import { decodeShare } from "@/lib/director/share";
@@ -57,6 +58,7 @@ export default function HomePage() {
   }, []);
 
   const [reveal, setReveal] = useState<Awaited<ReturnType<typeof revealFromShow>>>(null);
+  const [becoming, setBecoming] = useState(false);
   const [liveAvailable, setLiveAvailable] = useState(false);
 
   useEffect(() => {
@@ -98,6 +100,16 @@ export default function HomePage() {
   };
 
   const directing = state.revealed && (state.reducedMotion || state.elapsed - transport.totalDuration >= REVEAL_SECONDS - 0.5);
+  // The show waits while somebody is being turned into something, and goes on afterwards.
+  const openBecoming = () => {
+    if (!state.paused) controls.togglePause();
+    state.setMixerOpen(false);
+    setBecoming(true);
+  };
+  const closeBecoming = useCallback(() => {
+    setBecoming(false);
+    if (useShowStore.getState().paused) controls.togglePause();
+  }, []);
   const selected = state.actors.find((a) => a.id === state.selectedActor) ?? null;
 
   return (
@@ -190,6 +202,8 @@ export default function HomePage() {
         onSkipToStrike={controls.skipToStrike}
         onPauseToggle={controls.togglePause}
         onReplay={controls.replay}
+        onBecome={directing ? openBecoming : undefined}
+        quiet={becoming && directing}
       />
 
       {state.revealed && !directing && (
@@ -202,7 +216,9 @@ export default function HomePage() {
         </button>
       )}
 
-      {directing && (
+      {directing && becoming && <BecomeBar onClose={closeBecoming} />}
+
+      {directing && !becoming && (
         <Director
           genre={state.genre}
           lighting={state.lighting}
@@ -221,7 +237,7 @@ export default function HomePage() {
       )}
 
       {/* The mixer holds the same controls, and a phone has no room for both. */}
-      {directing && !state.mixerOpen && (
+      {directing && !becoming && !state.mixerOpen && (
         <CastCard
           actor={selected}
           onClose={() => state.setSelectedActor(null)}

@@ -30,17 +30,17 @@ export function SiteNav({ current }: { current: SurfaceId }) {
 }
 
 /** Frame for every page that is not a full-screen stage. */
-export function Page({ current, title, intro, children }: { current: SurfaceId; title: string; intro?: string; children: React.ReactNode }) {
+export function Page({ current, title, intro, children }: { current: SurfaceId; /** Left out where the page has a heading of its own for each step. */ title?: string; intro?: string; children: React.ReactNode }) {
   return (
-    <div className="mx-auto min-h-dvh max-w-6xl px-4 pb-20 sm:px-8">
+    <div className="isolate mx-auto min-h-dvh max-w-6xl px-4 pb-20 sm:px-8">
       <header className="flex items-center justify-between gap-3 py-4">
         <Link href="/" className="font-display text-xl font-extrabold text-[#FFCA58]">VOCALVERSE</Link>
         <SiteNav current={current} />
       </header>
       <main className="pt-6">
-        <h1 className="max-w-3xl font-display text-4xl font-extrabold leading-[1.05] sm:text-5xl">{title}</h1>
+        {title && <h1 className="max-w-3xl text-balance font-display text-4xl font-extrabold leading-[1.05] sm:text-5xl">{title}</h1>}
         {intro && <p className="mt-3 max-w-2xl text-[#FFF1D6]/75">{intro}</p>}
-        <div className="mt-8">{children}</div>
+        <div className={title ? "mt-8" : ""}>{children}</div>
       </main>
     </div>
   );

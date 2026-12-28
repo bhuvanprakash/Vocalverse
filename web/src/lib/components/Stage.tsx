@@ -2,7 +2,7 @@
 
 import React, { Component, useEffect, useState } from "react";
 import { Canvas } from "@react-three/fiber";
-import { Eye, Play, Pause, RotateCcw, FastForward } from "lucide-react";
+import { Eye, Play, Pause, RotateCcw, FastForward, TrainFront } from "lucide-react";
 import { motion } from "motion/react";
 import { StationScene } from "@/lib/stage/station";
 import { controls } from "@/lib/audio/controls";
@@ -44,6 +44,10 @@ interface StageProps {
   onSkipToStrike: () => void;
   onPauseToggle: () => void;
   onReplay: () => void;
+  /** Opens the slider that turns a voice into its object. Left out while nobody is on stage. */
+  onBecome?: () => void;
+  /** Something else has the bottom of the screen. */
+  quiet?: boolean;
 }
 
 function SvgFallbackStage({
@@ -169,6 +173,7 @@ export function Stage(props: StageProps) {
               revealed={props.revealed}
               revealSeconds={controls.revealSeconds}
               focus={controls.focus}
+              becoming={() => controls.becoming}
               selectedActor={props.selectedActor}
               activeCaptionActor={props.activeCaptionActor}
               reducedMotion={props.reducedMotion}
@@ -222,7 +227,7 @@ export function Stage(props: StageProps) {
       )}
 
       {/* Primary Act CTA */}
-      <div hidden={props.act === "blackout"} className="absolute bottom-5 left-1/2 -translate-x-1/2 z-20 flex [&[hidden]]:hidden flex-wrap items-center justify-center gap-2.5 w-[calc(100%-1.5rem)]">
+      <div hidden={props.act === "blackout" || props.quiet} className="absolute bottom-5 left-1/2 -translate-x-1/2 z-20 flex [&[hidden]]:hidden flex-wrap items-center justify-center gap-2.5 w-[calc(100%-1.5rem)]">
         {!props.revealed && (props.act === "intro" || props.act === "strike") && (
           <button
             type="button"
@@ -242,6 +247,12 @@ export function Stage(props: StageProps) {
           >
             <Eye className="w-4 h-4" aria-hidden="true" />
             <span>Reveal the cast</span>
+          </button>
+        )}
+
+        {props.onBecome && (
+          <button type="button" onClick={props.onBecome} className="inline-flex items-center gap-2 rounded-full bg-[#FFCA58] px-5 py-2.5 text-sm font-bold text-[#15172B] shadow-lg hover:bg-[#ffd577] focus:outline-none focus:ring-2 focus:ring-[#FFF1D6]">
+            <TrainFront className="h-4 w-4" aria-hidden="true" />Turn a voice into a train
           </button>
         )}
 

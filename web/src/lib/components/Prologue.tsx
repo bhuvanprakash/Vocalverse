@@ -2,15 +2,17 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { Headphones, Subtitles, Volume2, VolumeX } from "lucide-react";
+import { ChevronDown, Headphones, Subtitles, Volume2, VolumeX } from "lucide-react";
 import type { AppMode } from "@/lib/types";
+import { SiteNav } from "./SiteNav";
+import { Turnstile } from "./Turnstile";
 
 /** What people come to do, in their words. Each opens the studio at that step. */
 const DOORS = [
-  { href: "/studio?start=document", name: "Upload a page", note: "a photo or PDF, handwriting too, becomes a play" },
-  { href: "/studio?start=voice", name: "Tell a story aloud", note: "speak, and it is written down and cast" },
-  { href: "/studio?start=describe", name: "Describe a world", note: "a few lines become a set, a script and voices" },
-  { href: "/lab", name: "Test the voices", note: "measure Bulbul, listen blind, report what you find" },
+  { href: "/studio?start=document", name: "Upload a page", note: "A photo or a PDF becomes a play. Handwriting too.", by: "Read by Sarvam Document AI", place: "post-office", who: "pigeon" },
+  { href: "/studio?start=voice", name: "Tell a story aloud", note: "Speak, and it is written down and given a cast.", by: "Written down by Sarvam Dictate", place: "village", who: "person-horse" },
+  { href: "/studio?start=describe", name: "Describe a world", note: "A few lines become a set, a script and voices.", by: "Cast by Sarvam 105B, voiced by Bulbul", place: "ship", who: "person-sea" },
+  { href: "/lab", name: "Test the voices", note: "Listen blind, measure Bulbul and write a report.", by: "60 recordings, every one listened to", place: "lab", who: "person-heart" },
 ];
 
 interface PrologueProps {
@@ -49,98 +51,84 @@ export function Prologue({
     }
   };
 
+  const enter = (label: string) => (
+    <button type="button" onClick={handleEnter} disabled={entering} className="inline-flex min-h-14 items-center gap-2.5 rounded-full bg-[#FFCA58] px-8 text-lg font-bold text-[#15172B] transition-colors hover:bg-[#ffd985] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFF1D6] disabled:opacity-60">
+      <Headphones className="h-5 w-5" aria-hidden />{entering ? "Waking the cast…" : label}
+    </button>
+  );
+  const problem = error && <p role="alert" className="text-sm text-[#FF8B92]">{error}</p>;
+
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end overflow-y-auto bg-gradient-to-t from-[#090A12] from-55% via-[#090A12]/85 via-70% to-transparent text-[#FFF1D6] lg:items-center lg:bg-gradient-to-r lg:from-[#090A12] lg:from-25% lg:via-[#090A12]/75 lg:via-45% lg:to-70%"
-      role="dialog"
-      aria-label="VOCALVERSE Platform Zero opening curtain"
-    >
-      <div className="flex w-full max-w-xl flex-col items-start gap-5 px-6 pb-8 pt-[34vh] sm:px-12 lg:py-10 lg:pl-[max(3rem,6vw)] lg:pr-0">
-        <p className="font-display text-xl font-bold text-[#FFCA58]">VOCALVERSE</p>
-        <h1 className="font-display text-4xl font-bold leading-[1.05] sm:text-6xl">Every sound here is an actor.</h1>
-        <p className="max-w-md text-base leading-relaxed text-[#FFF1D6]/80 sm:text-lg">
-          Bring a story in any of eleven Indian languages, English included. Sarvam casts it, voices it, and gives you a stage to direct.
-        </p>
-
-        {mode === "rehearsal" && (
-          <p className="max-w-md text-sm text-[#FFF1D6]/75">
-            Silent rehearsal mode. {missingCount > 0 ? `${missingCount} approved vocal takes missing.` : "No approved clips loaded yet."} Captions, the reveal and the director still work.
-          </p>
-        )}
-        {mode === "approved" && missingCount > 0 && (
-          <p className="max-w-md text-sm text-[#FFF1D6]/75">The whole show is recorded. {missingCount} of the 10 performers you direct afterwards have no approved recording yet.</p>
-        )}
-
-        <div className="flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            onClick={handleEnter}
-            disabled={entering}
-            className="inline-flex min-h-12 items-center gap-2.5 rounded-full bg-[#E4414C] px-7 text-base font-bold text-white transition-colors hover:bg-[#cf3540] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFCA58] disabled:opacity-60"
-          >
-            <Headphones className="h-5 w-5" aria-hidden="true" />
-            {entering ? "Waking the cast…" : "Enter Platform Zero"}
-          </button>
-          <button
-            type="button"
-            onClick={onSkipToStage}
-            className="min-h-12 rounded-full border border-[#FFF1D6]/35 px-5 text-sm font-semibold text-[#FFF1D6]/90 hover:border-[#FFCA58] focus-visible:outline-2 focus-visible:outline-[#FFCA58]"
-          >
-            Skip to stage
-          </button>
+    // The stage is live behind the first screen. The rest of the page slides up over it.
+    <div className="fixed inset-0 z-50 overflow-y-auto overflow-x-hidden text-[#FFF1D6]" role="dialog" aria-label="VOCALVERSE Platform Zero opening curtain">
+      <div className="relative flex min-h-dvh flex-col justify-end bg-gradient-to-t from-[#090A12] from-35% via-[#090A12]/80 via-60% to-transparent lg:justify-center lg:bg-gradient-to-r lg:from-20% lg:via-[#090A12]/70 lg:via-42% lg:to-70%">
+        <header className="absolute inset-x-0 top-0 flex items-center justify-between gap-3 px-4 py-4 sm:px-8 lg:px-[max(3rem,6vw)]">
+          <p className="font-display text-xl font-extrabold text-[#FFCA58] [text-shadow:0_1px_8px_#090A12]">VOCALVERSE</p>
+          <SiteNav current="experience" />
+        </header>
+        <div className="flex max-w-2xl flex-col items-start gap-5 px-5 pb-6 pt-[36vh] sm:px-12 lg:py-24 lg:pl-[max(3rem,6vw)] lg:pr-0">
+          <h1 className="text-balance font-display text-5xl font-extrabold leading-[1] sm:text-7xl">Every sound here is an actor.</h1>
+          <p className="max-w-md leading-relaxed text-[#FFF1D6]/90 sm:text-lg">The train, the rain, the clock: each one is somebody&rsquo;s voice. Tonight the train goes on strike.</p>
+          {mode === "rehearsal" && (
+            <p className="max-w-md text-sm text-[#FFF1D6]/75">Silent rehearsal mode. {missingCount > 0 ? `${missingCount} approved vocal takes missing.` : "No approved clips loaded yet."} Captions, the reveal and the director still work.</p>
+          )}
+          <div className="flex flex-wrap items-center gap-3">
+            {enter("Enter Platform Zero")}
+            <button type="button" onClick={onSkipToStage} className="min-h-12 rounded-full px-4 text-sm font-bold text-[#FFF1D6]/90 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-[#FFCA58]">Skip to stage</button>
+          </div>
+          <p className="text-sm text-[#FFF1D6]/80">A one-minute show, best with headphones. Then you direct it.</p>
+          {problem}
+          <div className="flex flex-wrap items-center gap-5 text-sm text-[#FFF1D6]/80">
+            <button type="button" onClick={onToggleCaptions} aria-pressed={captionsEnabled} className="-ml-1 inline-flex items-center gap-2 rounded px-1 py-1 hover:text-[#FFF1D6] focus-visible:outline-2 focus-visible:outline-[#FFCA58]">
+              <Subtitles className="h-4 w-4 text-[#54D6A5]" aria-hidden />Captions {captionsEnabled ? "on" : "off"}
+            </button>
+            <label className="inline-flex items-center gap-2">
+              {masterVolume > 0 ? <Volume2 className="h-4 w-4 text-[#FFCA58]" aria-hidden /> : <VolumeX className="h-4 w-4 text-[#FF8B92]" aria-hidden />}
+              <input type="range" min={0} max={1} step={0.01} value={masterVolume} onChange={(e) => onVolumeChange(Number(e.target.value))} className="w-24 accent-[#FFCA58]" aria-label="Master volume" />
+            </label>
+          </div>
         </div>
-        <p className="text-sm text-[#FFF1D6]/70">A one-minute show, best with headphones. Then you direct it.</p>
+        <button type="button" onClick={(e) => e.currentTarget.parentElement!.nextElementSibling!.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })} className="mb-4 inline-flex items-center gap-2 self-center rounded-full bg-[#0E1020]/80 px-4 py-2 text-sm font-bold hover:text-[#FFCA58] focus-visible:outline-2 focus-visible:outline-[#FFCA58] lg:absolute lg:bottom-4 lg:left-1/2 lg:mb-0 lg:-translate-x-1/2">
+          <ChevronDown className="h-4 w-4 text-[#FFCA58]" aria-hidden />Turn a voice into a sound yourself
+        </button>
+      </div>
 
-        <nav aria-label="Make your own" className="w-full max-w-md border-t border-[#FFF1D6]/20 pt-4">
-          <p className="mb-1 text-sm font-bold">Or make your own</p>
-          <ul>
+      <Turnstile />
+
+      <div className="bg-[#15172B]">
+        <nav aria-label="Make your own" className="mx-auto max-w-6xl px-4 pb-20 sm:px-8">
+          <h2 className="text-balance font-display text-4xl font-extrabold leading-[1.05] sm:text-5xl">Then bring your own story.</h2>
+          <p className="mt-3 max-w-xl text-[#FFF1D6]/90">In any of eleven Indian languages, English included. Sarvam casts it and voices it, and you get a stage to direct.</p>
+          <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {DOORS.map((d) => (
               <li key={d.href}>
-                <Link href={d.href} className="flex flex-wrap items-baseline gap-x-2 rounded py-1.5 text-sm focus-visible:outline-2 focus-visible:outline-[#FFCA58] [&:hover>b]:underline">
-                  <b className="text-[#FFCA58] underline-offset-4">{d.name}</b> <span className="text-[#FFF1D6]/75">{d.note}</span>
+                <Link href={d.href} className="group relative isolate flex h-72 flex-col justify-end overflow-hidden rounded-2xl p-5 ring-1 ring-[#FFF1D6]/12 hover:ring-2 hover:ring-[#FFCA58] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFCA58] sm:h-[25rem]">
+                  <img src={`/sets/${d.place}.jpg`} alt="" loading="lazy" className="absolute inset-0 -z-20 h-full w-full object-cover brightness-75" />
+                  <img src={`/band/${d.who}.webp`} alt="" loading="lazy" className="absolute bottom-[9.5rem] left-1/2 -z-10 h-28 w-auto max-w-none origin-bottom -translate-x-1/2 drop-shadow-[0_6px_8px_#0008] transition-transform duration-300 group-hover:scale-110 motion-reduce:transform-none max-sm:left-auto max-sm:right-5 max-sm:translate-x-0 sm:h-48" />
+                  <span aria-hidden className="absolute inset-x-0 bottom-0 -z-10 h-3/5 bg-gradient-to-t from-[#0E1020] from-55% to-transparent" />
+                  <b className="font-display text-2xl font-extrabold leading-tight group-hover:text-[#FFCA58]">{d.name}</b>
+                  <span className="mt-1 text-sm text-[#FFF1D6]/90 lg:min-h-10">{d.note}</span>
+                  <span className="mt-2 text-xs text-[#54D6A5] lg:min-h-8">{d.by}</span>
                 </Link>
               </li>
             ))}
           </ul>
         </nav>
-
-        {error && (
-          <div role="alert" className="text-xs text-[#E4414C] font-medium">
-            {error}
-          </div>
-        )}
-
-        <div className="flex flex-wrap items-center gap-6 text-sm text-[#FFF1D6]/75">
-          <button
-            type="button"
-            onClick={onToggleCaptions}
-            className="inline-flex items-center gap-2 hover:text-[#FFF1D6] focus:outline-none focus:ring-2 focus:ring-[#FFCA58] rounded px-2 py-1"
-            aria-pressed={captionsEnabled}
-          >
-            <Subtitles className="w-4 h-4 text-[#54D6A5]" aria-hidden="true" />
-            <span>Captions: {captionsEnabled ? "ON" : "OFF"}</span>
-          </button>
-
-          <label className="inline-flex items-center gap-2">
-            {masterVolume > 0 ? (
-              <Volume2 className="w-4 h-4 text-[#FFCA58]" aria-hidden="true" />
-            ) : (
-              <VolumeX className="w-4 h-4 text-[#E4414C]" aria-hidden="true" />
-            )}
-            <span className="sr-only">Master volume</span>
-            <input
-              type="range"
-              min={0}
-              max={1}
-              step={0.01}
-              value={masterVolume}
-              onChange={(e) => onVolumeChange(Number(e.target.value))}
-              className="w-24 accent-[#FFCA58]"
-              aria-label="Master volume"
-            />
-          </label>
-        </div>
       </div>
+
+      <section aria-label="The show" className="relative isolate overflow-hidden bg-[#0E1020]">
+        <img src="/sets/station.jpg" alt="" loading="lazy" className="absolute inset-0 -z-20 h-full w-full object-cover" />
+        <span aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(0deg,#0E1020e6,#0E1020a6_50%,#15172B)]" />
+        <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-x-10 px-4 pt-16 sm:px-8 md:flex-row md:items-end">
+          <div className="space-y-5 md:pb-16">
+            <h2 className="max-w-xl text-balance font-display text-4xl font-extrabold leading-[1.05] sm:text-5xl">The train is waiting. It is not happy.</h2>
+            {enter("Start the show")}
+            {problem}
+            {mode !== "rehearsal" && missingCount > 0 && <p className="max-w-md text-sm text-[#FFF1D6]/80">The whole show is recorded. {missingCount} of the 10 performers you direct afterwards have no approved recording yet.</p>}
+          </div>
+          <img src="/band/train.webp" alt="" loading="lazy" className="h-56 w-auto max-w-none self-end drop-shadow-[0_8px_12px_#0008] md:h-80" />
+        </div>
+      </section>
     </div>
   );
 }
