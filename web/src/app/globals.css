@@ -74,3 +74,7 @@ input[type="range"].fader { appearance: none; height: 100%; background: transpar
 .fader::-webkit-slider-thumb { appearance: none; width: 0.75rem; height: 1.25rem; border-radius: 0.25rem; background: #fff1d6; box-shadow: 0 1px 4px rgb(0 0 0 / 0.6); }
 .fader::-moz-range-thumb { width: 0.75rem; height: 1.25rem; border: 0; border-radius: 0.25rem; background: #fff1d6; }
 .fader:focus-visible { outline: 2px solid #ffca58; outline-offset: 2px; border-radius: 0.375rem; }
+
+/* While the show fills the screen its captions clear the play bar and are read from further away. */
+[data-watching] .stage-caption { bottom: 7rem; font-size: 1.5rem; }
+[data-watching] .stage-caption > * { font-size: inherit; line-height: 1.35; }
