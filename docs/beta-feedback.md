@@ -1,6 +1,6 @@
 # Sarvam beta feedback
 
-Only things that were observed. No listening test or batch of auditions has been done yet, so there is no verdict on voice quality here.
+Only things that were observed. The listening results are one person's opinion of 60 recordings. The live totals are in the Lab, under Findings.
 
 ## Observed while integrating (26 December 2026)
 

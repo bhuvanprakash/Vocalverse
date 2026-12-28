@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Play } from "lucide-react";
+import { Check, Play, X } from "lucide-react";
+import { SOUND_ICON } from "./glyphs";
 import auditions from "@content/auditions.json";
 import { Button, Modal } from "@/lib/components/ui";
 import { SHOW_TAKES } from "@/lib/store/show";
@@ -93,25 +94,35 @@ export function Challenge() {
   return (
     <div className="space-y-12">
       <section aria-label="Challenge">
-        <h2 className="max-w-xl font-display text-3xl font-extrabold leading-tight">Can you recognize a world made entirely of voices?</h2>
         {!now ? (
-          <div className="mt-4 space-y-3">
-            <p className="max-w-xl text-[#FFF1D6]/75">Eight sounds, each made by a person&apos;s voice. Some are raw, some went through an effect. Guess what they are playing.</p>
-            <Button tone="main" disabled={loading || (!live && !SHOW_TAKES.length)} onClick={() => void prepare()}>{loading ? "Warming up…" : live ? "Start (up to 8 Bulbul requests)" : "Start"}</Button>
+          <div className="relative isolate flex min-h-[26rem] flex-col justify-end gap-4 overflow-hidden rounded-2xl p-6 sm:p-10">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/sets/station.jpg" alt="" className="absolute inset-0 -z-20 h-full w-full object-cover" />
+            <span aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(75deg,#0E1020_20%,#0E1020b3_55%,#0E102026)] max-sm:bg-[#0E1020]/75" />
+            <h2 className="max-w-xl font-display text-3xl font-extrabold leading-tight sm:text-5xl">Can you recognize a world made entirely of voices?</h2>
+            <ul aria-label="What you might hear" className="flex max-w-md flex-wrap gap-2">{SOUNDS.map((a) => { const Icon = SOUND_ICON[a]!; return <li key={a} title={LABEL[a]} className="grid h-10 w-10 place-items-center rounded-full bg-[#FFF1D6]/12"><Icon className="h-5 w-5" aria-hidden /><span className="sr-only">{LABEL[a]}</span></li>; })}</ul>
+            <p className="max-w-lg text-[#FFF1D6]/90">Eight sounds, each made by a person&apos;s voice. Some are raw, some went through an effect. Guess what they are playing.</p>
+            <Button tone="main" className="self-start !px-6 !py-3 !text-base" disabled={loading || (!live && !SHOW_TAKES.length)} onClick={() => void prepare()}>{loading ? "Warming up…" : live ? "Start (up to 8 Bulbul requests)" : "Start"}</Button>
             {!live && !SHOW_TAKES.length && <p className="text-sm text-[#FFCA58]">There are no recorded sounds in this build, and live voices are off, so the challenge cannot start.</p>}
           </div>
         ) : (
-          <div className="mt-6 max-w-xl space-y-5">
-            <p className="text-sm text-[#FFF1D6]/70">Sound {at + 1} of {trials.length}</p>
-            <Button tone="main" className="px-6 py-3 text-base" onClick={() => play(now.processing === "processed")}><Play className="h-5 w-5" aria-hidden />{heard ? "Hear it again" : "Listen"}</Button>
+          <div className="mx-auto max-w-2xl space-y-6 rounded-2xl bg-[#1C2040] p-5 sm:p-8">
+            <h2 className="sr-only">Can you recognize a world made entirely of voices?</h2>
+            <div className="flex items-center justify-between gap-4">
+              <p className="font-display text-lg font-bold">Sound {at + 1} of {trials.length}</p>
+              <ol aria-label={`${trials.filter((t) => t.correct).length} right so far`} className="flex gap-1.5">{trials.map((t, i) => <li key={t.id} className={`grid h-6 w-6 place-items-center rounded-full ${t.guess ? (t.correct ? "bg-[#54D6A5] text-[#15172B]" : "bg-[#E4414C] text-[#FFF1D6]") : i === at ? "border-2 border-[#FFCA58]" : "bg-[#FFF1D6]/12"}`}>{t.guess && (t.correct ? <Check className="h-4 w-4" aria-hidden /> : <X className="h-4 w-4" aria-hidden />)}</li>)}</ol>
+            </div>
+            <button type="button" onClick={() => play(now.processing === "processed")} className="mx-auto flex flex-col items-center gap-3 rounded-xl p-2 font-display text-xl font-bold focus-visible:outline-2 focus-visible:outline-[#FFCA58]">
+              <span className="grid h-24 w-24 place-items-center rounded-full bg-[#FFCA58] text-[#15172B] ring-8 ring-[#FFCA58]/20 transition-shadow hover:ring-[14px] motion-reduce:transition-none"><Play className="h-10 w-10 translate-x-0.5 fill-current" aria-hidden /></span>{heard ? "Hear it again" : "Listen"}
+            </button>
             <div className="grid grid-cols-2 gap-3">
               {now.choices.map((c) => {
                 const right = now.guess && c === now.target;
-                const wrong = now.guess === c && !now.correct;
+                const wrong = now.guess === c && !now.correct, Icon = SOUND_ICON[c];
                 return (
                   <button key={c} type="button" disabled={!heard || Boolean(now.guess)} onClick={() => void answer(c)}
-                    className={`rounded-lg border-2 px-4 py-4 text-left font-display text-xl font-bold transition-colors focus-visible:outline-2 focus-visible:outline-[#FFCA58] ${right ? "border-[#54D6A5] text-[#54D6A5]" : wrong ? "border-[#E4414C] text-[#FF8B92]" : "border-[#FFF1D6]/25 enabled:hover:border-[#FFCA58] disabled:opacity-50"}`}>
-                    {LABEL[c]}{right ? ", correct" : wrong ? ", your guess" : ""}
+                    className={`flex items-center gap-3 rounded-lg border-2 px-4 py-4 text-left font-display text-xl font-bold transition-colors focus-visible:outline-2 focus-visible:outline-[#FFCA58] ${right ? "border-[#54D6A5] text-[#54D6A5]" : wrong ? "border-[#E4414C] text-[#FF8B92]" : "border-[#FFF1D6]/25 enabled:hover:border-[#FFCA58] disabled:opacity-50"}`}>
+                    {Icon && <Icon className="h-6 w-6 shrink-0" aria-hidden />}<span>{LABEL[c]}{right ? ", correct" : wrong ? ", your guess" : ""}</span>
                   </button>
                 );
               })}
@@ -120,6 +131,7 @@ export function Challenge() {
               <div role="status" className="space-y-3 border-l-4 border-[#FFCA58] pl-4">
                 <p>That was <b>{LABEL[now.target]}</b>, played by <b>{stationPerformer(now.target).name}</b> (voice: {speaker.replaceAll("_", " ")}). They were asked to say “{LINES[now.target]}”.</p>
                 <p className="text-sm text-[#FFF1D6]/75">You heard the {now.processing} voice.{now.processing === "processed" ? ` The effect: ${EXPLAIN[TREAT[now.target] ?? "radio"]}.` : ""}</p>
+                {at === trials.length - 1 && <p className="font-display text-2xl font-extrabold">You got {trials.filter((t) => t.correct).length} of {trials.length}.</p>}
                 <div className="flex flex-wrap gap-2">
                   <Button onClick={() => play(false)}>Raw voice</Button>
                   <Button onClick={() => play(true)}>Processed</Button>
@@ -169,11 +181,20 @@ function Results({ votes, title, note }: { votes: LabTrial[]; title: string; not
   const s = useMemo(() => computeLabSummary(votes), [votes]);
   const seen = SOUNDS.filter((a) => s.perClass.find((c) => c.actor === a)?.total);
   const rate = (hit: number, of: number) => (of ? `${Math.round((hit / of) * 100)}% of ${of}` : "no answers");
-  if (!s.totalAnswered) return <section aria-label={title}><h2 className="font-display text-xl font-bold">{title}</h2><p className="mt-1 text-[#FFF1D6]/75">None yet. The confusion matrix fills in as you play.</p></section>;
+  if (!s.totalAnswered) return <section aria-label={title}><h2 className="font-display text-2xl font-bold">{title}</h2><p className="mt-1 text-[#FFF1D6]/80">None yet. As you play, this shows which sounds fool you and what you mistake them for.</p></section>;
   return (
     <section aria-label={title}>
-      <h2 className="font-display text-xl font-bold">{title}</h2>
-      <p className="mt-1 text-sm">Correct: <b>{rate(s.correctCount, s.totalAnswered)}</b>. Raw voices: <b>{rate(s.byProcessing.raw.correct, s.byProcessing.raw.answered)}</b>. Processed: <b>{rate(s.byProcessing.processed.correct, s.byProcessing.processed.answered)}</b>. Guessing would score 25%.</p>
+      <h2 className="font-display text-2xl font-bold">{title}</h2>
+      <dl className="my-4 grid gap-x-8 gap-y-4 sm:grid-cols-3">
+        {([["Correct", s.correctCount, s.totalAnswered], ["Raw voices", s.byProcessing.raw.correct, s.byProcessing.raw.answered], ["Processed", s.byProcessing.processed.correct, s.byProcessing.processed.answered]] as const).map(([k, hit, of]) => (
+          <div key={k}>
+            <dt className="text-sm text-[#FFF1D6]/80">{k}</dt>
+            <dd><b className="font-display text-3xl font-extrabold">{of ? `${Math.round((hit / of) * 100)}%` : "None"}</b> <span className="text-sm text-[#FFF1D6]/75">{of ? `of ${of}` : "heard yet"}</span>
+              <span aria-hidden className="relative mt-1 block h-2.5 rounded-full bg-[#FFF1D6]/12"><span className="absolute inset-y-0 left-0 rounded-full bg-[#54D6A5]" style={{ width: `${of ? (hit / of) * 100 : 0}%` }} /><span className="absolute -inset-y-1 left-1/4 w-0.5 bg-[#FFF1D6]" /></span></dd>
+          </div>
+        ))}
+      </dl>
+      <p className="text-sm">The white line marks 25%, what guessing would score.</p>
       <p className="text-xs text-[#FFF1D6]/65">{note}{s.totalAnswered < 30 ? " Too few to draw a conclusion." : ""}</p>
       <div className="mt-4 overflow-x-auto">
         <table className="text-sm">

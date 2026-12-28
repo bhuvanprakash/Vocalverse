@@ -12,6 +12,7 @@ import { FoleyLab } from "./FoleyLab";
 import { VoiceDna } from "./VoiceDna";
 import { Products } from "./Products";
 import { Report } from "./Report";
+import { TAB_ICON } from "./glyphs";
 
 const TABS = [["findings", "Findings"], ["experiments", "Experiments"], ["foley", "Foley Lab"], ["voices", "Voice DNA"], ["challenge", "Blind challenge"], ["report", "Beta report"], ["products", "Sarvam products"]] as const;
 
@@ -23,7 +24,7 @@ export function Lab() {
   useEffect(() => { void studio.checkLive(); void refresh(); }, [refresh]);
   return (
     <div>
-      <Tabs tabs={TABS} tab={tab} onTab={setTab} accent="#9B78FF" />
+      <Tabs tabs={TABS} tab={tab} onTab={setTab} accent="#9B78FF" icons={TAB_ICON} />
       {error && <p role="alert" className="mb-4 text-sm text-[#FF8B92]">{error}</p>}
       {tab === "findings" && <Findings go={setTab} />}
       {tab === "experiments" && <Experiments list={list} refresh={refresh} />}

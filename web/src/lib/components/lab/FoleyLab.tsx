@@ -8,6 +8,7 @@ import { planJobs, retryJobs, type Planned } from "@/lib/lab/plan";
 import { runPlan } from "@/lib/lab/run";
 import { useStudio } from "@/lib/project/store";
 import { MAX_BATCH } from "./Experiments";
+import { KIND_ICON } from "./glyphs";
 import { Runs } from "./Runs";
 import { Beats, Ratings } from "./visuals";
 import { useVoice, VoiceForm } from "./VoiceForm";
@@ -54,21 +55,21 @@ export function FoleyLab({ list, refresh }: { list: Experiment[]; refresh: () =>
   return (
     <div className="space-y-10">
       <div>
-        <h2 className="font-display text-3xl font-extrabold">Can a voice become anything?</h2>
-        <p className="mt-1 max-w-[65ch] text-sm text-[#FFF1D6]/75">{library.length} sounds, each spelled several ways. These are guesses until somebody listens. Pick some, see exactly what would be sent, then rate what comes back.</p>
+        <h2 className="font-display text-3xl font-extrabold leading-tight sm:text-4xl">Can a voice become anything?</h2>
+        <p className="mt-3 max-w-xl text-[#FFF1D6]/80">{library.length} sounds, each spelled several ways. These are guesses until somebody listens. Pick some, see exactly what would be sent, then rate what comes back.</p>
       </div>
       <Ratings />
-      <div className="grid gap-8 md:grid-cols-[1.3fr_1fr]">
+      <div className="grid items-start gap-8 lg:grid-cols-[1.55fr_1fr]">
         <div>
-          <div role="group" aria-label="Kind of sound" className="mb-3 flex flex-wrap gap-1">{CATEGORIES.map((c) => <Button key={c} tone="quiet" on={category === c} onClick={() => setCategory(c)}>{c}</Button>)}</div>
-          <ul className="grid gap-2 sm:grid-cols-2">
+          <div role="group" aria-label="Kind of sound" className="mb-4 flex flex-wrap gap-1.5">{CATEGORIES.map((c) => { const Icon = KIND_ICON[c], n = library.filter((i) => i.category === c && chosen.includes(i.id)).length; return <Button key={c} aria-pressed={category === c} className={`!min-h-10 ${category === c ? "!bg-[#FFF1D6] !text-[#15172B]" : ""}`} onClick={() => setCategory(c)}>{Icon && <Icon className="h-4 w-4" aria-hidden />}{c}{n > 0 && <span className="rounded-full bg-[#54D6A5] px-1.5 text-[#15172B]">{n}</span>}</Button>; })}</div>
+          <ul className="grid gap-2.5 sm:grid-cols-2">
             {library.filter((i) => i.category === category).map((i) => {
               const top = best(i.id);
               return (
                 <li key={i.id}>
-                  <label className={`flex h-full cursor-pointer flex-col gap-1.5 rounded-lg p-3 focus-within:outline-2 focus-within:outline-[#FFCA58] ${chosen.includes(i.id) ? "bg-[#54D6A5]/18" : "bg-[#1C2040] hover:bg-[#252a52]"}`}>
-                    <span className="flex items-center justify-between gap-2"><Beats text={i.scripts.find((s) => s.language === v.language)?.text ?? ""} on={chosen.includes(i.id)} /><input type="checkbox" className="h-4 w-4 accent-[#54D6A5]" checked={chosen.includes(i.id)} onChange={() => change(chosen.includes(i.id) ? chosen.filter((k) => k !== i.id) : [...chosen, i.id])} /></span>
-                    <span className="min-w-0 flex-1 text-sm"><b className="font-display text-lg">{i.name}</b><span className="block text-xs text-[#FFF1D6]/70">{i.scripts.filter((s) => s.language === v.language).map((s) => s.text).join("  /  ")}</span></span>
+                  <label className={`flex h-full cursor-pointer flex-col gap-1.5 rounded-xl p-4 transition-colors focus-within:outline-2 focus-within:outline-[#FFCA58] ${chosen.includes(i.id) ? "bg-[#54D6A5]/18 ring-2 ring-inset ring-[#54D6A5]" : "bg-[#1C2040] hover:bg-[#252a52]"}`}>
+                    <span className="flex items-center justify-between gap-2"><Beats text={i.scripts.find((s) => s.language === v.language)?.text ?? ""} on={chosen.includes(i.id)} className="h-9 w-36" /><input type="checkbox" className="h-4 w-4 accent-[#54D6A5]" checked={chosen.includes(i.id)} onChange={() => change(chosen.includes(i.id) ? chosen.filter((k) => k !== i.id) : [...chosen, i.id])} /></span>
+                    <span className="min-w-0 flex-1 text-sm"><b className="font-display text-xl">{i.name}</b><span className="block text-sm text-[#FFF1D6]/80">{i.scripts.filter((s) => s.language === v.language).map((s) => s.text).join("  /  ")}</span></span>
                     <span className="shrink-0 text-xs text-[#FFF1D6]/65">{top ? `best ${top.rating} of 5` : mine.some((e) => e.item === i.id && e.ok) ? "not rated" : "not tried"}</span>
                   </label>
                 </li>
@@ -78,7 +79,8 @@ export function FoleyLab({ list, refresh }: { list: Experiment[]; refresh: () =>
           <Button tone="quiet" className="mt-2" onClick={() => { const ids = library.filter((i) => i.category === category).map((i) => i.id); change([...new Set([...chosen, ...ids])]); }}>Pick all of {category}</Button>
           {chosen.length > 0 && <Button tone="quiet" onClick={() => change([])}>Clear {chosen.length} picked</Button>}
         </div>
-        <div className="space-y-3">
+        <div className="space-y-4 rounded-xl bg-[#1C2040] p-5 lg:sticky lg:top-4">
+          <h3 className="font-display text-xl font-bold">{chosen.length ? `${chosen.length} ${chosen.length === 1 ? "sound" : "sounds"} picked` : "Who performs it"}</h3>
           <VoiceForm v={v} languages={SPELLINGS} onChange={() => setDry(false)} />
           <Slider label="Trials of each spelling" value={trials} min={1} max={5} step={1} onChange={(n) => { setTrials(n); setDry(false); }} />
           <Slider label="Most requests in one go" value={size} min={1} max={MAX_BATCH} step={1} onChange={(n) => { setSize(n); setDry(false); }} />

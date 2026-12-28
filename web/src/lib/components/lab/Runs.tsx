@@ -79,7 +79,7 @@ export function Runs({ list, all = list, refresh, title = "Runs", empty = "No ru
           <h2 className="font-display text-xl font-bold">{title} ({list.length})</h2>
           {list.length > 0 && <label className="flex items-center gap-2 text-xs">Processed preview uses <Select value={effect} options={EFFECTS.filter((e) => e !== "none")} onChange={setEffect} /></label>}
         </div>
-        {!list.length && <p className="text-[#FFF1D6]/75">{empty}</p>}
+        {!list.length && <p className="max-w-[60ch] rounded-xl border border-dashed border-[#FFF1D6]/25 p-5 text-sm text-[#FFF1D6]/80">{empty}</p>}
         <ul className="divide-y divide-[#FFF1D6]/12">
           {list.map((e) => (
             <li key={e.id} className="grid gap-x-6 gap-y-2 py-4 md:grid-cols-[1.2fr_1fr]">
