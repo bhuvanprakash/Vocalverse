@@ -4,21 +4,22 @@ import React, { useEffect, useRef, useState } from "react";
 import { Button, clock, Field, inputClass, Select, Slider } from "@/lib/components/ui";
 import { vocalEngine } from "@/lib/audio/engine";
 import { player } from "@/lib/audio/player";
+import { loudness } from "@/lib/audio/loudness";
 import { renderProject } from "@/lib/audio/render";
 import { assetBuffers, loadAssets, stopPreview } from "@/lib/project/assets";
 import { playable } from "@/lib/project/events";
 import { download, fileName, toSrt } from "@/lib/project/files";
-import { extensionOf, pickFormat, reelRange, reelScene, subtitleAt } from "@/lib/project/reel";
+import { creditSeconds, creditsOf, extensionOf, pickFormat, reelRange, reelScene, subtitleAt } from "@/lib/project/reel";
 import { projectEnd, type Project } from "@/lib/project/schema";
 import { studio } from "@/lib/project/store";
-import { revealSeconds, setClean, setCurtain, useCurtain } from "@/lib/stage/curtain";
+import { revealSeconds, setClean, setCurtain, setFilming, useCurtain } from "@/lib/stage/curtain";
 import { stageCanvas } from "@/lib/stage/tap";
 
 const SHAPES = { landscape: [1280, 720], portrait: [720, 1280] } as const;
 type Shape = keyof typeof SHAPES;
-const CARD = 3;
+const CARD = 3, TARGET = -14;
 
-interface Look { shape: Shape; title: string; subtitles: boolean; endCard: string; /** Show who was speaking after the last line. */ reveal: boolean; still: boolean }
+interface Look { shape: Shape; title: string; subtitles: boolean; endCard: string; /** Show who was speaking after the last line. */ reveal: boolean; credits: boolean; full: boolean; still: boolean }
 
 function wrap(g: CanvasRenderingContext2D, text: string, width: number): string[] {
   const lines = [""];
@@ -30,7 +31,7 @@ function wrap(g: CanvasRenderingContext2D, text: string, width: number): string[
   return lines;
 }
 
-/** One frame: the live stage, letterboxed, with type in the bars. `t` runs from 0; past `length` it is the end card. */
+/** One frame: the live stage with its type. `t` runs from 0; past `length` it is the end card. */
 function drawFrame(g: CanvasRenderingContext2D, stage: HTMLCanvasElement, p: Project, look: Look, t: number, from: number, length: number, fonts: { display: string; body: string }) {
   const [W, H] = SHAPES[look.shape];
   const tall = look.shape === "portrait";
@@ -46,14 +47,33 @@ function drawFrame(g: CanvasRenderingContext2D, stage: HTMLCanvasElement, p: Pro
     const top = up ? y - (lines.length - 1) * size * 1.25 : y;
     lines.forEach((l, i) => g.fillText(l, W / 2, top + i * size * 1.25));
   };
+  const cast = look.credits ? creditsOf(p) : [], roll = creditSeconds(cast.length);
+  if (t >= length && t < length + roll) {
+    const at = t - length, rows = cast.slice(0, 12), size = tall ? 32 : 28, gap = size * 1.75, top = (H - (rows.length - 1) * gap) / 2 + (tall ? 0 : 10);
+    g.globalAlpha = Math.max(0, Math.min(1, at / 0.4, (roll - at) / 0.4));
+    print("The cast and their voices", tall ? 44 : 42, Math.max(56, top - gap * 1.7), "#FFCA58", fonts.display);
+    rows.forEach((c, i) => {
+      g.globalAlpha = Math.max(0, Math.min(1, (at - 0.2 - i * 0.12) / 0.4, (roll - at) / 0.4));
+      g.font = `700 ${size}px ${fonts.body}`;
+      g.fillStyle = "#FFF1D6";
+      g.textAlign = "right";
+      g.fillText(c.name, W / 2 - 18, top + i * gap, W * 0.42);
+      g.textAlign = "left";
+      g.font = `400 ${size}px ${fonts.body}`;
+      g.fillText(c.voice, W / 2 + 18, top + i * gap, W * 0.42);
+    });
+    g.textAlign = "center";
+    if (cast.some((c) => c.voice !== "own recording")) print("Voices performed by Sarvam Bulbul", tall ? 26 : 22, Math.min(H - 30, top + rows.length * gap + 14), "#FFF1D6", fonts.body);
+    return;
+  }
   if (t >= length) {
-    g.globalAlpha = Math.min(1, (t - length) / 0.5);
+    g.globalAlpha = Math.min(1, (t - length - roll) / 0.5);
     print(look.title, tall ? 60 : 64, H * 0.42, "#FFCA58", fonts.display, true);
     print(look.endCard, tall ? 30 : 28, H * 0.54, "#FFF1D6", fonts.body);
     return;
   }
-  // A tall frame shows the middle of the stage larger; a wide one shows all of it.
-  const box = tall ? { w: W, h: W * 1.15 } : { w: W, h: Math.min(H, (W * stage.height) / stage.width) };
+  // The picture fills a wide frame edge to edge. A tall one shows the middle of the stage, with type around it.
+  const box = tall ? { w: W, h: W * 1.15 } : { w: W, h: H };
   const push = look.still ? 1 : 1 + 0.07 * (t / length);
   const scale = Math.max(box.w / stage.width, box.h / stage.height) * push;
   const sw = box.w / scale;
@@ -85,10 +105,10 @@ function drawFrame(g: CanvasRenderingContext2D, stage: HTMLCanvasElement, p: Pro
   }
 }
 
-interface Checked { url: string; name: string; label: string; seconds: number; width: number; height: number; bytes: number; peak: number }
+interface Checked { url: string; name: string; label: string; seconds: number; width: number; height: number; bytes: number; peak: number; /** Pictures really drawn each second. */ fps: number; /** LUFS, measured in the finished file. */ level: number }
 
 /** Opens the finished file the way a viewer would, instead of trusting the recorder. */
-async function verify(blob: Blob, name: string, label: string, expected: number): Promise<Checked> {
+async function verify(blob: Blob, name: string, label: string, expected: number, fps: number): Promise<Checked> {
   if (blob.size < 1000) throw new Error("The recorder produced an empty file.");
   const url = URL.createObjectURL(blob);
   try {
@@ -104,7 +124,7 @@ async function verify(blob: Blob, name: string, label: string, expected: number)
     for (const v of sound.getChannelData(0)) peak = Math.max(peak, Math.abs(v));
     if (peak < 0.001) throw new Error("The recording came out silent, so it was thrown away.");
     if (Math.abs(sound.duration - expected) > 1.5) throw new Error(`The recording is ${sound.duration.toFixed(1)} s instead of ${expected.toFixed(1)} s. Close other heavy tabs and try again.`);
-    return { url, name, label, seconds: sound.duration, width: video.videoWidth, height: video.videoHeight, bytes: blob.size, peak };
+    return { url, name, label, seconds: sound.duration, width: video.videoWidth, height: video.videoHeight, bytes: blob.size, peak, fps, level: loudness({ sampleRate: sound.sampleRate, channels: Array.from({ length: sound.numberOfChannels }, (_, i) => sound.getChannelData(i)) }) };
   } catch (err) {
     URL.revokeObjectURL(url);
     throw err;
@@ -125,29 +145,49 @@ async function record(source: Project, range: { from: number; to: number }, look
   const p = { ...whole, clips: whole.clips.flatMap((c) => (c.start < range.to ? [{ ...c, duration: Math.min(c.duration, range.to - c.start) }] : [])) };
   const length = range.to - range.from;
   const shown = length + (look.reveal ? revealSeconds(p.performers.length) + 1.6 : 0);
-  const total = shown + (look.endCard ? CARD : 0), before = useCurtain.getState().open;
+  const total = shown + creditSeconds(look.credits ? creditsOf(p).length : 0) + (look.endCard ? CARD : 0), before = useCurtain.getState().open;
   const canvas = document.createElement("canvas");
-  [canvas.width, canvas.height] = SHAPES[look.shape];
+  const k = look.full ? 1.5 : 1, [W, H] = SHAPES[look.shape];
+  [canvas.width, canvas.height] = [W * k, H * k];
   const g = canvas.getContext("2d")!;
+  g.scale(k, k);
+  g.imageSmoothingQuality = "high";
   const fonts = { display: getComputedStyle(document.querySelector(".font-display") ?? document.body).fontFamily, body: getComputedStyle(document.body).fontFamily };
 
   const ctx = vocalEngine.output.context;
   const sound = vocalEngine.getRecordingStream();
   if (!sound) throw new Error("Sound is blocked. Click the page and try again.");
+  // Online video is played at about -14 LUFS. The mix is measured first, then turned up or down by that much on its way into the file only.
+  const { check } = await renderProject({ ...source, loop: null }, assetBuffers, { ...range, signal });
+  if (check.silent) throw new Error("This part of the scene is silent.");
+  const tap = (ctx as AudioContext).createMediaStreamSource(sound), boost = ctx.createGain(), guard = ctx.createDynamicsCompressor(), mixed = (ctx as AudioContext).createMediaStreamDestination();
+  boost.gain.value = Math.min(6, 10 ** ((TARGET - (check.loudness ?? TARGET)) / 20));
+  guard.threshold.value = -3;
+  guard.knee.value = 2;
+  guard.ratio.value = 20;
+  guard.attack.value = 0.002;
+  guard.release.value = 0.1;
+  tap.connect(boost).connect(guard).connect(mixed);
   const video = canvas.captureStream(30);
-  const recorder = new MediaRecorder(new MediaStream([...video.getVideoTracks(), ...sound.getAudioTracks()]), { mimeType: format.mime, videoBitsPerSecond: 6_000_000, audioBitsPerSecond: 160_000 });
+  const recorder = new MediaRecorder(new MediaStream([...video.getVideoTracks(), ...mixed.stream.getAudioTracks()]), { mimeType: format.mime, videoBitsPerSecond: look.full ? 14_000_000 : 6_000_000, audioBitsPerSecond: 160_000 });
   const parts: Blob[] = [];
   recorder.ondataavailable = (e) => e.data.size && parts.push(e.data);
   const stopped = new Promise<void>((resolve) => { recorder.onstop = () => resolve(); });
 
   const resume = player.position;
-  let undraw = () => {};
+  let undraw = () => {}, drawn = 0;
   let hidden = () => {};
   try {
     player.pause();
     player.forget();
     setClean(true);
     player.seek(range.from);
+    if (look.full) {
+      // The stage is drawn as large as the video needs, not enlarged afterwards.
+      const tall = look.shape === "portrait";
+      setFilming(Math.min(3, Math.max(1, (W * k) / stage.clientWidth, ((tall ? W * 1.15 : H) * k) / stage.clientHeight)));
+      await new Promise((ok) => setTimeout(ok, 700));
+    }
     if (look.reveal) setCurtain(false, true);
     drawFrame(g, stage, p, look, 0, range.from, shown, fonts);
     recorder.start(500);
@@ -163,12 +203,14 @@ async function record(source: Project, range: { from: number; to: number }, look
         const t = ctx.currentTime - t0;
         if (t >= length && !cut) {
           cut = true;
-          player.pause();
+          // At the real end the player stops by itself, after the last echo.
+          if (range.to < projectEnd(whole) - 0.05) player.pause();
           if (look.reveal) setCurtain(true);
         }
         if (t >= total) return resolve();
         try {
           drawFrame(g, stage, p, look, t, range.from, shown, fonts);
+          drawn += 1;
         } catch (err) {
           reject(err as Error);
         }
@@ -178,6 +220,7 @@ async function record(source: Project, range: { from: number; to: number }, look
   } finally {
     undraw();
     setClean(false);
+    setFilming(0);
     document.removeEventListener("visibilitychange", hidden);
     player.pause();
     player.seek(resume);
@@ -186,16 +229,17 @@ async function record(source: Project, range: { from: number; to: number }, look
     if (recorder.state !== "inactive") recorder.stop();
     await stopped;
     video.getTracks().forEach((t) => t.stop());
+    for (const n of [tap, boost, guard]) n.disconnect();
   }
   const type = recorder.mimeType || format.mime;
-  return verify(new Blob(parts, { type }), `${fileName(look.title)}-${look.shape}.${extensionOf(type)}`, format.label, total);
+  return verify(new Blob(parts, { type }), `${fileName(look.title)}-${look.shape}.${extensionOf(type)}`, format.label, total, drawn / total);
 }
 
 export function Reel({ project }: { project: Project }) {
   const end = projectEnd(project);
   const [seconds, setSeconds] = useState("30");
   const [from, setFrom] = useState(project.loop?.start ?? 0);
-  const [look, setLook] = useState<Look>({ shape: "landscape", title: project.name, subtitles: true, endCard: "Every sound has a character. Every character has a voice.", reveal: true, still: false });
+  const [look, setLook] = useState<Look>({ shape: "landscape", title: project.name, subtitles: true, endCard: "Every sound has a character. Every character has a voice.", reveal: true, credits: true, full: true, still: false });
   const [progress, setProgress] = useState<number | null>(null);
   const [result, setResult] = useState<Checked | null>(null);
   const [error, setError] = useState("");
@@ -229,16 +273,18 @@ export function Reel({ project }: { project: Project }) {
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-3">
-        <Field label="Length"><Select value={seconds} options={["15", "30", "60"].map((v) => ({ value: v, label: `${v} seconds` }))} onChange={setSeconds} /></Field>
-        <Field label="Shape"><Select value={look.shape} options={[{ value: "landscape", label: "Landscape, 1280 × 720" }, { value: "portrait", label: "Portrait, 720 × 1280" }]} onChange={(shape) => setLook({ ...look, shape })} /></Field>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <Field label="Length"><Select value={seconds} options={[...["15", "30", "60"].map((v) => ({ value: v, label: `${v} seconds` })), { value: "600", label: `Whole scene, ${clock(end)}` }]} onChange={setSeconds} /></Field>
+        <Field label="Shape"><Select value={look.shape} options={[{ value: "landscape", label: "Landscape" }, { value: "portrait", label: "Portrait" }]} onChange={(shape) => setLook({ ...look, shape })} /></Field>
+        <Field label="Size"><Select value={look.full ? "1080" : "720"} options={[{ value: "1080", label: "Full HD, 1080p" }, { value: "720", label: "HD, 720p" }]} onChange={(v) => setLook({ ...look, full: v === "1080" })} /></Field>
       </div>
       {end > Number(seconds) && <Slider label="Starts at" value={range.from} min={0} max={end - 1} step={0.1} show={clock} onChange={setFrom} />}
       <Field label="Title"><input className={inputClass} maxLength={60} value={look.title} onChange={(e) => setLook({ ...look, title: e.target.value })} /></Field>
       <Field label="End card, or leave empty for none"><input className={inputClass} maxLength={120} value={look.endCard} onChange={(e) => setLook({ ...look, endCard: e.target.value })} /></Field>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={look.subtitles} onChange={(e) => setLook({ ...look, subtitles: e.target.checked })} />Subtitles in the picture</label>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={look.reveal} onChange={(e) => setLook({ ...look, reveal: e.target.checked })} />End by revealing the cast</label>
-      <p className="text-xs text-[#FFF1D6]/65">{(range.to - range.from).toFixed(1)} s of the scene{range.to - range.from < Number(seconds) - 0.1 ? ", because it ends there" : ""}. Video is recorded in real time, so keep this tab in front.</p>
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={look.credits} onChange={(e) => setLook({ ...look, credits: e.target.checked })} />Credits with everyone's voice</label>
+      <p className="text-xs text-[#FFF1D6]/65">{(range.to - range.from).toFixed(1)} s of the scene{seconds !== "600" && range.to - range.from < Number(seconds) - 0.1 ? ", because it ends there" : ""}. Video is recorded in real time, so keep this tab in front.</p>
       {progress === null ? (
         <div className="flex flex-wrap gap-2">
           <Button tone="main" disabled={!voiced || !look.title.trim()} onClick={() => void task(async (signal) => { setResult(null); setResult(await record(project, range, look, signal, setProgress)); })}>Record video</Button>
@@ -260,7 +306,7 @@ export function Reel({ project }: { project: Project }) {
       {result && (
         <div className="space-y-2 rounded-md bg-[#0E1020] p-3 text-sm">
           <video controls playsInline src={result.url} className="mx-auto max-h-72 max-w-full" />
-          <p role="status">{result.label}, {result.width} × {result.height}, {result.seconds.toFixed(1)} s, {(result.bytes / 1e6).toFixed(1)} MB. Opened and checked: it plays and has sound.</p>
+          <p role="status">{result.label}, {result.width} × {result.height}, {result.seconds.toFixed(1)} s, {(result.bytes / 1e6).toFixed(1)} MB, about {Math.round(result.fps)} pictures a second, {Number.isFinite(result.level) ? `loudness ${result.level.toFixed(1)} LUFS` : "very quiet"}. Opened and checked: it plays and has sound.</p>
           <a href={result.url} download={result.name} className="inline-block rounded-md bg-[#FFCA58] px-3 py-2 text-xs font-bold text-[#15172B] focus-visible:outline-2 focus-visible:outline-[#FFF1D6]">Download {result.name}</a>
         </div>
       )}

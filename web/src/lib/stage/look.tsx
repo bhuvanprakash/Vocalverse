@@ -12,6 +12,7 @@ import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { GTAOPass } from "three/examples/jsm/postprocessing/GTAOPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
+import { useShot } from "./curtain";
 import { CopyShader } from "three/examples/jsm/shaders/CopyShader.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 
@@ -160,7 +161,7 @@ export function Look({ floors = [0], still, grade, aperture = 0.024 }: { floors?
   const { gl, scene, camera, size, viewport, setDpr } = useThree();
   // Asking for each shader's error log makes the page wait for the graphics driver.
   gl.debug.checkShaderErrors = process.env.NODE_ENV !== "production";
-  const [quality, setQuality] = useState(3);
+  const [quality, setQuality] = useState(3), filming = useShot((s) => s.film);
   const dpr = viewport.dpr;
   const frame = useRef(0);
   const born = useRef(0), ready = useRef<boolean | null>(null);
@@ -212,8 +213,8 @@ export function Look({ floors = [0], still, grade, aperture = 0.024 }: { floors?
 
   useEffect(() => {
     rig.ao.enabled = rig.lens.enabled = quality > 1;
-    if (quality < 3) setDpr(1);
-  }, [rig, quality, setDpr]);
+    if (quality < 3 && !filming) setDpr(1);
+  }, [rig, quality, filming, setDpr]);
 
   /** The mood's own colour, evened out so it shifts hue more than brightness. */
   const tint = useMemo(() => {
@@ -278,5 +279,5 @@ export function Look({ floors = [0], still, grade, aperture = 0.024 }: { floors?
 
   useEffect(() => { if (ready.current) gl.domElement.dataset.quality = String(quality); }, [gl, quality]);
 
-  return <PerformanceMonitor bounds={() => [50, 60]} onDecline={() => performance.now() - born.current > 3000 && setQuality((n) => Math.max(0, n - 1))} />;
+  return <PerformanceMonitor bounds={() => [50, 60]} onDecline={() => !filming && performance.now() - born.current > 3000 && setQuality((n) => Math.max(0, n - 1))} />;
 }

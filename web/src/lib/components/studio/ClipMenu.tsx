@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useLayoutEffect, useRef } from "react";
-import { ArrowDownToLine, ArrowUpToLine, Copy, Lock, Maximize, Play, RotateCw, Scissors, Trash2, UserRound, UsersRound, Wand2, type LucideIcon } from "lucide-react";
+import { ArrowDownToLine, ArrowUpToLine, Copy, FoldHorizontal, Lock, Maximize, Play, RotateCw, Scissors, Trash2, UserRound, UsersRound, Wand2, type LucideIcon } from "lucide-react";
 import { player } from "@/lib/audio/player";
 import { SHOTS, type Project, type Shot } from "@/lib/project/schema";
 import { SHOT_NAME } from "@/lib/project/shots";
@@ -27,7 +27,7 @@ export function ClipMenu({ at, project, onClose }: { at: MenuAt; project: Projec
     const el = box.current!, back = document.activeElement as HTMLElement | null;
     el.style.left = `${Math.max(8, Math.min(at.x, innerWidth - el.offsetWidth - 8))}px`;
     el.style.top = `${Math.max(8, Math.min(at.y, innerHeight - el.offsetHeight - 8))}px`;
-    el.querySelector<HTMLElement>("[aria-checked=true], button:not(:disabled)")?.focus();
+    (el.querySelector<HTMLElement>("[aria-checked=true]") ?? el.querySelector<HTMLElement>("button:not(:disabled)"))?.focus();
     return () => back?.isConnected ? back.focus({ preventScroll: true }) : undefined;
   }, [at]);
   useEffect(() => {
@@ -60,6 +60,7 @@ export function ClipMenu({ at, project, onClose }: { at: MenuAt; project: Projec
         <button type="button" role="menuitem" className={item} onClick={run(timelineActions.duplicate)}><Copy className="h-4 w-4" aria-hidden />Duplicate{many ? ` ${ids.length} clips` : ""}</button>
         <button type="button" role="menuitem" className={item} onClick={run(() => studio.edit((p) => ({ ...p, clips: p.clips.map((k) => (ids.includes(k.id) ? { ...k, locked: !locked } : k)) })))}><Lock className="h-4 w-4" aria-hidden />{locked ? "Unlock" : "Lock"}</button>
         <button type="button" role="menuitem" className={`${item} text-[#FF8B92]`} onClick={run(timelineActions.remove)}><Trash2 className="h-4 w-4" aria-hidden />Delete{many ? ` ${ids.length} clips` : ""}</button>
+        {!c.loop && <button type="button" role="menuitem" className={`${item} text-[#FF8B92]`} onClick={run(timelineActions.ripple)}><FoldHorizontal className="h-4 w-4" aria-hidden />Delete and close the gap</button>}
       </>}
       {!c.loop && (
         <div role="group" aria-label="Camera" className={at.camera ? "" : "mt-1.5 border-t border-[#FFF1D6]/12 pt-1.5"}>

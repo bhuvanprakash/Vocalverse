@@ -17,6 +17,7 @@ import { RetakeDialog } from "./RetakeDialog";
 import { RevealVoice } from "@/lib/components/RevealVoice";
 import { SHOT_ICON, setShot } from "./ClipMenu";
 import { PicturePanel } from "./Picture";
+import { SoundPanel } from "./Sound";
 import { timelineActions } from "./Timeline";
 import { SHOT_NAME } from "@/lib/project/shots";
 import { tryShot } from "@/lib/stage/curtain";
@@ -75,7 +76,7 @@ function ScenePanel({ project }: { project: Project }) {
       )}
       <Field label="Lighting"><Select value={project.lighting} options={LIGHTINGS.map((l) => ({ value: l, label: l.replace("-", " ") }))} onChange={(lighting) => studio.edit((p) => ({ ...p, lighting }))} /></Field>
       <PicturePanel project={project} />
-      <Slider label="Master volume" value={project.master} min={0} max={1} step={0.01} show={pct} onChange={studio.setMaster} />
+      <SoundPanel project={project} />
       {(advanced || project.events.length > 0) && <Events project={project} />}
       <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); void studio.snapshot(label.trim() || "Snapshot"); setLabel(""); }}>
         <input className={inputClass} value={label} maxLength={40} onChange={(e) => setLabel(e.target.value)} placeholder="Name this snapshot" aria-label="Snapshot name" />

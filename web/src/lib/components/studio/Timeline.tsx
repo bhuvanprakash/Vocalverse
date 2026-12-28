@@ -4,11 +4,12 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Bookmark, Clapperboard, Copy, Lock, MoveHorizontal, Spline, Repeat, Scissors, Trash2, ZoomIn, ZoomOut } from "lucide-react";
 import { useMeters } from "@/lib/components/mix";
 import { Button, clock } from "@/lib/components/ui";
+import { MASTER } from "@/lib/audio/graph";
 import { player } from "@/lib/audio/player";
-import { deleteClip, duplicateClips, moveClip, snap, snapPoints, splitClip, trimClip } from "@/lib/project/edit";
+import { deleteClip, duplicateClips, moveClip, patchClip, snap, snapPoints, splitClip, trimClip } from "@/lib/project/edit";
 import { newId, projectEnd, type Clip, type Performer, type Project } from "@/lib/project/schema";
 import { planShots, SHOT_NAME, shotLines } from "@/lib/project/shots";
-import { shift } from "@/lib/project/timeline";
+import { rippleDelete, shift } from "@/lib/project/timeline";
 import { peaks } from "@/lib/project/assets";
 import { resolveEvents } from "@/lib/project/events";
 import { Curves, LANE } from "./Curves";
@@ -21,7 +22,7 @@ const HEAD = 128;
 /** The ruler, and the camera track under it. */
 const RULER = 24, TOP = RULER + 26;
 
-type Drag = { id: string; mode: "move" | "start" | "end"; grab: number; pointerId: number };
+type Drag = { id: string; mode: "move" | "start" | "end" | "fadeIn" | "fadeOut"; grab: number; pointerId: number };
 
 export const timelineActions = {
   split: () => {
@@ -37,6 +38,31 @@ export const timelineActions = {
     if (!ids.length) return;
     studio.edit((p) => deleteClip(p, ...ids));
     studio.select(performerId);
+  },
+  ripple: () => {
+    const { performerId } = useStudio.getState(), ids = studio.picked();
+    if (!ids.length) return;
+    studio.edit((p) => rippleDelete(p, ids));
+    studio.select(performerId);
+  },
+  /** Cuts the picked clip's start or end to the playhead. */
+  trim: (edge: "start" | "end") => {
+    const { clipId } = useStudio.getState(), t = player.position;
+    if (clipId) studio.edit((p) => { const c = p.clips.find((k) => k.id === clipId); return c && t > c.start && t < c.start + c.duration ? trimClip(p, clipId, edge, t) : p; });
+  },
+  /** Sets where the loop begins or ends. */
+  bound: (edge: "start" | "end") => studio.edit((p) => {
+    const t = player.position, last = projectEnd(p), old = p.loop;
+    const loop = edge === "start" ? { start: t, end: old && old.end > t + 0.1 ? old.end : last } : { start: old && old.start < t - 0.1 ? old.start : 0, end: t };
+    return loop.end - loop.start < 0.1 ? p : { ...p, loop };
+  }),
+  /** To the next or previous place where something starts or ends. */
+  jump: (by: 1 | -1) => {
+    const p = useStudio.getState().project, t = player.position;
+    if (!p) return;
+    const all = snapPoints({ ...p, clips: p.clips.filter((c) => !c.loop) }).sort((a, b) => a - b);
+    const to = by > 0 ? all.find((k) => k > t + 0.02) : all.reverse().find((k) => k < t - 0.02);
+    if (to !== undefined) player.seek(to);
   },
   marker: () => studio.edit((p) => ({ ...p, markers: [...p.markers, { id: newId("mark"), at: player.position, label: `Marker ${p.markers.length + 1}` }].slice(0, 50) })),
   loop: () => {
@@ -128,6 +154,10 @@ export function Timeline({ project }: { project: Project }) {
     const c = d && project.clips.find((k) => k.id === d.id);
     if (!d || !c || e.pointerId !== d.pointerId) return;
     const key = `drag:${d.id}:${d.mode}`;
+    if (d.mode === "fadeIn" || d.mode === "fadeOut") {
+      const into = at(e) - c.start, v = d.mode === "fadeIn" ? Math.max(0, Math.min(into, c.duration - c.fadeOut)) : Math.max(0, Math.min(c.duration - into, c.duration - c.fadeIn));
+      return void studio.edit((p) => patchClip(p, d.id, { [d.mode]: v < 0.03 ? 0 : v }), key);
+    }
     if (d.mode !== "move") return studio.edit((p) => trimClip(p, d.id, d.mode as "start" | "end", near(at(e), d.id)), key);
     const box = scroller.current!;
     const row = Math.floor((e.clientY - box.getBoundingClientRect().top + box.scrollTop - TOP) / ROW);
@@ -150,6 +180,7 @@ export function Timeline({ project }: { project: Project }) {
         <Button tone="quiet" onClick={timelineActions.marker} title="Add a marker at the playhead"><Bookmark className="h-3.5 w-3.5" aria-hidden /><span className="hidden md:inline">Marker</span><span className="sr-only md:hidden">Add marker</span></Button>
         {advanced && <Button tone="quiet" on={curves} disabled={!project.performers.length} onClick={() => { setCurves(!curves); requestAnimationFrame(() => scroller.current?.scrollTo({ top: curves ? 0 : scroller.current.scrollHeight })); }} title="Shape volume, position, speed and more over time"><Spline className="h-3.5 w-3.5" aria-hidden /><span className="hidden md:inline">Curves</span><span className="sr-only md:hidden">Curves</span></Button>}
         <span className="flex-1" />
+        <span className="mr-2 flex items-center gap-2 text-xs text-[#FFF1D6]/70 max-sm:hidden" title="How loud the whole mix is right now">Mix<span data-level={MASTER} aria-hidden className="block h-2 w-24 overflow-hidden rounded-full bg-[#0E1020]"><span className="block h-full origin-left bg-[linear-gradient(90deg,#54D6A5_60%,#FFCA58_85%,#E4414C)]" style={{ clipPath: "inset(0 calc(100% - var(--level, 0) * 100%) 0 0)" }} /></span></span>
         <Button tone="quiet" disabled={!end} onClick={fit} title="Fit the whole scene"><MoveHorizontal className="h-3.5 w-3.5" aria-hidden /><span className="hidden md:inline">Fit</span><span className="sr-only md:hidden">Fit the whole scene</span></Button>
         <Button tone="quiet" aria-label="Zoom out" onClick={() => setZoom((z) => Math.max(6, z / 1.5))}><ZoomOut className="h-3.5 w-3.5" aria-hidden /></Button>
         <Button tone="quiet" aria-label="Zoom in" onClick={() => setZoom((z) => Math.min(240, z * 1.5))}><ZoomIn className="h-3.5 w-3.5" aria-hidden /></Button>
@@ -242,6 +273,13 @@ const ClipView = React.memo(function ClipView({ clip: c, performer: a, asset, zo
     >
       {c.assetId && asset && <Wave clip={c} rate={c.rate * a.rate} source={asset} width={width} color={a.color} />}
       <span className="pointer-events-none absolute left-1.5 top-0 max-w-full truncate text-[11px] leading-4 text-[#FFF1D6] [text-shadow:0_1px_2px_#0008]">{c.locked && <Lock className="mr-1 inline h-2.5 w-2.5" aria-hidden />}{task === "working" ? "Performing…" : task === "queued" ? "Waiting…" : c.text}</span>
+      {selected && width > 44 && (["fadeIn", "fadeOut"] as const).map((k) => (
+        <span
+          key={k} data-fade={k} title={k === "fadeIn" ? "Drag to fade in" : "Drag to fade out"} className="absolute bottom-0.5 z-10 h-3 w-3 cursor-ew-resize rounded-full border-2 border-[#15172B] bg-[#FFCA58]"
+          style={{ [k === "fadeIn" ? "left" : "right"]: Math.min(width / 2 - 12, Math.max(7, c[k] * zoom - 6)) }}
+          onPointerDown={(e) => onBegin(e, c, k)} onPointerMove={onMove} onPointerUp={onEnd} onPointerCancel={onEnd}
+        />
+      ))}
       <span className="absolute inset-y-0 left-0 w-1.5 cursor-ew-resize" onPointerDown={(e) => onBegin(e, c, "start")} onPointerMove={onMove} onPointerUp={onEnd} />
       <span className="absolute inset-y-0 right-0 w-1.5 cursor-ew-resize" onPointerDown={(e) => onBegin(e, c, "end")} onPointerMove={onMove} onPointerUp={onEnd} />
     </div>

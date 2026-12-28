@@ -89,7 +89,7 @@ test("Director's reel: a real video file with sound, honestly named", async ({ p
   await page.getByLabel("Shape").selectOption("portrait");
   await page.getByLabel("Length").selectOption("15");
   await page.getByRole("button", { name: "Record video" }).click();
-  await expect(page.getByText(/Opened and checked: it plays and has sound/)).toBeVisible({ timeout: 40_000 });
+  await expect(page.getByText(/loudness -1\d\.\d LUFS\. Opened and checked: it plays and has sound/)).toBeVisible({ timeout: 40_000 });
   const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: /^Download/ }).click()]);
   const bytes = await readFile((await file.path())!);
   const webm = bytes.subarray(0, 4).toString("hex") === "1a45dfa3";

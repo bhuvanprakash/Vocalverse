@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { Clapperboard, ClipboardCheck, Download, ImageDown, History, Keyboard, Pause, Play, Redo2, Square, Undo2, Users, Video } from "lucide-react";
+import { Clapperboard, ClipboardCheck, Download, ImageDown, History, Keyboard, Pause, Play, Redo2, Sparkles, Square, Undo2, Users, Video } from "lucide-react";
 import { Button, inputClass, Modal } from "@/lib/components/ui";
 import { player } from "@/lib/audio/player";
 import { patchPerformer } from "@/lib/project/edit";
@@ -36,7 +36,7 @@ const StudioStage = dynamic(async () => {
 type Tab = "cast" | "timeline" | "details";
 const SHORTCUTS = [
   ["Space", "Play or pause"], ["F", "Watch the show full screen"], ["S", "Split the selected clip at the playhead"], ["M", "Mute the selected performer"],
-  ["Arrow keys", "Nudge the focused clip by a tenth of a second"], ["Delete", "Remove the selected clip"], ["⌘ or Ctrl + D", "Duplicate the selected clips"], ["Shift + click", "Pick several clips"], ["⌘ or Ctrl + A", "Pick every clip"], ["Right-click", "Clip menu, with the camera shots"],
+  ["Arrow keys", "Nudge the focused clip by a tenth of a second"], ["Delete", "Remove the selected clips. Add Shift to close the gap too"], ["[ and ]", "Cut the clip's start or end to the playhead"], ["I and O", "Set where the loop starts and ends"], ["Up and Down", "Jump to the previous or next edit"], ["⌘ or Ctrl + D", "Duplicate the selected clips"], ["Shift + click", "Pick several clips"], ["⌘ or Ctrl + A", "Pick every clip"], ["Right-click", "Clip menu, with the camera shots"],
   ["⌘ or Ctrl + Z", "Undo. Add Shift to redo"], ["⌘ or Ctrl + scroll", "Zoom the timeline"], ["Escape", "Clear the selection, or leave the show"],
 ] as const;
 
@@ -105,7 +105,10 @@ export function Studio({ projectId }: { projectId: string }) {
         : cmd && key === "d" ? timelineActions.duplicate
         : cmd && key === "a" ? studio.selectAll
         : cmd ? null
-        : key === "delete" || key === "backspace" ? timelineActions.remove
+        : key === "delete" || key === "backspace" ? (e.shiftKey ? timelineActions.ripple : timelineActions.remove)
+        : key === "i" || key === "o" ? () => timelineActions.bound(key === "i" ? "start" : "end")
+        : key === "[" || key === "]" ? () => timelineActions.trim(key === "[" ? "start" : "end")
+        : (key === "arrowup" || key === "arrowdown") && !e.defaultPrevented && (el === document.body || el.closest('[aria-label="Timeline"]')) ? () => timelineActions.jump(key === "arrowdown" ? 1 : -1)
         : key === "s" ? timelineActions.split
         : key === "f" ? () => watch(!root.current?.dataset.watching)
         : key === "?" ? () => setKeys(true)
@@ -141,24 +144,25 @@ export function Studio({ projectId }: { projectId: string }) {
   const show = (t: Tab) => (tab === t ? "" : "max-lg:hidden");
   return (
     <main ref={root} data-watching={watching || undefined} className="grid h-dvh grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] overflow-hidden">
-      <header className="flex items-center gap-x-1 sm:gap-x-3 border-b border-[#FFF1D6]/10 bg-[#1C2040] px-3 py-1.5">
-        <Link href="/projects" className="font-display text-lg font-extrabold text-[#FFCA58]" aria-label="VOCALVERSE projects">V<span className="hidden sm:inline">OCALVERSE</span></Link>
+      <header className="flex items-center gap-x-1 min-[1400px]:gap-x-3 border-b border-[#FFF1D6]/10 bg-[#1C2040] px-3 py-1.5">
+        <Link href="/projects" className="font-display text-lg font-extrabold text-[#FFCA58]" aria-label="VOCALVERSE projects">V<span className="hidden lg:inline">OCALVERSE</span></Link>
         <input
-          aria-label="Project name" className={`${inputClass} w-20 min-w-0 flex-1 sm:flex-none border-transparent bg-transparent font-bold sm:w-56 xl:w-72`} value={project.name} maxLength={80}
+          aria-label="Project name" className={`${inputClass} w-20 min-w-0 max-w-72 flex-[4] border-transparent bg-transparent font-bold`} value={project.name} maxLength={80}
           onChange={(e) => studio.edit((p) => ({ ...p, name: e.target.value || " " }), "name")} onBlur={(e) => !e.target.value.trim() && studio.edit((p) => ({ ...p, name: "Untitled world" }), "name")}
         />
-        <span className={`hidden text-xs sm:inline ${s.saving === "failed" ? "text-[#FF8B92]" : "text-[#FFF1D6]/60"}`} role="status">{{ saved: "Saved", saving: "Saving…", failed: "Not saved" }[s.saving]}</span>
+        <span className={`hidden text-xs lg:inline ${s.saving === "failed" ? "text-[#FF8B92]" : "text-[#FFF1D6]/60"}`} role="status">{{ saved: "Saved", saving: "Saving…", failed: "Not saved" }[s.saving]}</span>
         <span className="hidden flex-1 sm:block" />
         <Button tone="quiet" aria-label="Undo" disabled={!s.past.length} onClick={studio.undo}><Undo2 className="h-4 w-4" aria-hidden /></Button>
         <Button tone="quiet" aria-label="Redo" disabled={!s.future.length} onClick={studio.redo}><Redo2 className="h-4 w-4" aria-hidden /></Button>
         <Button tone="main" className="min-w-20" onClick={() => void studio.toggle()}>{s.playing ? <Pause className="h-4 w-4" aria-hidden /> : <Play className="h-4 w-4" aria-hidden />}{s.playing ? "Pause" : "Play"}</Button>
         <Button tone="quiet" aria-label="Stop and return to start" onClick={studio.stop}><Square className="h-4 w-4" aria-hidden /></Button>
-        <Button className="max-sm:px-1.5" title="Watch the show full screen (F)" onClick={() => watch(true)}><Clapperboard className="h-4 w-4" aria-hidden /><span className="max-sm:sr-only">Watch</span></Button>
-        <Button tone="quiet" className="max-sm:hidden" title="Look for missing voices, people talking over each other and long silences" onClick={() => setChecking(true)}><ClipboardCheck className="h-4 w-4" aria-hidden />Check{found.length > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-[#FFCA58] px-1 text-[11px] text-[#15172B]">{found.length}<span className="sr-only"> things to look at</span></span>}</Button>
+        <Button className="max-sm:px-1.5" title="Watch the show full screen (F)" onClick={() => watch(true)}><Clapperboard className="h-4 w-4" aria-hidden /><span className="max-[1399px]:sr-only">Watch</span></Button>
+        <Button tone="quiet" className="max-sm:hidden" title="Look for missing voices, people talking over each other and long silences" onClick={() => setChecking(true)}><ClipboardCheck className="h-4 w-4" aria-hidden /><span className="max-[1399px]:sr-only">Check</span>{found.length > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-[#FFCA58] px-1 text-[11px] text-[#15172B]">{found.length}<span className="sr-only"> things to look at</span></span>}</Button>
+        <Button tone="quiet" className="max-sm:hidden" disabled={!project.clips.length} title="Even out the voices, fit the sound to the place, grade the picture and plan the camera. Free, and one undo." onClick={() => void studio.polish()}><Sparkles className="h-4 w-4" aria-hidden /><span className="max-[1399px]:sr-only">Polish</span></Button>
         <Button tone="quiet" className="max-md:hidden" aria-pressed={s.advanced} title={s.advanced ? "Hide curves, events and fine controls" : "Show curves, events and fine controls"} onClick={() => studio.setAdvanced(!s.advanced)}>{s.advanced ? "Fewer controls" : "All controls"}</Button>
         <Button tone="quiet" className="max-lg:hidden" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)" onClick={() => setKeys(true)}><Keyboard className="h-4 w-4" aria-hidden /></Button>
-        <Button tone="quiet" className="max-sm:px-1.5" aria-label="Saved snapshots" onClick={() => void snapshotsOf(project.id).then(setVersions)}><History className="h-4 w-4 sm:hidden" aria-hidden /><span className="max-sm:hidden">Snapshots</span></Button>
-        <Button onClick={() => setExporting(true)}><Download className="h-4 w-4" aria-hidden /><span className="hidden sm:inline">Export</span><span className="sr-only sm:hidden">Export</span></Button>
+        <Button tone="quiet" className="max-sm:px-1.5" aria-label="Saved snapshots" onClick={() => void snapshotsOf(project.id).then(setVersions)}><History className="h-4 w-4 min-[1400px]:hidden" aria-hidden /><span className="max-[1399px]:hidden">Snapshots</span></Button>
+        <Button onClick={() => setExporting(true)}><Download className="h-4 w-4" aria-hidden /><span className="max-lg:sr-only">Export</span></Button>
       </header>
 
       <div className="grid min-h-0 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,5fr)_auto_auto_minmax(0,6fr)] lg:grid-cols-[15rem_minmax(0,1fr)_18rem] lg:grid-rows-[minmax(0,1fr)_auto_var(--timeline)]" style={{ "--timeline": size.css } as React.CSSProperties}>

@@ -23,6 +23,7 @@ export function revealed(turn: number, n: number, still = false): number {
 export const turnAt = (t: number, n: number) => Math.min(n - 1, Math.floor(t / gap(n)));
 
 /** The line whose camera shot is being tried out while nothing plays. */
-export const useShot = create<{ clipId: string | null; /** An audience is looking: no headphones on the stage, no names but the speaker's. */ clean: boolean }>(() => ({ clipId: null, clean: false }));
+export const useShot = create<{ clipId: string | null; /** An audience is looking: no headphones on the stage, no names but the speaker's. */ clean: boolean; /** Pixels per point while a video is recorded, 0 otherwise. */ film: number }>(() => ({ clipId: null, clean: false, film: 0 }));
+export const setFilming = (film: number) => useShot.setState({ film });
 export const setClean = (clean: boolean) => useShot.setState({ clean });
 export const tryShot = (clipId: string | null) => useShot.setState({ clipId });

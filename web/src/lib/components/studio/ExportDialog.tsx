@@ -12,11 +12,15 @@ import type { Project } from "@/lib/project/schema";
 
 type Kind = "mix" | "stems" | "loop" | "project" | "subtitles" | "plan" | "reel" | "scene" | "original" | "edited" | "archive";
 
+/** Common delivery levels, in LUFS. */
+const LEVELS = { online: { label: "Online video, −14 LUFS", target: -14 }, podcast: { label: "Podcast, −16 LUFS", target: -16 }, broadcast: { label: "Broadcast, −23 LUFS", target: -23 }, mix: { label: "As mixed", target: undefined } };
+
 export function ExportDialog({ project: current, open, onClose }: { project: Project; open: boolean; onClose: () => void }) {
   const [version, setVersion] = useState("");
   const project = useMemo(() => (current.variations.some((v) => v.id === version) && version !== current.variationId ? viewOf(current, version) : current), [current, version]);
   const [kind, setKind] = useState<Kind>("mix");
   const [scene, setScene] = useState("0");
+  const [level, setLevel] = useState<keyof typeof LEVELS>("online");
   const scenes = useMemo(() => scenesOf(project), [project]);
   const [progress, setProgress] = useState<number | null>(null);
   const [result, setResult] = useState<{ name: string; check?: AudioCheck; missing: number } | null>(null);
@@ -36,7 +40,7 @@ export function ExportDialog({ project: current, open, onClose }: { project: Pro
       await loadAssets(project.clips.flatMap((c) => c.assetId ?? []));
       if (kind === "mix" || kind === "loop" || kind === "scene") {
         const range: { from?: number; to?: number } = kind === "loop" && project.loop ? { from: project.loop.start, to: project.loop.end } : kind === "scene" ? scenes[Number(scene)] ?? scenes[0] : {};
-        const r = await renderProject(project, assetBuffers, { from: range.from, to: range.to, onProgress: setProgress, signal: ctl.signal });
+        const r = await renderProject(project, assetBuffers, { from: range.from, to: range.to, target: LEVELS[level].target, onProgress: setProgress, signal: ctl.signal });
         if (r.check.silent) throw new Error("The mix came out silent, so nothing was downloaded. Voice some lines or unmute someone.");
         const name = `${base}${kind === "loop" ? "-loop" : kind === "scene" ? `-scene-${Number(scene) + 1}` : ""}.wav`;
         download(r.wav, name);
@@ -119,6 +123,7 @@ export function ExportDialog({ project: current, open, onClose }: { project: Pro
           ]} />
         </Field>
         {kind === "scene" && <Field label="Which scene"><Select value={scene} options={scenes.map((s, i) => ({ value: String(i), label: s.name }))} onChange={setScene} /></Field>}
+        {["mix", "loop", "scene"].includes(kind) && <Field label="Loudness"><Select value={level} options={(Object.keys(LEVELS) as (keyof typeof LEVELS)[]).map((v) => ({ value: v, label: LEVELS[v].label }))} onChange={setLevel} /></Field>}
         {kind === "reel" ? <Reel project={current} /> : progress === null ? (
           <Button tone="main" onClick={() => void run()}>Export</Button>
         ) : (
@@ -131,7 +136,7 @@ export function ExportDialog({ project: current, open, onClose }: { project: Pro
         {result && (
           <div role="status" className="rounded-md bg-[#0E1020] p-3 text-sm">
             <p className="font-bold text-[#54D6A5]">Downloaded {result.name}</p>
-            {c && <p className="mt-1 text-[#FFF1D6]/80">{c.seconds.toFixed(1)} s, {c.sampleRate / 1000} kHz, {c.channels === 2 ? "stereo" : "mono"}, peak {(20 * Math.log10(c.peak)).toFixed(1)} dB, {c.clippedSamples ? `${c.clippedSamples} clipped samples` : "no clipping"}</p>}
+            {c && <p className="mt-1 text-[#FFF1D6]/80">{c.seconds.toFixed(1)} s, {c.sampleRate / 1000} kHz, {c.channels === 2 ? "stereo" : "mono"}, {c.loudness !== undefined && Number.isFinite(c.loudness) ? `loudness ${c.loudness.toFixed(1)} LUFS, ` : ""}peak {(20 * Math.log10(c.peak)).toFixed(1)} dB, {c.clippedSamples ? `${c.clippedSamples} clipped samples` : "no clipping"}</p>}
             {result.missing > 0 && <p className="mt-1 text-[#FFCA58]">{result.missing} {result.missing === 1 ? "line has" : "lines have"} no audio yet and {result.missing === 1 ? "is" : "are"} silent in this file.</p>}
           </div>
         )}

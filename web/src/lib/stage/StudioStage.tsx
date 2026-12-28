@@ -481,9 +481,10 @@ function Staged({ tags, seed, ...props }: StudioStageProps & { tags: React.RefOb
   const rain = project.performers.find((p) => p.body === "rain");
   const open = useCurtain((c) => c.open);
   const away = useMemo(() => new Set(open ? [] : project.performers.map((p) => p.body)), [open, project.performers]);
+  const filming = useShot((s) => s.film);
   return (
     <div className="relative h-full w-full">
-    <Canvas shadows="soft" camera={{ position: [0, 4.4, 11.4], fov: 36 }} dpr={[1, 1.5]} gl={{ antialias: true, toneMapping: 4, toneMappingExposure: 1.12 }} onCreated={({ gl }) => setStageCanvas(gl.domElement)} onPointerMissed={() => props.onSelect(null)}>
+    <Canvas shadows="soft" camera={{ position: [0, 4.4, 11.4], fov: 36 }} dpr={filming || [1, 1.5]} gl={{ antialias: true, toneMapping: 4, toneMappingExposure: 1.12 }} onCreated={({ gl }) => setStageCanvas(gl.domElement)} onPointerMissed={() => props.onSelect(null)}>
       {project.environment === "station" ? (
         <StationScene
           actors={actors} lighting={project.lighting} revealed revealSeconds={revealed} cast={cast} selectedActor={null} activeCaptionActor={null}
