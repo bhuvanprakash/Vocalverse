@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import { Mic } from "lucide-react";
+import { GLASS, Heading, Steps } from "./Room";
 import { Button, clock, Field, LANGUAGE_OPTIONS, Select } from "@/lib/components/ui";
 import { toParagraphs, type DictationState, type Source } from "@/lib/project/source";
 import { ask, wait } from "./DocumentImport";
@@ -27,7 +29,9 @@ export function VoiceImport({ live, onSource, onBack }: { live: boolean; onSourc
   const [error, setError] = useState("");
   const rec = useRef<MediaRecorder | null>(null), stop = useRef<AbortController | null>(null), drop = useRef(false), told = useRef(0);
 
-  const release = () => rec.current?.stream.getTracks().forEach((t) => t.stop());
+  const wave = useRef<HTMLCanvasElement>(null), ears = useRef<{ ctx: AudioContext; ear: AnalyserNode } | null>(null);
+
+  const release = () => { rec.current?.stream.getTracks().forEach((t) => t.stop()); void ears.current?.ctx.close(); ears.current = null; };
   useEffect(() => () => { drop.current = true; if (rec.current && rec.current.state !== "inactive") rec.current.stop(); release(); stop.current?.abort(); }, []);
   useEffect(() => () => { if (take) URL.revokeObjectURL(take.url); }, [take]);
   useEffect(() => {
@@ -38,6 +42,24 @@ export function VoiceImport({ live, onSource, onBack }: { live: boolean; onSourc
       if (told.current >= LONGEST) rec.current?.stop();
     }, 250);
     return () => clearInterval(t);
+  }, [state]);
+
+  // What the microphone hears, newest on the right, so it is plain that it is hearing.
+  useEffect(() => {
+    if (state !== "recording" || !ears.current) return;
+    const { ear } = ears.current, data = new Uint8Array(ear.fftSize), step = 12;
+    const timer = setInterval(() => {
+      const c = wave.current, g = c?.getContext("2d");
+      if (!c || !g) return;
+      ear.getByteTimeDomainData(data);
+      const loud = Math.min(1, data.reduce((m, x) => Math.max(m, Math.abs(x - 128)), 0) / 80), h = Math.max(6, loud * c.height);
+      g.globalCompositeOperation = "copy";
+      g.drawImage(c, -step, 0);
+      g.globalCompositeOperation = "source-over";
+      g.fillStyle = "#FFCA58";
+      g.fillRect(c.width - step, (c.height - h) / 2, step - 5, h);
+    }, 60);
+    return () => clearInterval(timer);
   }, [state]);
 
   const start = async () => {
@@ -59,6 +81,12 @@ export function VoiceImport({ live, onSource, onBack }: { live: boolean; onSourc
         setTake({ blob, url: URL.createObjectURL(blob), seconds: told.current });
       };
       r.start(1000);
+      try {
+        const ctx = new AudioContext(), ear = ctx.createAnalyser();
+        ear.fftSize = 1024;
+        ctx.createMediaStreamSource(stream).connect(ear);
+        ears.current = { ctx, ear };
+      } catch { /* Without the picture it still records. */ }
       setState("recording");
     } catch {
       setError("The microphone is blocked or missing. Allow it in the browser, upload a recording, or go back and paste the story.");
@@ -101,38 +129,52 @@ export function VoiceImport({ live, onSource, onBack }: { live: boolean; onSourc
   };
 
   return (
-    <section ref={anchor} aria-label="Tell your story" className="space-y-5">
-      <div>
-        <h2 className="font-display text-xl font-bold">Tell it as you would to a friend</h2>
-        <p className="mt-1 max-w-xl text-sm text-[#FFF1D6]/75">Say who speaks and where it happens. The microphone is on only between Record and Stop, for ten minutes at most.</p>
-      </div>
-      <div className="flex flex-wrap items-center gap-3">
-        {state === "idle" && !take && <Button tone="main" className="min-h-11" onClick={() => void start()}>Record</Button>}
-        {state === "recording" && <Button className="min-h-11" onClick={() => { rec.current?.pause(); setState("paused"); }}>Pause</Button>}
-        {state === "paused" && <Button className="min-h-11" onClick={() => { rec.current?.resume(); setState("recording"); }}>Resume</Button>}
-        {state !== "idle" && <Button tone="main" className="min-h-11" onClick={() => rec.current?.stop()}>Stop</Button>}
-        {state !== "idle" && <p role="status" className="font-display text-xl font-bold tabular-nums">{clock(seconds)} <span className="font-sans text-sm font-normal text-[#FFF1D6]/75">{state === "recording" ? "listening" : "paused"}</span></p>}
-        {state === "idle" && !take && (
-          <label className="inline-flex min-h-11 cursor-pointer items-center rounded-md bg-[#2A2F57] px-3 text-xs font-bold focus-within:outline-2 focus-within:outline-[#FFCA58]">
-            Upload a recording<input type="file" accept="audio/*" className="sr-only" onChange={(e) => { void choose(e.target.files?.[0]); e.target.value = ""; }} />
-          </label>
-        )}
-      </div>
-      {take && (
-        <div className="space-y-4">
-          <audio controls src={take.url} className="w-full max-w-xl" aria-label="Your recording" />
-          <div className="max-w-xs"><Field label="Language you spoke"><Select value={language} disabled={Boolean(status)} options={LANGUAGES} onChange={setLanguage} /></Field></div>
-          <div className="flex flex-wrap items-center gap-3">
-            {status ? <><p role="status" className="text-sm">{status}</p><Button onClick={() => stop.current?.abort()}>Stop</Button></> : (
-              <><Button tone="main" disabled={!live} onClick={() => void send()}>Write it down</Button><Button tone="danger" onClick={() => { setTake(null); setError(""); }}>Delete the recording</Button></>
-            )}
-          </div>
+    <section ref={anchor} aria-label="Tell your story">
+      <Heading title="Tell it as you would to a friend" onBack={!status && state === "idle" ? onBack : undefined}>In any language you like. The microphone is on only between Record and Stop, for ten minutes at most.</Heading>
+      <div className="grid items-start gap-5 lg:grid-cols-[1.6fr_1fr]">
+        <div className={`${GLASS} grid min-h-[27rem] content-center justify-items-center gap-6 p-5 text-center sm:p-8`}>
+          {state === "idle" && !take && (
+            <>
+              <button type="button" onClick={() => void start()} className="grid h-40 w-40 place-content-center justify-items-center gap-1 rounded-full bg-[#E4414C] font-display text-2xl font-bold text-white shadow-[0_0_0_12px_#E4414C33] transition-transform hover:scale-[1.03] focus-visible:outline-[3px] focus-visible:outline-offset-[16px] focus-visible:outline-[#FFCA58] motion-reduce:transform-none"><Mic className="h-10 w-10" aria-hidden />Record</button>
+              <label className="mt-2 inline-flex min-h-11 cursor-pointer items-center rounded-md px-4 text-sm font-bold text-[#FFCA58] underline underline-offset-4 focus-within:outline-2 focus-within:outline-[#FFCA58] hover:bg-[#FFF1D6]/10">
+                Upload a recording<input type="file" accept="audio/*" className="sr-only" onChange={(e) => { void choose(e.target.files?.[0]); e.target.value = ""; }} />
+              </label>
+            </>
+          )}
+          {state !== "idle" && (
+            <>
+              <p role="status" className="font-display text-6xl font-extrabold tabular-nums">{clock(seconds)} <span className="block font-sans text-base font-normal text-[#FFF1D6]/80">{state === "recording" ? "listening" : "paused"}</span></p>
+              <canvas ref={wave} width={900} height={140} aria-hidden className="h-24 w-full max-w-xl" />
+              <div className="flex gap-3">
+                {state === "recording" ? <Button className="!min-h-12 !px-6 !text-base" onClick={() => { rec.current?.pause(); setState("paused"); }}>Pause</Button> : <Button className="!min-h-12 !px-6 !text-base" onClick={() => { rec.current?.resume(); setState("recording"); }}>Resume</Button>}
+                <Button tone="main" className="!min-h-12 !px-8 !text-base" onClick={() => rec.current?.stop()}>Stop</Button>
+              </div>
+            </>
+          )}
+          {take && (
+            <>
+              <p className="font-display text-2xl font-bold">Got it{take.seconds ? `, ${clock(take.seconds)}` : ""}.</p>
+              <audio controls src={take.url} className="w-full max-w-xl" aria-label="Your recording" />
+              <div className="w-full max-w-xs text-left"><Field label="Language you spoke"><Select value={language} disabled={Boolean(status)} options={LANGUAGES} onChange={setLanguage} /></Field></div>
+              <div className="flex flex-wrap items-center justify-center gap-3">
+                {status ? <><p role="status" className="text-sm">{status}</p><Button onClick={() => stop.current?.abort()}>Stop</Button></> : (
+                  <><Button tone="main" className="!min-h-12 !px-6 !text-base" disabled={!live} onClick={() => void send()}>Write it down</Button><Button tone="danger" className="!min-h-12 !px-5" onClick={() => { setTake(null); setError(""); }}>Delete the recording</Button></>
+                )}
+              </div>
+            </>
+          )}
+          {error && <p role="alert" className="max-w-md text-sm text-[#FF8B92]">{error}</p>}
+          {!live && <p className="max-w-md text-sm text-[#FFCA58]">Writing down a recording needs live Sarvam access on the server. You can paste the story instead.</p>}
         </div>
-      )}
-      {error && <p role="alert" className="text-sm text-[#FF8B92]">{error}</p>}
-      {!status && state === "idle" && <Button onClick={onBack}>Back</Button>}
-      {!live && <p className="text-sm text-[#FFCA58]">Writing down a recording needs live Sarvam access on the server. You can paste the story instead.</p>}
-      <p className="max-w-2xl text-xs text-[#FFF1D6]/65">The recording goes to Sarvam Dictate, at ₹0.50 a minute, and only when you press Write it down. VOCALVERSE keeps no copy of it. For recordings over half a minute Sarvam stores the text, and this app asks it to delete that as soon as you have it.</p>
+        <div className={`${GLASS} space-y-5 p-4 sm:p-5`}>
+          <div>
+            <h2 className="font-display text-xl font-bold">Not sure how to begin?</h2>
+            <ul className="mt-2 list-disc space-y-1 pl-5 text-[#FFF1D6]/90 marker:text-[#FFCA58]"><li>Where are we, and what time is it?</li><li>Who is there? Things can talk too.</li><li>What does one of them want?</li><li>What goes wrong?</li></ul>
+          </div>
+          <div className="border-t border-[#FFF1D6]/12 pt-5"><Steps of={["Sarvam Dictate writes it down.", "You fix anything it got wrong.", "It becomes scenes, a cast and lines."]} /></div>
+          <p className="text-xs leading-relaxed text-[#FFF1D6]/75">The recording goes to Sarvam Dictate, at ₹0.50 a minute, and only when you press Write it down. VOCALVERSE keeps no copy of it. For recordings over half a minute Sarvam stores the text, and this app asks it to delete that as soon as you have it.</p>
+        </div>
+      </div>
     </section>
   );
 }

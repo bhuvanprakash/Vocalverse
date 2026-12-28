@@ -13,7 +13,7 @@ import { studio, useStudio } from "@/lib/project/store";
 import { setClean, setCurtain, tryShot, useCurtain, useShot } from "@/lib/stage/curtain";
 import { CastPanel } from "./CastPanel";
 import { download, fileName } from "@/lib/project/files";
-import { poster } from "@/lib/stage/still";
+import { keepGlimpse, poster } from "@/lib/stage/still";
 import { SceneCheck, useFindings } from "./SceneCheck";
 import { StoryPanel } from "./StoryPanel";
 import { DirectorBar } from "./DirectorBar";
@@ -53,6 +53,9 @@ export function Studio({ projectId }: { projectId: string }) {
   const trying = useShot((t) => t.clipId);
   useEffect(() => { if (trying) setFollow(true); }, [trying]);
   useEffect(() => { setClean(watching); return () => setClean(false); }, [watching]);
+  // A moment after the last change, for the cards in Projects. Not while it plays: the camera is on somebody's face then.
+  const quiet = !s.playing && !watching;
+  useEffect(() => (project && quiet ? keepGlimpse(project.id) : undefined), [project, quiet]);
   const size = useTimelineHeight();
   const root = useRef<HTMLElement>(null);
   const [exporting, setExporting] = useState(false);

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import { GLASS, Heading } from "./Room";
 import { Button, inputClass, Select } from "@/lib/components/ui";
 import type { Paragraph, Source } from "@/lib/project/source";
 import type { Original } from "./DocumentImport";
@@ -9,8 +10,8 @@ import type { Heard } from "./VoiceImport";
 const KINDS = [{ value: "text", label: "Story text" }, { value: "dialogue", label: "Someone speaks" }, { value: "direction", label: "Stage direction" }, { value: "heading", label: "Title or scene" }] as const;
 
 /** The original on one side, what was read from it on the other. Nothing goes further until a person has looked. */
-export function SourceReview({ source, originals, heard, warning, onChange, children }: {
-  source: Source; originals: Original[]; heard: Heard | null; warning: string; onChange: (s: Source) => void; children: React.ReactNode;
+export function SourceReview({ source, originals, heard, warning, onChange, onBack, children }: {
+  source: Source; originals: Original[]; heard: Heard | null; warning: string; onChange: (s: Source) => void; onBack: () => void; children: React.ReactNode;
 }) {
   const pages = useMemo(() => [...new Set([...source.paragraphs.flatMap((p) => p.page ?? []), ...originals.flatMap((o) => Array.from({ length: o.to - o.from + 1 }, (_, i) => o.from + i))])].sort((a, b) => a - b), [source.paragraphs, originals]);
   const [page, setPage] = useState(pages[0] ?? null);
@@ -30,15 +31,14 @@ export function SourceReview({ source, originals, heard, warning, onChange, chil
 
   return (
     <section aria-label="Check the text" className="space-y-5">
-      <div>
-        <h2 className="font-display text-2xl font-bold">{source.from === "voice" ? "Is this what you said?" : "Does this match the page?"}</h2>
-        <p className="mt-1 max-w-2xl text-sm text-[#FFF1D6]/75">
+      <Heading title={source.from === "voice" ? "Is this what you said?" : "Does this match the page?"} onBack={onBack}>
+        <p>
           {source.from === "voice" ? "Dictate tidied your words. Fix anything it got wrong." : "Read it against the original, handwriting above all. Document AI does not say how sure it was, so nothing here is marked as doubtful."}
         </p>
         {warning && <p role="alert" className="mt-2 text-sm text-[#FFCA58]">{warning}</p>}
-      </div>
+      </Heading>
       {heard && (
-        <div className="text-sm">
+        <div className={`${GLASS} p-4 text-sm`}>
           {heard.raw && <p className="mb-2 text-[#FFCA58]">Dictate could not tidy this one, so these are the words exactly as heard.</p>}
           <details><summary className="cursor-pointer font-bold text-[#FFCA58]">What was heard, before tidying</summary><p className="mt-2 max-w-3xl whitespace-pre-wrap text-[#FFF1D6]/80">{heard.transcript}</p></details>
           {heard.corrections.length > 0 && <ul className="mt-2 text-[#FFF1D6]/80">{heard.corrections.map((c, i) => <li key={i}>“{c.heard}” became “{c.wrote}”</li>)}</ul>}
@@ -51,7 +51,7 @@ export function SourceReview({ source, originals, heard, warning, onChange, chil
       )}
       <div className={original ? "grid gap-6 lg:grid-cols-2" : ""}>
         {original && (
-          <div className="lg:sticky lg:top-4 lg:self-start">
+          <div className={`${GLASS} p-3 lg:sticky lg:top-4 lg:self-start`}>
             {original.type === "application/pdf" ? (
               <object key={page} data={`${original.url}#page=${page! - original.from + 1}&view=FitH`} type="application/pdf" aria-label={`Page ${page} of the original`} className="h-[70dvh] w-full rounded bg-[#0E1020] max-lg:h-[45dvh]">
                 <a className="block p-4 font-bold text-[#FFCA58] underline" href={original.url} target="_blank" rel="noreferrer">Open the PDF to compare</a>
@@ -67,13 +67,13 @@ export function SourceReview({ source, originals, heard, warning, onChange, chil
             )}
           </div>
         )}
-        <div className="space-y-4">
+        <div className={`${GLASS} space-y-4 p-4 sm:p-5`}>
           {pages.length > 0 && shown.length > 0 && <Button tone="quiet" onClick={() => onChange({ ...source, paragraphs: list.map((p) => (p.page === page ? { ...p, off: whole } : p)) })}>{whole ? `Leave out page ${page}` : `Use page ${page}`}</Button>}
           {!shown.length && <p className="text-sm text-[#FFF1D6]/70">Nothing was read on this page.</p>}
           <ol className="space-y-4">
             {shown.map((p, i) => (
               <li key={p.id} onFocus={() => setNear(p.id)} onMouseEnter={() => setNear(p.id)} className={p.off ? "opacity-50" : ""}>
-                <textarea aria-label={`Paragraph ${i + 1}`} lang="" disabled={p.off} rows={Math.max(1, Math.ceil(p.text.length / 60), p.text.split("\n").length)} maxLength={1500} className={`${inputClass} text-base`} value={p.text} onChange={(e) => set(p.id, { text: e.target.value })} />
+                <textarea aria-label={`Paragraph ${i + 1}`} lang="" disabled={p.off} rows={Math.max(1, Math.ceil(p.text.length / 60), p.text.split("\n").length)} maxLength={1500} className={`${inputClass} text-base [field-sizing:content]`} value={p.text} onChange={(e) => set(p.id, { text: e.target.value })} />
                 <div className="mt-1 flex flex-wrap items-center gap-2">
                   {!p.off && <div className="w-36"><Select aria-label={`Kind of paragraph ${i + 1}`} value={p.kind} options={KINDS} onChange={(kind) => set(p.id, { kind })} /></div>}
                   {!p.off && p.kind === "dialogue" && <input aria-label={`Speaker of paragraph ${i + 1}`} list="speakers" placeholder="Who?" className={`${inputClass} w-32`} maxLength={40} value={p.speaker} onChange={(e) => set(p.id, { speaker: e.target.value })} />}
@@ -86,7 +86,7 @@ export function SourceReview({ source, originals, heard, warning, onChange, chil
           <datalist id="speakers">{names.map((n) => <option key={n} value={n} />)}</datalist>
         </div>
       </div>
-      {children}
+      <div className={`${GLASS} p-4 sm:p-6`}>{children}</div>
     </section>
   );
 }

@@ -8,6 +8,7 @@ import { EFFECTS, EMOTIONS, LIGHTINGS, SHOTS, X, Z, LOCKS, type Clip, type Perfo
 import { LOCK_LABEL } from "@/lib/project/locks";
 import { takesOf } from "@/lib/project/takes";
 import { CastingDialog } from "./CastingDialog";
+import { BecomeDialog } from "./BecomeDialog";
 import { Events } from "./Events";
 import { InspectorDialog, runOfAsset } from "@/lib/components/lab/AudioInspector";
 import { FeedbackDialog } from "@/lib/components/lab/FeedbackDialog";
@@ -214,6 +215,7 @@ function ClipPanel({ clip: c, performer: a, project }: { clip: Clip; performer: 
   const { live, tasks, advanced } = useStudio();
   const [revealing, setRevealing] = useState(false);
   const [text, setText] = useState(c.text);
+  const [becoming, setBecoming] = useState(false);
   const [retaking, setRetaking] = useState(false);
   const [peering, setPeering] = useState<"inspect" | "report" | null>(null);
   const [run, setRun] = useState<Experiment | null>(null);
@@ -269,6 +271,8 @@ function ClipPanel({ clip: c, performer: a, project }: { clip: Clip; performer: 
         <Button disabled={!playable || a.effect === "none"} onClick={() => hear(true)}><Play className="h-3.5 w-3.5" aria-hidden />Processed</Button>
       </div>
       <Button className="w-full" disabled={!playable} onClick={() => setRevealing(true)}>Reveal the voice</Button>
+      <Button className="w-full" disabled={c.locked} onClick={() => setBecoming(true)}>Turn it into the real sound</Button>
+      {becoming && <BecomeDialog clip={c} performer={a} onClose={() => setBecoming(false)} />}
       {revealing && playable && <RevealVoice project={project} clipId={c.id} buffers={assetBuffers} onClose={() => setRevealing(false)} onLab={() => { setRevealing(false); setPeering("inspect"); }} />}
       {peering === "inspect" && seenRun && (
         <InspectorDialog

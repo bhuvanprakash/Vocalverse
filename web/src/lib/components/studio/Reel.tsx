@@ -4,9 +4,9 @@ import React, { useEffect, useRef, useState } from "react";
 import { Button, clock, Field, inputClass, Select, Slider } from "@/lib/components/ui";
 import { vocalEngine } from "@/lib/audio/engine";
 import { player } from "@/lib/audio/player";
-import { loudness } from "@/lib/audio/loudness";
 import { renderProject } from "@/lib/audio/render";
 import { assetBuffers, loadAssets, stopPreview } from "@/lib/project/assets";
+import { verify, wrap, type Checked } from "@/lib/project/checkVideo";
 import { playable } from "@/lib/project/events";
 import { download, fileName, toSrt } from "@/lib/project/files";
 import { creditSeconds, creditsOf, extensionOf, pickFormat, reelRange, reelScene, subtitleAt } from "@/lib/project/reel";
@@ -20,16 +20,6 @@ type Shape = keyof typeof SHAPES;
 const CARD = 3, TARGET = -14;
 
 interface Look { shape: Shape; title: string; subtitles: boolean; endCard: string; /** Show who was speaking after the last line. */ reveal: boolean; credits: boolean; full: boolean; still: boolean }
-
-function wrap(g: CanvasRenderingContext2D, text: string, width: number): string[] {
-  const lines = [""];
-  for (const word of text.split(/\s+/)) {
-    const next = `${lines[lines.length - 1]} ${word}`.trim();
-    if (g.measureText(next).width > width && lines[lines.length - 1]) lines.push(word);
-    else lines[lines.length - 1] = next;
-  }
-  return lines;
-}
 
 /** One frame: the live stage with its type. `t` runs from 0; past `length` it is the end card. */
 function drawFrame(g: CanvasRenderingContext2D, stage: HTMLCanvasElement, p: Project, look: Look, t: number, from: number, length: number, fonts: { display: string; body: string }) {
@@ -102,32 +92,6 @@ function drawFrame(g: CanvasRenderingContext2D, stage: HTMLCanvasElement, p: Pro
     g.fillRect((W - w) / 2, mid - (lines.length * size * 1.25) / 2 - 8, w, lines.length * size * 1.25 + 16);
     g.globalAlpha = 1;
     print(line.text, size, mid - ((lines.length - 1) * size * 1.25) / 2, "#FFF1D6", fonts.body);
-  }
-}
-
-interface Checked { url: string; name: string; label: string; seconds: number; width: number; height: number; bytes: number; peak: number; /** Pictures really drawn each second. */ fps: number; /** LUFS, measured in the finished file. */ level: number }
-
-/** Opens the finished file the way a viewer would, instead of trusting the recorder. */
-async function verify(blob: Blob, name: string, label: string, expected: number, fps: number): Promise<Checked> {
-  if (blob.size < 1000) throw new Error("The recorder produced an empty file.");
-  const url = URL.createObjectURL(blob);
-  try {
-    const video = document.createElement("video");
-    video.muted = true;
-    video.src = url;
-    await new Promise<void>((resolve, reject) => {
-      video.onloadeddata = () => resolve();
-      video.onerror = () => reject(new Error("The recorded video does not play back in this browser."));
-    });
-    const sound = await new OfflineAudioContext(1, 1, 44_100).decodeAudioData(await blob.arrayBuffer());
-    let peak = 0;
-    for (const v of sound.getChannelData(0)) peak = Math.max(peak, Math.abs(v));
-    if (peak < 0.001) throw new Error("The recording came out silent, so it was thrown away.");
-    if (Math.abs(sound.duration - expected) > 1.5) throw new Error(`The recording is ${sound.duration.toFixed(1)} s instead of ${expected.toFixed(1)} s. Close other heavy tabs and try again.`);
-    return { url, name, label, seconds: sound.duration, width: video.videoWidth, height: video.videoHeight, bytes: blob.size, peak, fps, level: loudness({ sampleRate: sound.sampleRate, channels: Array.from({ length: sound.numberOfChannels }, (_, i) => sound.getChannelData(i)) }) };
-  } catch (err) {
-    URL.revokeObjectURL(url);
-    throw err;
   }
 }
 

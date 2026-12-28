@@ -3,7 +3,8 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Reel } from "./Reel";
 import { Button, Modal, Select, Field } from "@/lib/components/ui";
-import { renderProject, type AudioCheck } from "@/lib/audio/render";
+import { canShrink, LEVELS, toAac, type Level } from "@/lib/audio/deliver";
+import { renderParts, renderProject, type AudioCheck } from "@/lib/audio/render";
 import { assetBuffers, loadAssets } from "@/lib/project/assets";
 import { db } from "@/lib/project/db";
 import { download, editedScript, fileName, originalScript, packProject, scenesOf, toSrt, zip } from "@/lib/project/files";
@@ -12,15 +13,14 @@ import type { Project } from "@/lib/project/schema";
 
 type Kind = "mix" | "stems" | "loop" | "project" | "subtitles" | "plan" | "reel" | "scene" | "original" | "edited" | "archive";
 
-/** Common delivery levels, in LUFS. */
-const LEVELS = { online: { label: "Online video, −14 LUFS", target: -14 }, podcast: { label: "Podcast, −16 LUFS", target: -16 }, broadcast: { label: "Broadcast, −23 LUFS", target: -23 }, mix: { label: "As mixed", target: undefined } };
-
 export function ExportDialog({ project: current, open, onClose }: { project: Project; open: boolean; onClose: () => void }) {
   const [version, setVersion] = useState("");
   const project = useMemo(() => (current.variations.some((v) => v.id === version) && version !== current.variationId ? viewOf(current, version) : current), [current, version]);
   const [kind, setKind] = useState<Kind>("mix");
   const [scene, setScene] = useState("0");
-  const [level, setLevel] = useState<keyof typeof LEVELS>("online");
+  const [level, setLevel] = useState<Level>("online");
+  const [small, setSmall] = useState(false), [shrinks, setShrinks] = useState(false);
+  useEffect(() => { void canShrink().then(setShrinks); }, []);
   const scenes = useMemo(() => scenesOf(project), [project]);
   const [progress, setProgress] = useState<number | null>(null);
   const [result, setResult] = useState<{ name: string; check?: AudioCheck; missing: number } | null>(null);
@@ -42,19 +42,12 @@ export function ExportDialog({ project: current, open, onClose }: { project: Pro
         const range: { from?: number; to?: number } = kind === "loop" && project.loop ? { from: project.loop.start, to: project.loop.end } : kind === "scene" ? scenes[Number(scene)] ?? scenes[0] : {};
         const r = await renderProject(project, assetBuffers, { from: range.from, to: range.to, target: LEVELS[level].target, onProgress: setProgress, signal: ctl.signal });
         if (r.check.silent) throw new Error("The mix came out silent, so nothing was downloaded. Voice some lines or unmute someone.");
-        const name = `${base}${kind === "loop" ? "-loop" : kind === "scene" ? `-scene-${Number(scene) + 1}` : ""}.wav`;
-        download(r.wav, name);
+        const name = `${base}${kind === "loop" ? "-loop" : kind === "scene" ? `-scene-${Number(scene) + 1}` : ""}.${small ? "aac" : "wav"}`;
+        download(small ? await toAac(r.audio) : r.wav, name);
         setResult({ name, check: r.check, missing: r.missing.length });
       } else if (kind === "stems") {
-        const files: { name: string; data: Uint8Array }[] = [];
-        const cast = project.performers.filter((p) => project.clips.some((c) => c.performerId === p.id && c.assetId));
-        let missing = 0;
-        for (const [i, p] of cast.entries()) {
-          const solo = { ...project, performers: project.performers.map((q) => ({ ...q, solo: q.id === p.id, mute: q.id !== p.id })) };
-          const r = await renderProject(solo, assetBuffers, { onProgress: (v) => setProgress((i + v) / cast.length), signal: ctl.signal });
-          missing += r.missing.length ? 1 : 0;
-          if (!r.check.silent) files.push({ name: `${String(i + 1).padStart(2, "0")}-${fileName(p.name)}.wav`, data: new Uint8Array(await r.wav.arrayBuffer()) });
-        }
+        const { parts, missing } = await renderParts(project, assetBuffers, { onProgress: setProgress, signal: ctl.signal });
+        const files = await Promise.all(parts.map(async (p, i) => ({ name: `${String(i + 1).padStart(2, "0")}-${fileName(p.name)}.wav`, data: new Uint8Array(await p.result.wav.arrayBuffer()) })));
         if (!files.length) throw new Error("There is no audio to export yet.");
         download(zip(files), `${base}-stems.zip`);
         setResult({ name: `${files.length} stems in ${base}-stems.zip`, missing });
@@ -109,11 +102,11 @@ export function ExportDialog({ project: current, open, onClose }: { project: Pro
         )}
         <Field label="What to export">
           <Select value={kind} onChange={setKind} options={[
-            { value: "mix", label: "Full mix, stereo WAV" },
+            { value: "mix", label: "Full mix, stereo" },
             { value: "reel", label: "Director's reel, a short video" },
             { value: "stems", label: "One WAV per performer, zipped" },
-            ...(project.loop ? [{ value: "loop" as const, label: "Loop region only, WAV" }] : []),
-            ...(scenes.length > 1 ? [{ value: "scene" as const, label: "One scene only, WAV" }] : []),
+            ...(project.loop ? [{ value: "loop" as const, label: "Loop region only" }] : []),
+            ...(scenes.length > 1 ? [{ value: "scene" as const, label: "One scene only" }] : []),
             { value: "archive", label: "Everything, zipped: each version's mix, script and subtitles, and the project" },
             { value: "edited", label: "Script as performed, text" },
             ...(current.source ? [{ value: "original" as const, label: "Original script, text" }] : []),
@@ -123,7 +116,8 @@ export function ExportDialog({ project: current, open, onClose }: { project: Pro
           ]} />
         </Field>
         {kind === "scene" && <Field label="Which scene"><Select value={scene} options={scenes.map((s, i) => ({ value: String(i), label: s.name }))} onChange={setScene} /></Field>}
-        {["mix", "loop", "scene"].includes(kind) && <Field label="Loudness"><Select value={level} options={(Object.keys(LEVELS) as (keyof typeof LEVELS)[]).map((v) => ({ value: v, label: LEVELS[v].label }))} onChange={setLevel} /></Field>}
+        {["mix", "loop", "scene"].includes(kind) && <Field label="Loudness"><Select value={level} options={(Object.keys(LEVELS) as Level[]).map((v) => ({ value: v, label: LEVELS[v].label }))} onChange={setLevel} /></Field>}
+        {["mix", "loop", "scene"].includes(kind) && shrinks && <Field label="File"><Select value={small ? "aac" : "wav"} options={[{ value: "wav", label: "WAV, full quality" }, { value: "aac", label: "AAC, a small file for sending" }]} onChange={(v) => setSmall(v === "aac")} /></Field>}
         {kind === "reel" ? <Reel project={current} /> : progress === null ? (
           <Button tone="main" onClick={() => void run()}>Export</Button>
         ) : (

@@ -11,8 +11,9 @@ type Pick = "story" | Place | (typeof OWN)[number];
 type Where = { environment: Environment; world: World | null };
 
 const own = (k: string): k is (typeof OWN)[number] => (OWN as readonly string[]).includes(k);
-const nameOf = (k: Pick) => (k === "elsewhere" ? "Somewhere else" : own(k) ? setName({ environment: k, world: null }) : k[0].toUpperCase() + k.slice(1));
+export const nameOf = (k: Pick) => (k === "elsewhere" ? "Somewhere else" : own(k) ? setName({ environment: k, world: null }) : k[0].toUpperCase() + k.slice(1));
 export const placeOf = (w: Where) => (w.environment === "built" ? w.world?.place ?? "elsewhere" : w.environment);
+export const EVERYWHERE = [...OWN, ...PLACES] as const;
 /** A picture of a kind of place, taken from the real set. */
 export const SetPicture = ({ of, className = "" }: { of: string; className?: string }) => <img src={`/sets/${of.replaceAll(" ", "-")}.jpg`} alt="" loading="lazy" width={384} height={240} className={`aspect-[8/5] w-full rounded-md bg-[#0E1020] object-cover ${className}`} />;
 export const matchStory = (story: string): SetChoice => { const set = guessSet(story); return set ? dress(set, story) : imagine(story); };

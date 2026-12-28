@@ -7,7 +7,7 @@ export default async function StudioPage({ searchParams }: { searchParams: Promi
   const { w, start } = await searchParams;
   if (typeof w === "string") redirect(`/?w=${encodeURIComponent(w)}`);
   return (
-    <Page current="studio" title="What would you like to bring to life?">
+    <Page current="studio">
       <NewProject first={start} />
     </Page>
   );
