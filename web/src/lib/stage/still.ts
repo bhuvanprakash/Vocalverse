@@ -1,4 +1,5 @@
-import { setClean, useShot } from "./curtain";
+import { setClean, useCurtain, useShot } from "./curtain";
+import { db, glimpseKey } from "@/lib/project/db";
 import { stageCanvas } from "./tap";
 
 /** A 1920 × 1080 picture of the stage as it is now, with the scene's name on it. */
@@ -36,4 +37,26 @@ export async function poster(title: string): Promise<Blob> {
   do g.font = `800 ${size}px ${font}`; while (g.measureText(title).width > 1760 && (size -= 4) > 30);
   g.fillText(title, 80, 990);
   return new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error("The picture could not be saved."))), "image/png"));
+}
+
+/** Keeps a small picture of the stage once it has settled. Returns how to call it off. */
+export function keepGlimpse(projectId: string): () => void {
+  let timer: ReturnType<typeof setTimeout>, off = () => {}, gone = false;
+  const take = async () => {
+    const stage = stageCanvas();
+    // Still being built, or the people are out: the card shows the things, like the curtain does.
+    if (!stage?.dataset.quality || useCurtain.getState().open) { timer = setTimeout(take, 1000); return; }
+    const { addAfterEffect } = await import("@react-three/fiber");
+    if (gone) return;
+    off = addAfterEffect(() => {
+      off();
+      const c = document.createElement("canvas"), k = Math.max(960 / stage.width, 600 / stage.height);
+      [c.width, c.height] = [960, 600];
+      c.getContext("2d")!.drawImage(stage, (960 - stage.width * k) / 2, (600 - stage.height * k) / 2, stage.width * k, stage.height * k);
+      // A full disk costs the picture, never the project.
+      c.toBlob((b) => { if (b) void db.put("audio", b, glimpseKey(projectId)).catch(() => {}); }, "image/jpeg", 0.82);
+    });
+  };
+  timer = setTimeout(take, 2500);
+  return () => { gone = true; clearTimeout(timer); off(); };
 }

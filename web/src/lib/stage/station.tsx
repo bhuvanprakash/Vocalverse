@@ -25,7 +25,7 @@ import { THEME_PALETTES, type ThemePalette } from "./reveal";
 import type { ActorId, ActorState, LightingTheme } from "@/lib/types";
 
 const FLOORS = [0, 0.28];
-const aim = new Vector3(), spot = new Vector3(), up = new Vector3(0, 0.55, 0);
+const aim = new Vector3(), spot = new Vector3(), shotAim = new Vector3(), shotSpot = new Vector3(), up = new Vector3(0, 0.55, 0);
 
 /** Night light: a cool moon, a warm theatre lamp and dark reflections with a few bright windows in them. */
 export function NightLight({ palette, spot, far }: { palette: ThemePalette; /** The country lies behind it, so the air must be clear. */ far?: boolean; spot?: React.RefObject<SpotLight | null> }) {
@@ -61,6 +61,8 @@ interface StationSceneProps {
   revealSeconds: () => number;
   /** Whose moment it is before the reveal; the camera goes there. */
   focus?: () => ActorId | "door" | null;
+  /** Somebody turning back into their object after the reveal, 0 to 1. The set closes round them as they go. */
+  becoming?: () => { who: ActorId; amount: () => number; sky?: () => { rain: number; thunder: number } } | null;
   /** Replaces the Platform Zero ensemble, used by Studio. */
   cast?: React.ReactNode;
   selectedActor: ActorId | null;
@@ -86,6 +88,7 @@ export function StationScene({
   revealed,
   revealSeconds,
   focus,
+  becoming,
   cast,
   selectedActor,
   activeCaptionActor,
@@ -116,6 +119,7 @@ export function StationScene({
   const trainRearRef = useRef<Group>(null);
   const spotRef = useRef<SpotLight>(null);
   const seen = useRef(false);
+  const turn = useRef<{ who: ActorId; on: number; far: number; rain: number; thunder: number }>({ who: "train", on: 0, far: 0, rain: 0, thunder: 0 });
   const castRef = useRef<Group>(null);
   const doorRef = useRef<Group>(null);
   const glowRef = useRef<PointLight>(null);
@@ -140,7 +144,14 @@ export function StationScene({
     onTickTransport(dt);
 
     // The reveal runs on show time: pause freezes it, replay closes the set.
-    const since = revealed && reducedMotion ? REVEAL_SECONDS : revealSeconds();
+    const now = revealed && !reducedMotion ? becoming?.() ?? null : null, back = turn.current;
+    if (now) back.who = now.who;
+    back.on += ((now ? 1 : 0) - back.on) * (1 - Math.exp(-dt * 3));
+    back.far += ((now?.amount() ?? 0) - back.far) * (1 - Math.exp(-dt * 6));
+    const turning = back.on > 0.01, sky = now?.sky?.();
+    back.rain = sky?.rain ?? (now?.who === "rain" ? back.far : 0);
+    back.thunder = sky?.thunder ?? (turning && back.who === "thunder" ? back.far : 0);
+    const since = turning ? 7.2 * (1 - back.far) ** 1.7 : revealed && reducedMotion ? REVEAL_SECONDS : revealSeconds();
     const s = stagingAt(since, stage.current);
     if (castRef.current) castRef.current.visible = s.open > 0.01;
     const flown = round ? s.open : 0;
@@ -165,20 +176,31 @@ export function StationScene({
       if (seen.current) eye.current.copy(camera.position);
       seen.current = since >= REVEAL_SECONDS;
       const narrow = Math.min(1.75, Math.max(1, 1.5 / (size.width / size.height)));
-      const c = s.camera;
-      const who = since > 0 ? null : focus?.() ?? null;
+      const c = turning ? 1 : s.camera;
+      const who = turning || since > 0 ? null : focus?.() ?? null;
       const shot = who && (who === "door" ? size.width > size.height : !reducedMotion) ? SHOTS[who] : undefined;
       // On a phone the words are below the picture, so the station moves up.
       const low = who === "door" && !shot ? 2.1 : 0;
       if (shot) { aim.fromArray(shot.at); spot.fromArray(shot.from).sub(aim).multiplyScalar(narrow).add(aim); }
       else { aim.set(0, 0.95 + c * (round ? 0.75 : 0.35) - low, 0); spot.set(-c * (wide ? 2.6 : 0), 2.9 + c * (round ? 0.75 : 1.55), (9.4 + c * (wide ? 5 : 2.9)) * narrow); }
+      if (turning) {
+        // Closer and closer to the one who is changing.
+        const near = SHOTS[back.who] ?? SHOTS.rain!, close = back.on * (0.4 + 0.6 * back.far);
+        aim.lerp(shotAim.fromArray(near.at), close);
+        spot.lerp(shotSpot.fromArray(near.from).sub(shotAim).multiplyScalar(narrow * (1.15 + 0.35 * (1 - back.far))).add(shotAim), close);
+      }
       const k = seen.current || reducedMotion || !eye.current.z ? 1 : 1 - Math.exp(-dt * (since > 0 ? 5 : shot && who !== "door" ? 3.2 : 1.8));
       camera.position.copy(eye.current.lerp(spot, k));
       camera.lookAt(gaze.current.lerp(aim, k));
       (controls as unknown as { target: Vector3 } | null)?.target?.copy(gaze.current);
       if (glowRef.current) {
+        const storm = turning && back.thunder > 0.01, loud = vocalEngine.levels.thunder ?? 0;
+        glowRef.current.color.set(storm ? "#9db4ff" : "#ffd2a0");
+        glowRef.current.distance = storm ? 40 : 5;
+        // Lightning is over long before its thunder: only the crack is bright.
+        if (storm) { glowRef.current.position.set(1.5, 6.5, 4.5); glowRef.current.intensity += (back.thunder * loud ** 3 * 230 - glowRef.current.intensity) * (1 - Math.exp(-dt * 16)); }
         const lit = shot && who !== "door";
-        glowRef.current.intensity += ((lit ? 3 + (vocalEngine.levels[who as ActorId] ?? 0) * 7 : 0) - glowRef.current.intensity) * (1 - Math.exp(-dt * 6));
+        if (!storm) glowRef.current.intensity += ((lit ? 3 + (vocalEngine.levels[who as ActorId] ?? 0) * 7 : 0) - glowRef.current.intensity) * (1 - Math.exp(-dt * 6));
         if (lit) glowRef.current.position.lerpVectors(aim, spot, 0.45).add(up);
       }
     }
@@ -248,7 +270,7 @@ export function StationScene({
       <group ref={curtainRef}><Merged><Curtain /></Merged></group>
       <group ref={footRef}><Merged><Footlights /></Merged></group>
       {!setting && <Ground height={0} thick={0.7} size={[13.6, 8.2]} at={[0, 0]} color="#a09aa0" />}
-      <Rainfall still={reducedMotion} floor={0.295} amount={() => (scene?.weather.includes("rain") ? 2.6 : scene?.weather.includes("snow") ? -0.8 : hour === "storm" ? 1.6 : 0) + (airless ? 0 : 1) * (actorsRef.current.find((a) => a.id === "rain")?.mute ? 0 : actorsRef.current.find((a) => a.id === "rain")?.density ?? 1) + (vocalEngine.levels.rain ?? 0) * (cast ? 0 : 2)} />
+      <Rainfall still={reducedMotion} floor={0.295} amount={() => (scene?.weather.includes("rain") ? 2.6 : scene?.weather.includes("snow") ? -0.8 : hour === "storm" ? 1.6 : 0) + (airless ? 0 : 1) * (actorsRef.current.find((a) => a.id === "rain")?.mute ? 0 : actorsRef.current.find((a) => a.id === "rain")?.density ?? 1) + (vocalEngine.levels.rain ?? 0) * (cast ? 0 : 2) + turn.current.rain * 2.4} />
 
       {cast ?? <CastEnsemble
         groupRef={castRef}

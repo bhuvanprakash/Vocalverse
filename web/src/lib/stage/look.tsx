@@ -235,9 +235,15 @@ export function Look({ floors = [0], still, grade, aperture = 0.024 }: { floors?
         scene.traverseVisible((o) => { if (o.layers.test(cam.layers)) drawn.push(o); });
         gl.setRenderTarget(rig.sharp);
         const go = () => { ready.current = true; born.current = performance.now(); };
-        gl.compileAsync({ traverse: (f: (o: Object3D) => void) => drawn.forEach(f), traverseVisible: () => {} } as unknown as Object3D, cam, scene).then(go, go);
+        const waiting = [...(gl.compile({ traverse: (f: (o: Object3D) => void) => drawn.forEach(f), traverseVisible: () => {} } as unknown as Object3D, cam, scene) as unknown as Set<object>)];
+        // Three's own compileAsync throws when something leaves the stage while it waits. What has left needs no waiting for.
+        const look = () => {
+          const busy = waiting.some((m) => (gl.properties.get(m) as { currentProgram?: { isReady(): boolean } }).currentProgram?.isReady() === false);
+          if (busy && !ready.current) setTimeout(look, 10); else if (!ready.current) go();
+        };
+        setTimeout(look, 10);
         gl.setRenderTarget(null);
-        setTimeout(go, 4000);
+        setTimeout(() => { if (!ready.current) go(); }, 4000);
       }
       return;
     }
