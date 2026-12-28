@@ -505,7 +505,7 @@ export function Living({ a, at, phase, still, selected, speaking, rails = false,
     if (k >= 0.98 !== hidden.current) { hidden.current = k >= 0.98; b.traverse((o) => { if ((o as Mesh).isMesh || (o as Sprite).isSprite) o.visible = !hidden.current; }); }
     const gap = (walk() ?? at[0]) - g.position.x, step = Math.min(1, Math.abs(gap) * 7);
     g.position.x += gap * glide;
-    g.rotation.y += ((face?.() ?? a.turn) - g.rotation.y) * (still ? 1 : 1 - Math.exp(-Math.min(dt, 0.1) * 4));
+    g.rotation.y += ((rails ? 0 : face?.() ?? a.turn) - g.rotation.y) * (still ? 1 : 1 - Math.exp(-Math.min(dt, 0.1) * 4));
     g.position.z += (at[2] - g.position.z) * glide;
     // Whoever walks, hops.
     g.position.y = at[1] + (still ? 0 : Math.abs(Math.sin(t * 8)) * 0.07 * step);

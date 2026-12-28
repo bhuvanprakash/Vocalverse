@@ -34,7 +34,7 @@ test("a new story gets its own set, and the camera and light go to whoever speak
 
   const canvas = (await page.locator("canvas").first().boundingBox())!;
   const middle = canvas.x + canvas.width / 2;
-  const off = async (name: string) => { const b = (await page.locator("span", { hasText: new RegExp(`^${name}$`) }).last().boundingBox())!; return Math.abs(b.x + b.width / 2 - middle); };
+  const off = async (name: string) => { const b = (await page.locator("[data-who]", { hasText: new RegExp(`^${name}$`) }).boundingBox())!; return Math.abs(b.x + b.width / 2 - middle); };
   const lit = page.locator("[data-speaking]");
   const wide = await off("Cooker");
   await page.getByRole("button", { name: "Play", exact: true }).click();

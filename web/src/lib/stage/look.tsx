@@ -6,6 +6,7 @@ import { PerformanceMonitor } from "@react-three/drei";
 import {
   Color, DepthTexture, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Matrix4, type Object3D, type MeshStandardMaterial, type Texture, PerspectiveCamera, Plane, Vector2, Vector3, Vector4, WebGLRenderTarget,
 } from "three";
+import { filmOf, type Picture } from "@/lib/project/film";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { GTAOPass } from "three/examples/jsm/postprocessing/GTAOPass.js";
@@ -122,20 +123,31 @@ const LENS = {
     }`,
 };
 
+/** How the open project wants to be filmed. The show on the front page has no project, so it keeps the plain picture. */
+const PLAIN = { look: "natural", strength: 1, bars: false, cuts: false } as const;
+let wanted = { film: filmOf(PLAIN), bars: 0 };
+export const setFilm = (p: Picture | null) => { wanted = { film: filmOf(p ?? PLAIN), bars: p?.bars ? 1 : 0 }; };
+
 /** Film: corners fall off, highlights warm, shadows cool, a little grain. */
 const FILM = {
-  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uTint: { value: new Color(1, 1, 1) } },
+  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uTint: { value: new Color(1, 1, 1) }, uSat: { value: 1 }, uCon: { value: 1 }, uFade: { value: 0 }, uGrain: { value: 0.035 }, uEdge: { value: 0.5 }, uGain: { value: new Vector3(1, 1, 1) }, uLift: { value: new Vector3() }, uBars: { value: 0 }, uShape: { value: 1.6 } },
   vertexShader,
   fragmentShader: `
-    uniform sampler2D tDiffuse; uniform float uTime; uniform vec3 uTint; varying vec2 vUv;
+    uniform sampler2D tDiffuse; uniform float uTime, uSat, uCon, uFade, uGrain, uEdge, uBars, uShape; uniform vec3 uTint, uGain, uLift; varying vec2 vUv;
     float rnd(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233)) + uTime) * 43758.5453); }
     void main() {
       vec2 d = vUv - 0.5; float edge = dot(d, d);
       vec3 c = vec3(texture2D(tDiffuse, vUv + d * edge * 0.006).r, texture2D(tDiffuse, vUv).g, texture2D(tDiffuse, vUv - d * edge * 0.006).b);
       float l = dot(c, vec3(0.299, 0.587, 0.114));
       c = mix(c * vec3(0.95, 0.99, 1.07), c * vec3(1.04, 1.0, 0.95), smoothstep(0.05, 0.6, l));
-      c *= uTint * (1.0 - edge * 0.5);
-      c += (rnd(gl_FragCoord.xy) - 0.5) * 0.035 * (1.0 - l * 0.6);
+      c *= uTint * (1.0 - edge * uEdge);
+      c = mix(vec3(dot(c, vec3(0.299, 0.587, 0.114))), c, uSat);
+      c = (c - 0.42) * uCon + 0.42;
+      c = clamp(c * uGain + uLift * (1.0 - l), 0.0, 1.0) * (1.0 - uFade) + uFade;
+      c += (rnd(gl_FragCoord.xy) - 0.5) * uGrain * (1.0 - l * 0.6);
+      // Cinema bars, 2.39 to 1. A picture that is already wider, or a tall phone, has no room for them.
+      float bar = uShape > 1.2 ? max(0.0, 0.5 - uShape / 2.39 * 0.5) * uBars : 0.0;
+      if (vUv.y < bar || vUv.y > 1.0 - bar) c = vec3(0.012, 0.013, 0.025);
       gl_FragColor = vec4(c, 1.0);
     }`,
 };
@@ -255,6 +267,11 @@ export function Look({ floors = [0], still, grade, aperture = 0.024 }: { floors?
     u.uAperture.value = aperture;
     u.uAspect.value = size.width / size.height;
     (rig.film.uniforms.uTint.value as Color).lerp(tint, still ? 1 : 1 - Math.exp(-dt * 4));
+    const f = rig.film.uniforms, go = still ? 1 : 1 - Math.exp(-dt * 6), { film, bars } = wanted;
+    for (const [k, v] of [["uSat", film.sat], ["uCon", film.con], ["uFade", film.fade], ["uGrain", film.grain], ["uEdge", film.edge], ["uBars", bars]] as const) f[k].value += (v - f[k].value) * go;
+    (f.uGain.value as Vector3).lerp(look.set(...film.gain), go);
+    (f.uLift.value as Vector3).lerp(look.set(...film.lift), go);
+    f.uShape.value = size.width / size.height;
     if (!still) rig.film.uniforms.uTime.value = state.clock.elapsedTime % 10;
     rig.composer.render(dt);
   }, 1);

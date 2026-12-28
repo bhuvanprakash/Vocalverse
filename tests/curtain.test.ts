@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { blankProject, type Project } from "../web/src/lib/project/schema.ts";
-import { focusAt } from "../web/src/lib/project/events.ts";
+import { focusClipAt } from "../web/src/lib/project/shots.ts";
 import { parseScript, scriptToProject } from "../web/src/lib/project/script.ts";
 import { revealed, revealing, revealSeconds, setCurtain, turnAt } from "../web/src/lib/stage/curtain.ts";
 
@@ -33,10 +33,10 @@ test("nobody is seen before the reveal, they come out in order, and hiding puts 
 test("the camera leaves for the next speaker before they start, and never while somebody is still talking", () => {
   const clip = (performerId: string, start: number, duration: number) => ({ id: `${performerId}${start}`, performerId, start, duration, loop: false, assetId: "x" });
   const p = { ...blankProject("t"), performers: [{ id: "a" }, { id: "b" }], clips: [clip("a", 1, 2), clip("b", 5, 2)] } as unknown as Project;
-  expect(focusAt(p, 2)).toBe("a");
-  expect(focusAt(p, 2.9)).toBe("a");
-  expect(focusAt(p, 4.5)).toBe("b");
-  expect(focusAt(p, 6)).toBe("b");
+  expect(focusClipAt(p, 2)?.performerId).toBe("a");
+  expect(focusClipAt(p, 2.9)?.performerId).toBe("a");
+  expect(focusClipAt(p, 4.5)?.performerId).toBe("b");
+  expect(focusClipAt(p, 6)?.performerId).toBe("b");
 });
 
 test("a night scene is lit warm, and only a frightening one gets the horror light", () => {

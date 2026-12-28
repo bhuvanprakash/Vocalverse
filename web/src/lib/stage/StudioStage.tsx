@@ -5,16 +5,18 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Object3D, Vector3, type Group, type PointLight, type SpotLight } from "three";
 import { player } from "@/lib/audio/player";
 import { vocalEngine } from "@/lib/audio/engine";
-import { focusAt, lineAt, speakerAt, unvoiced, xAt } from "@/lib/project/events";
+import { lineAt, speakerAt, unvoiced, xAt } from "@/lib/project/events";
 import { clamp, X, Z, type Performer, type Project } from "@/lib/project/schema";
 
+import { focusClipAt } from "@/lib/project/shots";
 import { lookOf } from "@/lib/project/looks";
 import { setAt } from "@/lib/project/world";
 import { useShowStore } from "@/lib/store/show";
 import type { ActorState } from "@/lib/types";
 import { setStageCanvas } from "./tap";
 import { VoiceActor } from "./cast";
-import { revealed as outAt, revealing, revealSeconds, turnAt, useCurtain } from "./curtain";
+import { revealed as outAt, revealing, revealSeconds, tryShot, turnAt, useCurtain, useShot } from "./curtain";
+import { setFilm } from "./look";
 import { headgearScale } from "./headgear";
 import { Burst, GLOWS, Living } from "./living";
 import { Brass, Rod, Stuff } from "./props";
@@ -121,22 +123,26 @@ function Follow({ project, on, still, dragging }: { project: Project; on: boolea
   const aim = useMemo(() => new Object3D(), []), wash = useMemo(() => new Object3D(), []);
   const home = useRef<{ eye: Vector3; gaze: Vector3 } | null>(null);
   const eye = useRef(new Vector3()), gaze = useRef(new Vector3()), to = useRef(new Vector3()), at = useRef(new Vector3());
-  const shot = useRef<{ who: string | null; angle: number; near: number }>({ who: null, angle: 0, near: 0 });
+  const shot = useRef<{ key: string | null; angle: number; near: number; other: Mark | null }>({ key: null, angle: 0, near: 0, other: null });
+  const before = useRef<string | null>(null), spoke = useRef<string | null>(null), began = useRef(0);
   const grabbed = useRef(false), yielded = useRef(false);
   const latest = useRef(project);
   latest.current = project;
   const controls = useThree((s) => s.controls) as unknown as { target: Vector3; addEventListener(k: string, f: () => void): void; removeEventListener(k: string, f: () => void): void } | null;
   useEffect(() => {
     if (!controls) return;
-    const grab = () => { grabbed.current = true; };
+    const grab = () => { grabbed.current = true; tryShot(null); };
     controls.addEventListener("start", grab);
     return () => controls.removeEventListener("start", grab);
   }, [controls]);
-  useFrame(({ camera, size }, dt) => {
+  useFrame(({ camera, size, clock }, dt) => {
     const p = latest.current, n = p.performers.length, showing = still ? null : revealing(n);
     const playing = player.playing && player.performing;
     const order = [...p.performers].sort((a, b) => a.x - b.x);
-    const id = showing !== null ? order[turnAt(showing, n)]?.id : playing ? focusAt(playing, player.position, unvoiced(playing)) : null;
+    const trying = !playing && showing === null ? useShot.getState().clipId : null;
+    const line = showing !== null ? null : playing ? focusClipAt(playing, player.position, unvoiced(playing)) : trying ? p.clips.find((c) => c.id === trying) ?? null : null;
+    const id = showing !== null ? order[turnAt(showing, n)]?.id : line?.performerId ?? null;
+    if (id && id !== spoke.current) { before.current = spoke.current; spoke.current = id; }
     // Where they stand comes from the open project, so dragging someone who is speaking works too.
     const a = id ? p.performers.find((k) => k.id === id) : undefined;
     const mark = a && markOf(p, a), ease = (speed: number) => (still ? 1 : 1 - Math.exp(-Math.min(dt, 0.1) * speed));
@@ -160,17 +166,43 @@ function Follow({ project, on, still, dragging }: { project: Project; on: boolea
     const following = Boolean(mark) && showing === null && on && !still;
     if (following || showing !== null) home.current ??= (eye.current.copy(camera.position), gaze.current.copy(controls.target), { eye: camera.position.clone(), gaze: controls.target.clone() });
     if (!home.current) return;
-    if (following && mark && a) {
+    if (following && mark && a && line) {
       const narrow = Math.min(1.7, Math.max(1, 1.45 / (size.width / size.height))), big = a.body === "train" && p.environment === "station" && !useCurtain.getState().open;
-      if (shot.current.who !== a.id) {
-        const back = big ? 4.6 : 3.55;
-        shot.current = { who: a.id, near: back * Math.max(0.85, a.size), angle: big ? 0.55 : sideFor(mark, [{ x: sx(p.listener.x), z: sz(p.listener.z) }, ...p.performers.filter((o) => o.id !== a.id).flatMap((o) => blocks(p, o))], shot.current.angle, back * narrow) };
+      const kind = line.shot, key = kind === "auto" ? a.id : `${line.id}:${kind}`, fresh = shot.current.key !== key;
+      if (fresh) {
+        const back = (big ? 4.6 : 3.55) * { auto: 1, close: big ? 0.72 : 0.62, wide: 1, low: 0.86, high: 1.05, two: 1, circle: 0.95 }[kind];
+        // Two together: whoever was heard before, or else whoever stands nearest.
+        const mate = kind !== "two" ? undefined : p.performers.find((o) => o.id === before.current && o.id !== a.id) ?? p.performers.filter((o) => o.id !== a.id).sort((l, r) => Math.abs(l.x - a.x) - Math.abs(r.x - a.x))[0];
+        began.current = clock.elapsedTime;
+        shot.current = { key, other: mate ? markOf(p, mate) : null, near: back * Math.max(0.85, a.size), angle: big ? 0.55 : sideFor(mark, [{ x: sx(p.listener.x), z: sz(p.listener.z) }, ...p.performers.filter((o) => o.id !== a.id).flatMap((o) => blocks(p, o))], shot.current.angle, back * narrow) };
       }
-      const { angle, near } = shot.current, things = !useCurtain.getState().open, lift = floorAt(p, mark) + (things ? a.up - (a.up ? 0.45 : 0) + (a.size - 1) * 0.55 : 0);
+      const { angle, near, other } = shot.current, things = !useCurtain.getState().open, lift = floorAt(p, mark) + (things ? a.up - (a.up ? 0.45 : 0) + (a.size - 1) * 0.55 : 0);
       at.current.set(mark.x, lift + (useCurtain.getState().open ? 0.78 : 0.72) + (narrow - 1) * 1.1, mark.z);
-      to.current.set(mark.x + Math.sin(angle) * near * narrow, lift + 1.42, mark.z + Math.cos(angle) * near * narrow);
+      // A shot is never quite still: it leans in while the line is spoken, and breathes as if somebody held the camera.
+      const gone = clamp(playing ? (player.position - line.start) / line.duration : (clock.elapsedTime - began.current) / 5, 0, 1), breath = clock.elapsedTime;
+      const turn = kind === "circle" ? (angle < 0 ? -1 : 1) * (0.85 - 1.7 * gone) : angle, far = near * narrow * (kind === "circle" ? 1 : 1.03 - 0.1 * gone);
+      if (kind === "wide") {
+        at.current.copy(home.current.gaze);
+        to.current.copy(home.current.eye).lerp(at.current, 0.05 + 0.09 * gone);
+      } else {
+        const rise = { auto: 1.42, close: 1.08, wide: 0, low: 0.34, high: 3.5, two: 1.5, circle: 1.35 }[kind];
+        let cx = mark.x, cz = mark.z, back = far;
+        if (other) {
+          // Far enough back that both of them fit in the picture.
+          cx = (mark.x + other.x) / 2;
+          cz = (mark.z + other.z) / 2;
+          back = Math.min(9, far * 0.7 + Math.hypot(mark.x - other.x, mark.z - other.z) * 1.15 * narrow);
+          at.current.set(cx, at.current.y, cz);
+        }
+        if (kind === "low") at.current.y += 0.32;
+        const lean = other ? clamp(turn, -0.3, 0.3) : turn;
+        to.current.set(cx + Math.sin(lean) * back, lift + rise, cz + Math.cos(lean) * back);
+      }
+      to.current.x += Math.sin(breath * 0.7) * 0.022;
+      to.current.y += Math.sin(breath * 0.93 + 1) * 0.016;
+      if (fresh && p.picture.cuts) { eye.current.copy(to.current); gaze.current.copy(at.current); }
     } else {
-      shot.current.who = null;
+      shot.current.key = null;
       at.current.copy(home.current.gaze);
       to.current.copy(home.current.eye);
       // The reveal starts close on the stage and backs away as it fills with people.
@@ -208,7 +240,8 @@ const spot = new Vector3();
 function Names({ project, selected, tags }: { project: Project; selected: string | null; tags: React.RefObject<HTMLDivElement | null> }) {
   const speaker = useSpeaker(), line = useNow(lineNow);
   // A full stage has no room for ten labels; the cast list names everyone.
-  const shown = project.performers.filter((a) => project.performers.length <= 5 || selected === a.id || speaker === a.id);
+  const clean = useShot((s) => s.clean);
+  const shown = project.performers.filter((a) => (clean ? speaker === a.id : project.performers.length <= 5 || selected === a.id || speaker === a.id));
   return (
     <>
     <div ref={tags} className="pointer-events-none absolute inset-0 overflow-hidden">
@@ -219,7 +252,7 @@ function Names({ project, selected, tags }: { project: Project; selected: string
         >{a.name}</span>
       ))}
     </div>
-    {line && <p className="pointer-events-none absolute inset-x-3 bottom-16 z-10 text-center">{unvoiced(project) && <span className="mb-1 block text-xs text-[#FFF1D6]/75 [text-shadow:0_1px_3px_#000]">Read-through. No voices yet.</span>}<span lang="hi" className="inline-block max-w-xl rounded bg-[#15172B]/85 px-3 py-1.5 text-base text-[#FFF1D6]">{line}</span></p>}
+    {line && <p className="stage-caption pointer-events-none absolute inset-x-3 bottom-16 z-10 text-center">{unvoiced(project) && <span className="mb-1 block text-xs text-[#FFF1D6]/75 [text-shadow:0_1px_3px_#000]">Read-through. No voices yet.</span>}<span lang="hi" className="inline-block max-w-xl rounded bg-[#15172B]/85 px-3 py-1.5 text-base text-[#FFF1D6]">{line}</span></p>}
     </>
   );
 }
@@ -254,13 +287,19 @@ function Cast({ project, selected, reducedMotion, follow, onSelect, onMove, tags
 
   useFrame(({ camera, size }) => {
     player.sampleLevels(vocalEngine.levels);
+    const placed: { x: number; y: number; w: number }[] = [];
     for (const tag of tags.current?.children ?? []) {
       const a = latest.current.performers.find((k) => k.id === (tag as HTMLElement).dataset.who);
       if (!a) continue;
       const as = a.body ? null : lookOf(a), k = out(a.id), at = markOf(latest.current, a);
       const thing = a.body === "train" && latest.current.environment === "station" ? 2 : (a.up ? 1.25 : 1.62) * Math.max(0.75, a.size) + a.up;
       spot.set(at.x, floorAt(latest.current, at) + thing + ((as && headgearScale(as) > 1 ? 1.95 : 1.42) - thing) * k, at.z + (a.up ? BESIDE * k : 0)).project(camera);
-      (tag as HTMLElement).style.transform = `translate(-50%, -50%) translate(${((spot.x + 1) * size.width) / 2}px, ${((1 - spot.y) * size.height) / 2}px)`;
+      // Two people standing close together would write their names on top of each other, so the later one moves up.
+      const tx = ((spot.x + 1) * size.width) / 2, w = (tag as HTMLElement).offsetWidth;
+      let ty = ((1 - spot.y) * size.height) / 2;
+      for (let i = 0; i < placed.length; i += 1) if (Math.abs(placed[i].x - tx) < (placed[i].w + w) / 2 + 4 && Math.abs(placed[i].y - ty) < 21) { ty = placed[i].y - 22; i = -1; }
+      placed.push({ x: tx, y: ty, w });
+      (tag as HTMLElement).style.transform = `translate(-50%, -50%) translate(${tx}px, ${ty}px)`;
     }
   });
 
@@ -329,8 +368,11 @@ function Rising({ out, children }: { out: () => number; children: React.ReactNod
 
 /** You: a pair of headphones on a stand. Drag it to hear the scene from somewhere else. */
 function Listener({ x, z, onDragStart }: { x: number; z: number; onDragStart: () => void }) {
+  const g = useRef<Group>(null);
+  // They step aside when the camera comes right up to them, instead of standing in front of whoever is speaking.
+  useFrame(({ camera }) => { if (g.current) g.current.visible = !useShot.getState().clean && camera.position.distanceTo(g.current.position) > 3.4; });
   return (
-    <group position={[sx(x), 0.1, sz(Math.min(z, Z.max)) + 0.75]} onPointerDown={(e) => { e.stopPropagation(); onDragStart(); }}>
+    <group ref={g} position={[sx(x), 0.1, sz(Math.min(z, Z.max)) + 0.75]} onPointerDown={(e) => { e.stopPropagation(); onDragStart(); }}>
       {/* A pair of headphones on a brass stand: this is where the audience hears from. */}
       <Rod at={[0, -0.08, 0]} r={0.13} r2={0.11} l={0.035}><Brass /></Rod>
       <Rod at={[0, 0.24, 0]} r={0.012} l={0.62}><Brass /></Rod>
@@ -427,6 +469,8 @@ export default function StudioStage(props: StudioStageProps) {
 function Staged({ tags, seed, ...props }: StudioStageProps & { tags: React.RefObject<HTMLDivElement | null>; seed: ActorState[] }) {
   const { reducedMotion } = props;
   const at = useSetIndex(props.project);
+  const { picture } = props.project;
+  useEffect(() => { setFilm(picture); return () => setFilm(null); }, [picture]);
   const project = useMemo(() => ({ ...props.project, ...setAt(props.project, at) }), [props.project, at]);
   const cast = <Cast {...props} tags={tags} />;
   // The station set reacts to its train and rain, so it needs to know how those two are doing.
@@ -439,7 +483,7 @@ function Staged({ tags, seed, ...props }: StudioStageProps & { tags: React.RefOb
   const away = useMemo(() => new Set(open ? [] : project.performers.map((p) => p.body)), [open, project.performers]);
   return (
     <div className="relative h-full w-full">
-    <Canvas shadows="soft" camera={{ position: [0, 4.4, 11.4], fov: 36 }} dpr={[1, 1.25]} gl={{ antialias: true, toneMapping: 4, toneMappingExposure: 1.12 }} onCreated={({ gl }) => setStageCanvas(gl.domElement)} onPointerMissed={() => props.onSelect(null)}>
+    <Canvas shadows="soft" camera={{ position: [0, 4.4, 11.4], fov: 36 }} dpr={[1, 1.5]} gl={{ antialias: true, toneMapping: 4, toneMappingExposure: 1.12 }} onCreated={({ gl }) => setStageCanvas(gl.domElement)} onPointerMissed={() => props.onSelect(null)}>
       {project.environment === "station" ? (
         <StationScene
           actors={actors} lighting={project.lighting} revealed revealSeconds={revealed} cast={cast} selectedActor={null} activeCaptionActor={null}

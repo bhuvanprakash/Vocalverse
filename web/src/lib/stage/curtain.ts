@@ -21,3 +21,8 @@ export function revealed(turn: number, n: number, still = false): number {
 }
 /** Whose turn it is to appear. */
 export const turnAt = (t: number, n: number) => Math.min(n - 1, Math.floor(t / gap(n)));
+
+/** The line whose camera shot is being tried out while nothing plays. */
+export const useShot = create<{ clipId: string | null; /** An audience is looking: no headphones on the stage, no names but the speaker's. */ clean: boolean }>(() => ({ clipId: null, clean: false }));
+export const setClean = (clean: boolean) => useShot.setState({ clean });
+export const tryShot = (clipId: string | null) => useShot.setState({ clipId });
