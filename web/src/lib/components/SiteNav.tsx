@@ -32,7 +32,7 @@ export function SiteNav({ current }: { current: SurfaceId }) {
 /** Frame for every page that is not a full-screen stage. */
 export function Page({ current, title, intro, children }: { current: SurfaceId; title: string; intro?: string; children: React.ReactNode }) {
   return (
-    <div className="mx-auto min-h-dvh max-w-5xl px-4 pb-20 sm:px-8">
+    <div className="mx-auto min-h-dvh max-w-6xl px-4 pb-20 sm:px-8">
       <header className="flex items-center justify-between gap-3 py-4">
         <Link href="/" className="font-display text-xl font-extrabold text-[#FFCA58]">VOCALVERSE</Link>
         <SiteNav current={current} />

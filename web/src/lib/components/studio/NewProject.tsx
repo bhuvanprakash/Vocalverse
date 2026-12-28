@@ -27,7 +27,7 @@ export function NewProject({ first }: { first?: string }) {
   const router = useRouter();
   const live = useStudio((s) => s.live);
   const [brief, setBrief] = useState("");
-  const [plan, setPlan] = useState<ScenePlan | null>(null);
+  const [plan, setPlan] = useState<ScenePlan | null>(TEMPLATES.find((t) => t.id === first)?.plan ?? null);
   const [by, setBy] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -114,7 +114,7 @@ export function NewProject({ first }: { first?: string }) {
       <ul className="grid gap-x-8 sm:grid-cols-2 lg:grid-cols-3">
         {ways.map((w) => (
           <li key={w.id} className="border-t border-[#FFF1D6]/12">
-            <button type="button" aria-expanded={w.id === "describe" || w.id === "example" ? way === w.id : undefined} onClick={() => (w.id === "empty" ? void start(blankProject()) : setWay(way === w.id ? null : w.id))} className="group w-full py-4 text-left focus-visible:outline-2 focus-visible:outline-[#FFCA58]">
+            <button type="button" aria-expanded={w.id === "describe" ? way === w.id : undefined} onClick={() => (w.id === "empty" ? void start(blankProject()) : setWay(way === w.id && w.id !== "example" ? null : w.id))} className="group w-full py-4 text-left focus-visible:outline-2 focus-visible:outline-[#FFCA58]">
               <span className={`block font-display text-2xl font-bold leading-tight group-hover:text-[#FFCA58] ${way === w.id ? "text-[#FFCA58]" : ""}`}>{w.name}</span>
               <span className="text-sm text-[#FFF1D6]/70">{w.note}</span>
             </button>
@@ -136,8 +136,8 @@ export function NewProject({ first }: { first?: string }) {
           {!live && <p className="text-sm text-[#FFCA58]">Writing new scenes needs live Sarvam access on the server. Scripts and examples work without it.</p>}
         </form>
       )}
-      {way === "example" && (
-        <ul className="grid gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
+      {(way === "example" || way === null) && (
+        <ul aria-label="Templates" className="grid gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
           <li className="flex flex-col items-start gap-2">
             <SetPicture of="station" />
             <span><b className="font-display text-xl">The Last Train to Platform Zero</b><br /><span className="text-sm text-[#FFF1D6]/70">A page of script, taken the whole way from paper to performance. Five characters and a jealous rain.</span></span>

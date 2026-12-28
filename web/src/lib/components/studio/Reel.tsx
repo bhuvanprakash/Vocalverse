@@ -11,7 +11,7 @@ import { download, fileName, toSrt } from "@/lib/project/files";
 import { extensionOf, pickFormat, reelRange, reelScene, subtitleAt } from "@/lib/project/reel";
 import { projectEnd, type Project } from "@/lib/project/schema";
 import { studio } from "@/lib/project/store";
-import { revealSeconds, setCurtain, useCurtain } from "@/lib/stage/curtain";
+import { revealSeconds, setClean, setCurtain, useCurtain } from "@/lib/stage/curtain";
 import { stageCanvas } from "@/lib/stage/tap";
 
 const SHAPES = { landscape: [1280, 720], portrait: [720, 1280] } as const;
@@ -146,6 +146,7 @@ async function record(source: Project, range: { from: number; to: number }, look
   try {
     player.pause();
     player.forget();
+    setClean(true);
     player.seek(range.from);
     if (look.reveal) setCurtain(false, true);
     drawFrame(g, stage, p, look, 0, range.from, shown, fonts);
@@ -176,6 +177,7 @@ async function record(source: Project, range: { from: number; to: number }, look
     });
   } finally {
     undraw();
+    setClean(false);
     document.removeEventListener("visibilitychange", hidden);
     player.pause();
     player.seek(resume);

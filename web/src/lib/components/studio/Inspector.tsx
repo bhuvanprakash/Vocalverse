@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Lock as LockIcon, Play, Trash2 } from "lucide-react";
 import { Button, clock, Field, inputClass, LANGUAGE_OPTIONS, Select, Slider } from "@/lib/components/ui";
 import { deleteClip, duplicateClip, patchClip, patchPerformer, removePerformer } from "@/lib/project/edit";
-import { EFFECTS, EMOTIONS, LIGHTINGS, X, Z, LOCKS, type Clip, type Performer, type Project } from "@/lib/project/schema";
+import { EFFECTS, EMOTIONS, LIGHTINGS, SHOTS, X, Z, LOCKS, type Clip, type Performer, type Project } from "@/lib/project/schema";
 import { LOCK_LABEL } from "@/lib/project/locks";
 import { takesOf } from "@/lib/project/takes";
 import { CastingDialog } from "./CastingDialog";
@@ -15,6 +15,11 @@ import type { Experiment } from "@/lib/lab/experiments";
 import { db } from "@/lib/project/db";
 import { RetakeDialog } from "./RetakeDialog";
 import { RevealVoice } from "@/lib/components/RevealVoice";
+import { SHOT_ICON, setShot } from "./ClipMenu";
+import { PicturePanel } from "./Picture";
+import { timelineActions } from "./Timeline";
+import { SHOT_NAME } from "@/lib/project/shots";
+import { tryShot } from "@/lib/stage/curtain";
 import { matchStory, SetDesigner, SetPicker } from "./SetPicker";
 import { setName, type SetChoice } from "@/lib/project/world";
 import { voicesForModel } from "@/lib/project/cast";
@@ -29,7 +34,8 @@ const times = (v: number) => `${v.toFixed(2)}×`;
 const EFFECT_LABEL: Record<(typeof EFFECTS)[number], string> = { none: "None (raw voice)", radio: "Station loudspeaker", hall: "Empty hall", dark: "Behind a wall", robot: "Robot" };
 
 export function Inspector({ project }: { project: Project }) {
-  const { performerId, clipId } = useStudio();
+  const { performerId, clipId, also } = useStudio();
+  if (clipId && also.length) return <GroupPanel project={project} />;
   const clip = project.clips.find((c) => c.id === clipId);
   const performer = project.performers.find((p) => p.id === (clip?.performerId ?? performerId));
   if (clip && performer) return <ClipPanel key={clip.id} clip={clip} performer={performer} project={project} />;
@@ -68,6 +74,7 @@ function ScenePanel({ project }: { project: Project }) {
         </div>
       )}
       <Field label="Lighting"><Select value={project.lighting} options={LIGHTINGS.map((l) => ({ value: l, label: l.replace("-", " ") }))} onChange={(lighting) => studio.edit((p) => ({ ...p, lighting }))} /></Field>
+      <PicturePanel project={project} />
       <Slider label="Master volume" value={project.master} min={0} max={1} step={0.01} show={pct} onChange={studio.setMaster} />
       {(advanced || project.events.length > 0) && <Events project={project} />}
       <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); void studio.snapshot(label.trim() || "Snapshot"); setLabel(""); }}>
@@ -84,6 +91,37 @@ function ScenePanel({ project }: { project: Project }) {
           </ol>
         </div>
       )}
+    </div>
+  );
+}
+
+/** How a line is filmed. Choosing one shows it on the stage straight away. */
+function ShotPicker({ ids, value }: { ids: string[]; value: Clip["shot"] | null }) {
+  return (
+    <fieldset>
+      <legend className="mb-1.5 text-xs text-[#FFF1D6]/75">Camera</legend>
+      <div className="grid grid-cols-4 gap-1">
+        {SHOTS.map((s) => { const Icon = SHOT_ICON[s]; return (
+          <button key={s} type="button" aria-pressed={value === s} onClick={() => setShot(ids, s)} className={`flex min-h-14 flex-col items-center justify-center gap-1 rounded-md px-0.5 text-center text-[11px] leading-tight focus-visible:outline-2 focus-visible:outline-[#FFF1D6] ${value === s ? "bg-[#9B78FF] font-bold text-[#15172B]" : "bg-[#2A2F57] text-[#FFF1D6]/85 hover:bg-[#363c6e]"}`}><Icon className="h-4 w-4" aria-hidden />{SHOT_NAME[s]}</button>
+        ); })}
+      </div>
+    </fieldset>
+  );
+}
+
+/** Several clips picked together. */
+function GroupPanel({ project }: { project: Project }) {
+  const ids = studio.picked(), own = project.clips.filter((c) => ids.includes(c.id)), lines = own.filter((c) => !c.loop);
+  useEffect(() => () => tryShot(null), []);
+  if (!own.length) return null;
+  const from = Math.min(...own.map((c) => c.start)), to = Math.max(...own.map((c) => c.start + c.duration)), same = lines.every((c) => c.shot === lines[0].shot);
+  return (
+    <div className="space-y-4 p-4">
+      <Heading sub={`${clock(from)} to ${clock(to)}`}>{own.length} clips</Heading>
+      <p className="text-xs text-[#FFF1D6]/75">Drag one on the timeline and they all move. Shift-click takes one out.</p>
+      {lines.length > 0 && <ShotPicker ids={lines.map((c) => c.id)} value={same ? lines[0].shot : null} />}
+      <Slider label="Gain of all of them" value={own[0].gain} min={0} max={2} step={0.02} show={pct} onChange={(gain) => studio.edit((p) => ({ ...p, clips: p.clips.map((c) => (ids.includes(c.id) ? { ...c, gain } : c)) }), "group:gain")} />
+      <div className="flex gap-2"><Button onClick={timelineActions.duplicate}>Duplicate</Button><Button tone="danger" onClick={timelineActions.remove}>Delete</Button></div>
     </div>
   );
 }
@@ -179,6 +217,7 @@ function ClipPanel({ clip: c, performer: a, project }: { clip: Clip; performer: 
   const [peering, setPeering] = useState<"inspect" | "report" | null>(null);
   const [run, setRun] = useState<Experiment | null>(null);
   // A take or a rewrite can change the words from outside this box.
+  useEffect(() => () => tryShot(null), []);
   const [seen, setSeen] = useState(c.text);
   if (seen !== c.text) { setSeen(c.text); setText(c.text); }
   const task = tasks[c.id];
@@ -237,6 +276,7 @@ function ClipPanel({ clip: c, performer: a, project }: { clip: Clip; performer: 
         />
       )}
       {peering === "report" && seenRun && <FeedbackDialog run={seenRun} list={[seenRun]} onClose={() => setPeering(null)} />}
+      {!c.loop && <ShotPicker ids={[c.id]} value={c.shot} />}
       <Slider label="Clip gain" value={c.gain} min={0} max={2} step={0.02} show={pct} onChange={(gain) => set({ gain }, "gain")} />
       {advanced && <><Slider label="Fade in" value={Math.min(c.fadeIn, 5)} min={0} max={5} step={0.05} show={(v) => `${v.toFixed(2)} s`} onChange={(fadeIn) => set({ fadeIn }, "fadeIn")} />
       <Slider label="Fade out" value={Math.min(c.fadeOut, 5)} min={0} max={5} step={0.05} show={(v) => `${v.toFixed(2)} s`} onChange={(fadeOut) => set({ fadeOut }, "fadeOut")} />
