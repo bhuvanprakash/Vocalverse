@@ -1,7 +1,8 @@
 import { ACTOR_IDS, type ActorId, type Genre } from "../types.ts";
 import type { Action, Direction } from "./actions.ts";
+import { ROOMS } from "../audio/finish.ts";
 import { FILMS } from "./film.ts";
-import type { Emotion, FilmLook, Performer, Project, Shot } from "./schema.ts";
+import type { Emotion, FilmLook, Performer, Project, Room, Shot } from "./schema.ts";
 import { SHOT_NAME } from "./shots.ts";
 import type { Ref } from "./timeline.ts";
 import { guessSet, setName, setOf } from "./world.ts";
@@ -85,10 +86,17 @@ const FILM_WORDS: [FilmLook, RegExp][] = [
   ["noir", /\bmonochrome\b/], ["golden", /\bgolden (?:hour|look|light)\b/], ["monsoon", /\bmonsoon look\b/], ["moonlight", /\bmoonlight look\b/], ["colour", /\b(?:technicolou?r|bollywood (?:look|colou?rs?))\b/],
   ["old", /\b(?:sepia|(?:old|vintage|retro) (?:film|movie|cinema)(?: look)?)\b/], ["dream", /\b(?:dreamy|dream) look\b/], ["natural", /\b(?:natural|normal) (?:look|colou?rs?)\b/],
 ];
+const ROOM_WORDS: [Room, RegExp][] = [
+  ["cave", /^(?:cave|tunnel)$/], ["temple", /^(?:stone |old )?temple$/], ["theatre", /^(?:theatre|theater|auditorium)$/], ["station", /^(?:(?:railway |train )?station(?: hall)?|big hall|hall)$/], ["room", /^(?:small )?room$/],
+];
 /** What the camera does. Never touches the sound, so it needs no model and no money. */
 function parseCamera(text: string, p: Project): Action[] | null {
   if (/["“”]/.test(text) || /\b(replace|rewrite|say|says|saying)\b/.test(text)) return null;
   if (/\b(?:direct|plan|choose|do|set up) (?:all )?(?:the |my )?(?:camera|shots|camera shots|cameras)\b/.test(text)) return [{ type: "plan_camera" }];
+  // "Make it sound like a cave", "sound like we are in a temple". Not "make Raghu sound like a cave troll".
+  const heard = text.match(/^(?:make (?:it|everything|everyone|the (?:whole )?scene) )?(?:sound|echo) (?:like |as if )?(?:(?:we are|we're|it is|it's|they are) )?(?:in |inside )?(?:an? |the )?(.+?)[.!]?$/)?.[1];
+  const room = heard && ROOM_WORDS.find(([, r]) => r.test(heard))?.[0];
+  if (room) return [{ type: "set_sound", room }];
   const look = FILM_WORDS.find(([, r]) => r.test(text))?.[0];
   if (look) return [{ type: "set_picture", look }];
   const shot = SHOT_WORDS.find(([, r]) => r.test(text));
@@ -218,6 +226,7 @@ function describe(actions: readonly Action[], p: Project): string {
     else if (a.type === "set_shot") lines.set(`Camera: ${SHOT_NAME[a.shot].toLowerCase()}`, a.clip.who ? [p.performers.find((c) => c.id === a.clip.who)?.name ?? ""] : []);
     else if (a.type === "plan_camera") lines.set("Every line has a camera shot", []);
     else if (a.type === "set_picture") lines.set(`Film look: ${FILMS[a.look].name.toLowerCase()}`, []);
+    else if (a.type === "set_sound") lines.set(`Heard in: ${ROOMS[a.room].name.toLowerCase()}`, []);
     else if (what && "target" in a) lines.set(what, [...(lines.get(what) ?? []), now?.name ?? "Everyone"]);
     else lines.set("Timeline changed", []);
   }
@@ -277,7 +286,7 @@ export function readCommand(command: string, p: Project): Reading {
   // New words may contain anything, so a line being replaced is never cut up.
   if (clauses.length < 2 || (/\b(replace|rewrite|change)\b/.test(text) && /["“'‘]|\b(with|saying|to say)\b/.test(text))) {
     const timed = parseTimeline(text, command.trim(), p);
-    if (timed) return done(timed, ["set_shot", "plan_camera", "set_picture"].includes(timed[0].type) ? undefined : "1 timeline change");
+    if (timed) return done(timed, ["set_shot", "plan_camera", "set_picture", "set_sound"].includes(timed[0].type) ? undefined : "1 timeline change");
   }
 
   if (/\b(restore|reset|start over|original scene)\b/.test(text)) {

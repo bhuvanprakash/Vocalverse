@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { loudness } from "@/lib/audio/loudness";
 import { player } from "@/lib/audio/player";
 import { vocalEngine } from "@/lib/audio/engine";
 import { applyActions, DirectionSchema, type Direction } from "./actions";
@@ -8,6 +9,7 @@ import { db, loadProject, snapshotsOf, takeSnapshot } from "./db";
 import { attachVoice, patchPerformer, settleDialogue } from "./edit";
 import { explain, respectLocks, type Conflict } from "./locks";
 import { readCommand } from "./parser";
+import { polish } from "./polish";
 import { projectEnd, tidy, type Clip, type Emotion, type Project } from "./schema";
 import { acceptTake, addTake, type Timing } from "./takes";
 import { describeChange, isDestructive, Unclear } from "./timeline";
@@ -521,6 +523,24 @@ export const studio = {
   },
   /** Every picked clip that still exists. */
   picked: (): string[] => { const { project, clipId, also } = get(); return [clipId, ...also].filter((id): id is string => Boolean(id && project?.clips.some((c) => c.id === id))); },
+  /** The finishing work in one step. Measures the recordings here, so it asks no model and costs nothing. */
+  async polish(): Promise<void> {
+    const p = get().project;
+    if (!p) return;
+    await loadAssets(p.clips.flatMap((c) => c.assetId ?? []));
+    const cur = get().project;
+    if (cur?.id !== p.id) return;
+    const levels = new Map(cur.clips.flatMap((c): [string, number][] => {
+      const b = c.assetId && !c.loop ? assetBuffers.get(c.assetId) : undefined;
+      if (!b) return [];
+      const rate = c.rate * (cur.performers.find((a) => a.id === c.performerId)?.rate ?? 1), from = Math.floor(c.offset * b.sampleRate), to = Math.ceil((c.offset + c.duration * rate) * b.sampleRate);
+      return [[c.id, loudness({ sampleRate: b.sampleRate, channels: [b.getChannelData(0).subarray(from, to)] })]];
+    }));
+    const { did } = polish(cur, levels);
+    if (!did.length) return studio.notify("Already polished. There is nothing left to finish.");
+    lastEdit.key = "";
+    if (studio.edit((q) => polish(q, levels).project)) studio.notify(`Polished: ${did.join(", ")}. Undo takes it all back.`);
+  },
   notify: (text: string, bad = false) => set({ notice: { text, bad } }),
   setMaster(v: number): void {
     studio.edit((p) => ({ ...p, master: v }), "master");

@@ -11,7 +11,7 @@ const CLIP_FIELDS: Record<Lock, readonly (keyof Clip)[]> = {
   voice: [], language: [], personality: ["emotion"], dialogue: ["text", "original"], position: ["start", "moveToX", "performerId"], processing: ["gain", "rate", "fadeIn", "fadeOut"],
 };
 /** Bookkeeping the app changes on its own while a clip stays the same performance. */
-const FREE = new Set<keyof Clip>(["locked", "stale"]);
+const FREE = new Set<keyof Clip>(["locked", "stale", "shot"]);
 
 export interface Conflict { performerId: string; name: string; what: string }
 

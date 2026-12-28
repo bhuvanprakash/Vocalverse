@@ -87,6 +87,19 @@ export function insertSilence(p: Project, at: number, seconds: number): Project 
   return stretchBeds(next, end, seconds);
 }
 
+/** Deletes clips and pulls whatever follows back over the hole. Somebody still speaking inside it is never run over. */
+export function rippleDelete(p: Project, ids: readonly string[]): Project {
+  const gone = p.clips.filter((c) => ids.includes(c.id) && !c.loop), end = projectEnd(p);
+  const left = { ...p, clips: p.clips.filter((c) => !ids.includes(c.id)) };
+  if (!gone.length) return left;
+  const to = Math.max(...gone.map((c) => c.start + c.duration));
+  const from = Math.max(Math.min(...gone.map((c) => c.start)), ...left.clips.filter((c) => !c.loop && c.start < to - 0.01).map((c) => c.start + c.duration));
+  const by = to - from;
+  if (by <= 0) return left;
+  const back = <T extends number>(t: T) => (t >= to - 0.01 ? t - by : t);
+  return stretchBeds({ ...left, clips: left.clips.map((c) => (c.loop ? c : { ...c, start: back(c.start) })), markers: left.markers.map((m) => ({ ...m, at: back(m.at) })) }, end, -by);
+}
+
 /** Quiet between the end of everything spoken or played so far and the next entrance. Background does not count. */
 export function pauses(p: Project): { from: number; to: number }[] {
   const out: { from: number; to: number }[] = [];

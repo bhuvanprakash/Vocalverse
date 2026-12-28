@@ -16,6 +16,11 @@ export const EMOTIONS = [
 export const SHOTS = ["auto", "close", "wide", "low", "high", "two", "circle"] as const;
 export type Shot = (typeof SHOTS)[number];
 export const FILM_LOOKS = ["natural", "golden", "monsoon", "moonlight", "colour", "noir", "old", "dream"] as const;
+/** The place the whole scene is heard in, and the last touch on its mix. */
+export const ROOM_IDS = ["none", "room", "station", "theatre", "temple", "cave"] as const;
+export type Room = (typeof ROOM_IDS)[number];
+export const FINISH_IDS = ["natural", "warm", "clear", "close"] as const;
+export type SoundFinish = (typeof FINISH_IDS)[number];
 export type FilmLook = (typeof FILM_LOOKS)[number];
 export type Effect = (typeof EFFECTS)[number];
 export type Emotion = (typeof EMOTIONS)[number];
@@ -187,6 +192,8 @@ export const SceneSchema = z.object({
   lighting: z.enum(LIGHTINGS),
   /** How the scene is filmed: its colours, wide cinema bars, and whether the camera cuts or glides between people. */
   picture: z.object({ look: z.enum(FILM_LOOKS), strength: z.number().min(0).max(1), bars: z.boolean(), cuts: z.boolean() }).default({ look: "natural", strength: 1, bars: false, cuts: false }),
+  /** `duck` is how far backgrounds step back while somebody speaks. */
+  sound: z.object({ room: z.enum(ROOM_IDS), amount: z.number().min(0).max(1), duck: z.number().min(0).max(1), finish: z.enum(FINISH_IDS) }).default({ room: "none", amount: 0.35, duck: 0.62, finish: "natural" }),
   language: z.string().max(8),
   listener: z.object({ x: z.number().min(X.min).max(X.max), z: z.number().min(Z.min).max(6) }),
   performers: z.array(PerformerSchema).max(LIMIT.performers),
@@ -271,7 +278,7 @@ export function blankProject(name = "Untitled world"): Project {
   const now = new Date().toISOString();
   return {
     version: PROJECT_VERSION, id: newId("project"), name, brief: "", environment: "theatre", world: null, setChanges: [], genre: "default",
-    lighting: "warm-platform", picture: { look: "natural", strength: 1, bars: false, cuts: false }, language: "hi-IN", listener: { x: 0, z: 2 }, performers: [], clips: [], assets: {}, markers: [],
+    lighting: "warm-platform", picture: { look: "natural", strength: 1, bars: false, cuts: false }, sound: { room: "none", amount: 0.35, duck: 0.62, finish: "natural" }, language: "hi-IN", listener: { x: 0, z: 2 }, performers: [], clips: [], assets: {}, markers: [],
     loop: null, master: 0.85, automation: [], events: [], takes: [], variations: [], variationId: null, source: null, revision: 0, log: [], createdAt: now, updatedAt: now,
   };
 }

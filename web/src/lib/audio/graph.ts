@@ -1,3 +1,4 @@
+import { addFinish, addRoom } from "./finish.ts";
 import { resolveMix } from "./mix.ts";
 import { laneOf, sampleTimes, travel, valueAt } from "../project/automation.ts";
 import { xAt as standing } from "../project/events.ts";
@@ -5,7 +6,6 @@ import { projectEnd, type Clip, type Effect, type Param, type Performer, type Po
 
 export type Buffers = { get(assetId: string): AudioBuffer | undefined };
 
-const DUCK = 0.38;
 const RAMP = 0.12;
 const EDGE = 0.006;
 
@@ -149,6 +149,9 @@ export function connectEffect(ctx: BaseAudioContext, effect: Effect, input: Audi
   return () => stops.forEach((s) => s());
 }
 
+/** The meter of the whole mix, next to those of the performers. */
+export const MASTER = "$master";
+
 export interface Graph {
   analysers: Map<string, AnalyserNode>;
   missing: string[];
@@ -171,9 +174,21 @@ export function buildGraph(
   const master = ctx.createGain();
   master.gain.value = p.master;
   master.connect(o.destination);
+  // Everybody meets here, in one room, before the last touch and the master volume.
+  const bus = ctx.createGain(), dry = ctx.createGain();
+  addFinish(ctx, p.sound.finish, bus, master);
+  dry.connect(bus);
+  addRoom(ctx, p.sound.room, p.sound.amount, dry, bus);
+  const DUCK = 1 - p.sound.duck;
   const tracks = new Map<string, GainNode>();
   const inputs = new Map<string, GainNode>();
   const analysers = new Map<string, AnalyserNode>();
+  if (o.analyse) {
+    const all = ctx.createAnalyser();
+    all.fftSize = 256;
+    master.connect(all);
+    analysers.set(MASTER, all);
+  }
   const still: { performerId: string; spread: number; panner: PannerNode; acrossOnly?: boolean; depthOnly?: boolean }[] = [];
   const sources: AudioBufferSourceNode[] = [];
   const stops: (() => void)[] = [];
@@ -209,7 +224,7 @@ export function buildGraph(
     if (send) {
       if (!hall) {
         hall = ctx.createGain();
-        echoes(ctx, hall, master, 0.6);
+        echoes(ctx, hall, bus, 0.6);
       }
       const amount = ctx.createGain();
       follow(amount.gain, send, o.from, to, o.at);
@@ -221,7 +236,7 @@ export function buildGraph(
       track.connect(analyser);
       analysers.set(perf.id, analyser);
     }
-    track.connect(master);
+    track.connect(dry);
     inputs.set(perf.id, input);
     tracks.set(perf.id, track);
   }

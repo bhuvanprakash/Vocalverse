@@ -1,5 +1,7 @@
+import { loudness, master } from "./loudness.ts";
 import { projectEnd, type Project } from "../project/schema.ts";
 import { playable } from "../project/events.ts";
+import { tailOf } from "./finish.ts";
 import { buildGraph, type Buffers } from "./graph.ts";
 
 const RATE = 44_100;
@@ -16,6 +18,8 @@ export interface AudioCheck {
   peak: number;
   silent: boolean;
   clippedSamples: number;
+  /** Integrated loudness, LUFS. */
+  loudness?: number;
 }
 
 export function inspect({ channels, sampleRate }: Channels): AudioCheck {
@@ -70,13 +74,13 @@ export interface RenderResult {
 export async function renderProject(
   source: Project,
   buffers: Buffers,
-  o: { from?: number; to?: number; onProgress?: (done: number) => void; signal?: AbortSignal } = {}
+  o: { from?: number; to?: number; onProgress?: (done: number) => void; signal?: AbortSignal; /** LUFS to finish at. Left out, the mix keeps its own level. */ target?: number } = {}
 ): Promise<RenderResult> {
   const p = playable(source);
   const from = o.from ?? 0;
   const to = o.to ?? projectEnd(p);
   if (to - from < 0.05) throw new Error("There is nothing to export yet.");
-  const ctx = new OfflineAudioContext(2, Math.ceil((to - from + (o.to ? 0 : 0.5)) * RATE), RATE);
+  const ctx = new OfflineAudioContext(2, Math.ceil((to - from + (o.to ? 0 : 0.5 + tailOf(p.sound.room))) * RATE), RATE);
   const limiter = ctx.createDynamicsCompressor();
   limiter.threshold.value = -6;
   limiter.knee.value = 12;
@@ -103,7 +107,8 @@ export async function renderProject(
   const rendered = await (o.signal ? Promise.race([ctx.startRendering(), cancelled]) : ctx.startRendering());
   const audio: Channels = { sampleRate: RATE, channels: [rendered.getChannelData(0), rendered.getChannelData(1)] };
   const { peak } = inspect(audio);
-  if (peak > 0.98) for (const ch of audio.channels) for (let i = 0; i < ch.length; i += 1) ch[i] *= 0.98 / peak;
+  if (o.target !== undefined) master(audio, o.target);
+  else if (peak > 0.98) for (const ch of audio.channels) for (let i = 0; i < ch.length; i += 1) ch[i] *= 0.98 / peak;
   o.onProgress?.(1);
-  return { wav: new Blob([encodeWav(audio)], { type: "audio/wav" }), check: inspect(audio), missing: graph.missing };
+  return { wav: new Blob([encodeWav(audio)], { type: "audio/wav" }), check: { ...inspect(audio), loudness: loudness(audio) }, missing: graph.missing };
 }

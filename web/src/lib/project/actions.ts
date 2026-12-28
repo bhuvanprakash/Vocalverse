@@ -9,7 +9,7 @@ import { guessSeconds } from "./guess.ts";
 import { planShots } from "./shots.ts";
 import { sceneOf } from "./variations.ts";
 import { LIMIT,
-  clamp, EFFECTS, EMOTIONS, FILM_LOOKS, SHOTS, LIGHTINGS, MAX_SECONDS, newClip, newId, projectEnd, X, Z,
+  clamp, EFFECTS, EMOTIONS, FILM_LOOKS, ROOM_IDS, SHOTS, LIGHTINGS, MAX_SECONDS, newClip, newId, projectEnd, X, Z,
   type Clip, type Effect, type Emotion, type EventAction, type Performer, type Project, type SceneEvent, type Trigger,
 } from "./schema.ts";
 import { makePerformer } from "./cast.ts";
@@ -69,6 +69,7 @@ export const ActionSchema = z.discriminatedUnion("type", [
   a("set_shot", { clip, shot: z.enum(SHOTS) }),
   a("plan_camera", {}),
   a("set_picture", { look: z.enum(FILM_LOOKS) }),
+  a("set_sound", { room: z.enum(ROOM_IDS) }),
   a("shift_clip", { clip, seconds: z.number().min(-120).max(120) }),
   a("fade_clip", { clip, side: z.enum(["in", "out"]), seconds }),
   a("repeat_clip", { clip, times: z.number().int().min(2).max(12) }),
@@ -343,6 +344,7 @@ export function applyActions(project: Project, direction: Pick<Direction, "actio
       }
       case "plan_camera": p = planShots(p); break;
       case "set_picture": p = { ...p, picture: { ...p.picture, look: act.look, strength: 1 } }; break;
+      case "set_sound": p = { ...p, sound: { ...p.sound, room: act.room } }; break;
       case "add_event": addEvent(act); break;
     }
   }

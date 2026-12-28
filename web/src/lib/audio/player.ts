@@ -1,10 +1,11 @@
 import { playable, type Fired } from "@/lib/project/events";
 import { projectEnd, type Project } from "@/lib/project/schema";
 import { buildGraph, type Buffers, type Graph } from "./graph";
+import { tailOf } from "./finish";
 import { vocalEngine } from "./engine";
 
 /** Parts of a project that need rescheduling; mix and position changes do not. */
-const shape = (p: Project) => JSON.stringify([p.clips, p.automation, p.events, p.performers.map((a) => [a.id, a.rate, a.density, a.effect, a.mute, a.solo])]);
+const shape = (p: Project) => JSON.stringify([p.clips, p.automation, p.events, p.sound, p.performers.map((a) => [a.id, a.rate, a.density, a.effect, a.mute, a.solo])]);
 
 /** Studio transport. The audio clock is the only clock: position is always derived from it. */
 class ProjectPlayer {
@@ -61,7 +62,7 @@ class ProjectPlayer {
   private watch(): void {
     const p = this.project;
     if (!this.graph || !p) return;
-    if (this.position < (p.loop?.end ?? projectEnd(p))) return;
+    if (this.position < (p.loop?.end ?? projectEnd(p) + tailOf(p.sound.room))) return;
     if (p.loop) this.start(p.loop.start);
     else {
       this.pause();
