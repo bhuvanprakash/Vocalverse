@@ -27,9 +27,10 @@ No account and no install. Headphones help.
 
 1. **Watch.** Open the [live site](https://vocalverse-iota.vercel.app) and press **Enter Platform Zero**. A train goes on strike. This one-minute show uses saved recordings, so it plays even if the voice service is busy.
 2. **Reveal.** Press **Reveal the cast**.
-3. **Direct.** Type `make it horror but keep the train cheerful`. Everyone changes except the train. Then try `add 10 butterflies`, `put a tiger on the train` or `take us to the moon`.
-4. **Make your own.** Open the [Studio](https://vocalverse-iota.vercel.app/studio), choose **Describe a world**, and write one sentence. You read the script before any voice is made.
-5. **Test the voices.** Open the [Lab](https://vocalverse-iota.vercel.app/lab) and try **Voice DNA** or the **Blind challenge**.
+3. **Turn a voice into a train.** Press the gold button and listen. The person goes back inside the engine as "छुक छुक" becomes steam. Try **Storm**, where three people turn into a train leaving in the rain. Then press **Use my voice** and become the train yourself.
+4. **Direct.** Type `make it horror but keep the train cheerful`. Everyone changes except the train. Then try `add 10 butterflies`, `put a tiger on the train` or `take us to the moon`.
+5. **Make your own.** Open the [Studio](https://vocalverse-iota.vercel.app/studio), choose **Describe a world**, and write one sentence. You read the script before any voice is made.
+6. **Test the voices.** Open the [Lab](https://vocalverse-iota.vercel.app/lab) and try **Voice DNA** or the **Blind challenge**.
 
 ## Who it is for
 
@@ -91,6 +92,7 @@ Bulbul is a strong actor and a weak sound effect: it tends to say the word inste
 ## What is new about it
 
 - **The voice is the whole soundtrack.** Most tools add a voice to a scene. Here the scene is made of voices.
+- **A voice becomes the thing it names.** Our own engine cuts one recorded voice into steam, wheels and a whistle, or into thousands of raindrops. It can also make thunder, wind, the sea, a horse, a heartbeat and a pressure cooker. One slider goes from the person to the object. It works on your own voice too: the recording stays on the page and is never sent anywhere. In the Studio, any line can turn into its real sound and goes into the exported audio. It adds no sound files, noise generators or oscillators, and a test proves it: give it silence and it returns silence.
 - **You direct people, not settings.** "Everyone terrified except the pigeon" changes exactly those people. Locked lines stay locked.
 - **Failure is part of the project.** The opening show is about a train that cannot make train noises, because that is what our tests found.
 
@@ -105,9 +107,9 @@ Bulbul is a strong actor and a weak sound effect: it tends to say the word inste
 | **Voice** | One request per line. Retake a line, compare takes, keep the old one |
 | **Direct** | Type or speak in English, Hindi or Hinglish. Move people on the stage and the sound moves too |
 | **Polish** | One press levels the voices, adds the room's echo, and sets the camera and film look |
-| **Export** | WAV at online, podcast or broadcast loudness, separate voices, subtitles, or a video reel up to Full HD |
+| **Export** | WAV or a small AAC file at online, podcast or broadcast loudness, separate voices, subtitles, or a video reel up to Full HD. The Playground tools export seamless loops and separate voices too, and a voice turning into a sound can be saved as a video to post |
 
-There is also a [Playground](https://vocalverse-iota.vercel.app/playground) with a drum machine made only of spoken words. Projects are saved in your browser.
+There is also a [Playground](https://vocalverse-iota.vercel.app/playground) with the voice-to-sound slider and a drum machine made only of spoken words. Projects are saved in your browser.
 
 ## Run it yourself
 
@@ -137,7 +139,7 @@ Read more: [architecture](docs/architecture.md), [audio engine](docs/audio-engin
 
 ### Tests
 
-156 unit tests and 42 browser tests pass. They use stand-in replies, so they cost no credits.
+180 unit tests and 54 browser tests pass. They use stand-in replies, so they cost no credits.
 
 ```sh
 bun run typecheck
@@ -163,7 +165,7 @@ Speakers are in `content/voices.json`. Every take is logged in `content/evaluati
 
 ## What does not work yet
 
-- Vocal sound effects are often unconvincing, as the numbers above show.
+- Sound effects straight from the voice are often unconvincing, as the numbers above show. The voice-to-sound engine is our answer, but it covers only eight sounds. The Lab has a blind listening test for it, and nobody has taken that test yet, so we make no claim about how real it sounds.
 - Real handwriting, photos of pages and long PDFs have not been tested with Document AI.
 - It has been tested in Chromium only, not in Safari, Firefox or on a physical phone.
 - Projects live in one browser. There are no accounts or shared projects.
