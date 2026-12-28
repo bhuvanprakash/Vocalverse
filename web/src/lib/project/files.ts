@@ -90,6 +90,18 @@ export function zip(files: { name: string; data: Uint8Array }[]): Blob {
   return new Blob([...parts, ...central, new Uint8Array(end.buffer)], { type: "application/zip" });
 }
 
+/** Reads back what `zip` wrote. Files packed by anything that compresses are refused, not guessed at. */
+export function unzip(data: Uint8Array): { name: string; data: Uint8Array<ArrayBuffer> }[] {
+  const v = new DataView(data.buffer, data.byteOffset, data.byteLength), files: { name: string; data: Uint8Array<ArrayBuffer> }[] = [];
+  for (let at = 0; at + 30 <= data.length && v.getUint32(at, true) === 0x04034b50;) {
+    const size = v.getUint32(at + 18, true), from = at + 30 + v.getUint16(at + 26, true) + v.getUint16(at + 28, true);
+    if (v.getUint16(at + 8, true) !== 0 || v.getUint16(at + 6, true) & 8 || from + size > data.length) throw new Error("That zip was not made by VOCALVERSE. Unzip it and open the project files inside.");
+    files.push({ name: new TextDecoder().decode(data.subarray(at + 30, at + 30 + v.getUint16(at + 26, true))), data: data.slice(from, from + size) });
+    at = from + size;
+  }
+  return files;
+}
+
 export async function toBase64(blob: Blob): Promise<string> {
   const bytes = new Uint8Array(await blob.arrayBuffer());
   let s = "";

@@ -75,11 +75,16 @@ export async function loadProject(id: string): Promise<Project | null> {
   return raw ? migrateProject(raw) : null;
 }
 
+/** How the stage looked when a project was last open. Kept with the audio, under a name no recording can have. */
+export const glimpseKey = (projectId: string) => `stage:${projectId}`;
+
 /** Copies share immutable audio, so duplicating a project costs almost nothing. */
 export async function duplicateProject(p: Project): Promise<Project> {
   const now = new Date().toISOString();
   const copy = { ...p, id: newId("project"), name: `${p.name} copy`.slice(0, 80), createdAt: now, updatedAt: now };
   await db.put("projects", copy);
+  const seen = await db.get<Blob>("audio", glimpseKey(p.id)).catch(() => undefined);
+  if (seen) await db.put("audio", seen, glimpseKey(copy.id)).catch(() => {});
   // Without its own first version, "restore the original" would mean whatever was open last.
   const first = (await snapshotsOf(p.id)).find((s) => s.label === "Original");
   await takeSnapshot({ ...(first?.project ?? p), id: copy.id, name: copy.name }, "Original");
@@ -99,6 +104,7 @@ export async function takeSnapshot(project: Project, label: string): Promise<voi
 export async function deleteProject(id: string): Promise<void> {
   const gone = await db.get<Project>("projects", id);
   await db.remove("projects", id);
+  await db.remove("audio", glimpseKey(id));
   const snaps = await db.all<Snapshot>("snapshots");
   for (const s of snaps) if (s.projectId === id) await db.remove("snapshots", s.id);
   const used = new Set<string>();
