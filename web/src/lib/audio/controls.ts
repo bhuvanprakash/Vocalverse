@@ -10,6 +10,8 @@ function sync(snap = transport.snapshot()): void {
 }
 
 export const controls = {
+  /** Somebody turning back into their object, and how far they have got: 0 is the person, 1 is the thing. */
+  becoming: null as { who: ActorId; amount: () => number; /** The weather, when it is somebody too. */ sky?: () => { rain: number; thunder: number } } | null,
   tick: (dt: number) => sync(transport.tick(dt)),
   enter: () => {
     showConductor.reset();

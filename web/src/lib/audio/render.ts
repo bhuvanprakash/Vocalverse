@@ -66,6 +66,7 @@ export function encodeWav({ channels, sampleRate }: Channels): ArrayBuffer {
 
 export interface RenderResult {
   wav: Blob;
+  audio: Channels;
   check: AudioCheck;
   missing: string[];
 }
@@ -110,5 +111,18 @@ export async function renderProject(
   if (o.target !== undefined) master(audio, o.target);
   else if (peak > 0.98) for (const ch of audio.channels) for (let i = 0; i < ch.length; i += 1) ch[i] *= 0.98 / peak;
   o.onProgress?.(1);
-  return { wav: new Blob([encodeWav(audio)], { type: "audio/wav" }), check: { ...inspect(audio), loudness: loudness(audio) }, missing: graph.missing };
+  return { audio, wav: new Blob([encodeWav(audio)], { type: "audio/wav" }), check: { ...inspect(audio), loudness: loudness(audio) }, missing: graph.missing };
+}
+
+/** Everyone who is heard, each alone in a file. */
+export async function renderParts(project: Project, buffers: Buffers, o: { to?: number; onProgress?: (done: number) => void; signal?: AbortSignal } = {}): Promise<{ parts: { name: string; result: RenderResult }[]; missing: number }> {
+  const cast = project.performers.filter((p) => project.clips.some((c) => c.performerId === p.id && c.assetId)), parts: { name: string; result: RenderResult }[] = [];
+  let missing = 0;
+  for (const [i, p] of cast.entries()) {
+    const solo = { ...project, performers: project.performers.map((q) => ({ ...q, solo: q.id === p.id, mute: q.id !== p.id })) };
+    const result = await renderProject(solo, buffers, { to: o.to, onProgress: (v) => o.onProgress?.((i + v) / cast.length), signal: o.signal });
+    missing += result.missing.length ? 1 : 0;
+    if (!result.check.silent) parts.push({ name: p.name, result });
+  }
+  return { parts, missing };
 }

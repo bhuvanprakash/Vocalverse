@@ -103,6 +103,7 @@ async function wake(): Promise<void> {
   const unlocked = await vocalEngine.unlock();
   store.setState({ audioUnlocked: unlocked });
   if (!unlocked || store.getState().voices === "ready") return;
+  const said = store.getState().statusMessage;
   store.setState({ voices: "loading" });
 
   await Promise.all(
@@ -132,7 +133,8 @@ async function wake(): Promise<void> {
         ? { ...a, source: approved.has(a.id) ? ("approved" as const) : ("live" as const) }
         : a
     ),
-    statusMessage: errors.length
+    // A direction given while the voices were loading has already been answered, and that answer stays.
+    statusMessage: s.statusMessage !== said ? s.statusMessage : errors.length
       ? `${heard.length} of 10 performers have a voice.${errors.some((e) => /disabled|503/.test(e)) ? " The others need live voices, which are off here." : ` ${errors[0]}`}`
       : `${heard.length} voices on stage.`,
   }));

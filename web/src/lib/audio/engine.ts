@@ -41,6 +41,8 @@ export class VocalAudioEngine {
   /** One more channel, for whoever the director has just brought on. */
   private guest: { id: string; source: AudioBufferSourceNode; analyser: AnalyserNode; data: Uint8Array<ArrayBuffer> } | null = null;
 
+  private lent: { id: ActorId; analyser: AnalyserNode; data: Uint8Array<ArrayBuffer> }[] = [];
+
   constructor() {
     this.mouthLevels = Object.fromEntries(ACTOR_IDS.map((id) => [id, 0])) as Record<ActorId, number>;
   }
@@ -331,7 +333,13 @@ export class VocalAudioEngine {
         this.mouthLevels[id] *= 0.85;
       }
     }
+    for (const l of this.lent) this.mouthLevels[l.id] = loudness(l.analyser, l.data);
     return this.mouthLevels;
+  }
+
+  /** Lets sounds made elsewhere move people on stage. */
+  borrow(sounds: { id: ActorId; analyser: AnalyserNode }[]): void {
+    this.lent = sounds.map((s) => ({ ...s, data: new Uint8Array(s.analyser.fftSize) }));
   }
 
   getRecordingStream(): MediaStream | null {
