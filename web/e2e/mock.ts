@@ -50,7 +50,6 @@ export const starts = (page: Page) => page.evaluate(() => (window as unknown as 
 /** Opens one of the ready-made scenes and gives every line audio. */
 export async function openScene(page: Page, title: string, voice = true) {
   await page.goto("/studio");
-  await page.getByRole("button", { name: /Start with a template/ }).click();
   await page.getByRole("listitem").filter({ hasText: title }).getByRole("button", { name: /^Open/ }).click();
   if (title !== "The Night Shift") await page.getByRole("button", { name: "Build this world" }).click();
   await page.getByLabel("Project name").waitFor();

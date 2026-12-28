@@ -146,3 +146,24 @@ test("the panels on the stage can be moved, resized, remembered and put back", a
   await page.getByRole("button", { name: "Move Director panel" }).dblclick();
   expect(await at(), "put back").toEqual(home);
 });
+
+test("the front page lets a visitor turn a voice into a sound, then starts the show without it", async ({ page }) => {
+  const errors = watchErrors(page);
+  const asked = await mockSpeech(page);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Turn a voice into a sound yourself" }).click();
+  const box = page.getByRole("region", { name: "Turn a voice into a sound" });
+  await box.getByRole("button", { name: "Horse" }).click();
+  await expect(box.getByRole("heading", { name: "Now drag a person into the horse." })).toBeVisible();
+  await expect(box.locator("[data-turning]")).toHaveAttribute("data-turning", "horse");
+  const slider = box.getByRole("slider");
+  await expect(slider).toBeEnabled({ timeout: 20_000 });
+  await box.getByRole("button", { name: /^Watch/ }).click();
+  await expect.poll(async () => Number(await slider.inputValue()), { timeout: 20_000 }).toBeGreaterThan(0);
+  expect(asked, "nothing is sent").toHaveLength(0);
+  await expect(page.getByRole("navigation", { name: "Make your own" }).getByRole("link")).toHaveCount(4);
+  await page.getByRole("button", { name: "Start the show" }).click();
+  await expect(page.getByText("Act I")).toBeVisible();
+  await expect(box).toBeHidden();
+  expect(errors).toEqual([]);
+});

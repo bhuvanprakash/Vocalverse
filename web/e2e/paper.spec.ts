@@ -107,7 +107,6 @@ test("demo A: a photographed page becomes a performance, with a person checking 
 test("the built-in story opens offline, and unfinished work is still there after a reload", async ({ page }) => {
   const errors = watchErrors(page), asked = await mockSpeech(page);
   await page.goto("/studio");
-  await page.getByRole("button", { name: /Start with a template/ }).click();
   await page.getByRole("listitem").filter({ hasText: "The Last Train to Platform Zero" }).getByRole("button", { name: "Open script" }).click();
   await expect(page.getByLabel("Title")).toHaveValue("The Last Train to Platform Zero");
   await expect(page.getByText(/7 voices, in English and Hindi/)).toBeVisible();
@@ -154,12 +153,15 @@ test("a told story: the microphone opens on a click, closes on stop, and the wor
   expect((await state())[0], "no permission prompt before Record").toBe(0);
   await page.getByRole("button", { name: "Record", exact: true }).click();
   await expect(page.getByText("listening")).toBeVisible();
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: "test-results/c-listening.png" });
   await page.getByRole("button", { name: "Pause" }).click();
   await expect(page.getByText("paused")).toBeVisible();
   await page.getByRole("button", { name: "Resume" }).click();
   await page.waitForTimeout(600);
   await page.getByRole("button", { name: "Stop" }).click();
   await expect(page.getByLabel("Your recording")).toBeVisible();
+  await page.screenshot({ path: "test-results/c-recorded.png" });
   expect(await state()).toEqual([1, "ended"]);
   await page.getByRole("button", { name: "Write it down" }).click();
   await expect(page.getByRole("heading", { name: "Is this what you said?" })).toBeVisible({ timeout: 10_000 });

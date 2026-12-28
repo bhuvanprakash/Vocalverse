@@ -21,7 +21,6 @@ test("a new story gets its own set, and the camera and light go to whoever speak
   // The planner's reply is settled on the server; here the mock stands in for that whole answer.
   await page.route("**/api/studio/scene", (r) => { scenes += 1; return r.fulfill({ json: { plan: { ...PLAN, environment: "built" }, castBy: "test" } }); });
   await page.goto("/studio");
-  await page.getByRole("button", { name: /Describe a world/ }).click();
   await page.getByLabel("Describe a world").fill("A pressure cooker's farewell speech, with a jealous tawa");
   await page.getByRole("button", { name: "Write the scene" }).click();
   await expect(page.getByRole("combobox", { name: /^Set\b/ })).toHaveValue("kitchen");
