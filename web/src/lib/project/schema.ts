@@ -12,6 +12,11 @@ export const LIGHTINGS = [
 export const EMOTIONS = [
   "neutral", "cheerful", "nervous", "scared", "sad", "angry", "tired", "whispering", "dramatic", "shy", "proud", "suspicious", "robotic",
 ] as const;
+/** Where the camera goes for a line. "auto" lets the stage find a clear side by itself. */
+export const SHOTS = ["auto", "close", "wide", "low", "high", "two", "circle"] as const;
+export type Shot = (typeof SHOTS)[number];
+export const FILM_LOOKS = ["natural", "golden", "monsoon", "moonlight", "colour", "noir", "old", "dream"] as const;
+export type FilmLook = (typeof FILM_LOOKS)[number];
 export type Effect = (typeof EFFECTS)[number];
 export type Emotion = (typeof EMOTIONS)[number];
 export type Environment = (typeof ENVIRONMENTS)[number];
@@ -88,6 +93,7 @@ export const ClipSchema = z.object({
   /** Delivery for this line only; null follows the performer. */
   emotion: z.enum(EMOTIONS).nullable().default(null),
   locked: z.boolean().default(false),
+  shot: z.enum(SHOTS).default("auto"),
   /** Speed the user chose, while a longer take plays faster to stay inside its slot. */
   baseRate: z.number().min(0.5).max(2).nullable().default(null),
   /** The paragraph of the project's source this line came from. */
@@ -179,6 +185,8 @@ export const SceneSchema = z.object({
   setChanges: z.array(z.object({ clipId: id, environment: z.enum(ENVIRONMENTS), world: WorldSchema.nullable(), lighting: z.enum(LIGHTINGS).nullable() })).max(20).default([]),
   genre: z.enum(GENRES),
   lighting: z.enum(LIGHTINGS),
+  /** How the scene is filmed: its colours, wide cinema bars, and whether the camera cuts or glides between people. */
+  picture: z.object({ look: z.enum(FILM_LOOKS), strength: z.number().min(0).max(1), bars: z.boolean(), cuts: z.boolean() }).default({ look: "natural", strength: 1, bars: false, cuts: false }),
   language: z.string().max(8),
   listener: z.object({ x: z.number().min(X.min).max(X.max), z: z.number().min(Z.min).max(6) }),
   performers: z.array(PerformerSchema).max(LIMIT.performers),
@@ -263,7 +271,7 @@ export function blankProject(name = "Untitled world"): Project {
   const now = new Date().toISOString();
   return {
     version: PROJECT_VERSION, id: newId("project"), name, brief: "", environment: "theatre", world: null, setChanges: [], genre: "default",
-    lighting: "warm-platform", language: "hi-IN", listener: { x: 0, z: 2 }, performers: [], clips: [], assets: {}, markers: [],
+    lighting: "warm-platform", picture: { look: "natural", strength: 1, bars: false, cuts: false }, language: "hi-IN", listener: { x: 0, z: 2 }, performers: [], clips: [], assets: {}, markers: [],
     loop: null, master: 0.85, automation: [], events: [], takes: [], variations: [], variationId: null, source: null, revision: 0, log: [], createdAt: now, updatedAt: now,
   };
 }
@@ -271,7 +279,7 @@ export function blankProject(name = "Untitled world"): Project {
 export function newClip(performerId: string, over: Partial<Clip> = {}): Clip {
   return {
     id: newId("clip"), performerId, assetId: null, stale: false, kind: "dialogue", text: "", original: null, start: 0,
-    offset: 0, duration: 2, gain: 1, fadeIn: 0.02, fadeOut: 0.05, rate: 1, loop: false, moveToX: null, emotion: null, locked: false, baseRate: null, source: null, origin: null, ...over,
+    offset: 0, duration: 2, gain: 1, fadeIn: 0.02, fadeOut: 0.05, rate: 1, loop: false, moveToX: null, emotion: null, locked: false, shot: "auto", baseRate: null, source: null, origin: null, ...over,
   };
 }
 

@@ -30,6 +30,8 @@ interface StudioState {
   models: string[];
   performerId: string | null;
   clipId: string | null;
+  /** Other clips picked together with that one. */
+  also: string[];
   playing: boolean;
   past: Project[];
   future: Project[];
@@ -47,7 +49,7 @@ interface StudioState {
 }
 
 export const useStudio = create<StudioState>(() => ({
-  project: null, original: null, loadError: null, saving: "saved", live: false, models: [], performerId: null, clipId: null,
+  project: null, original: null, loadError: null, saving: "saved", live: false, models: [], performerId: null, clipId: null, also: [],
   playing: false, past: [], future: [], tasks: {}, directing: false, notice: null, comparing: false, proposal: null, question: null, advanced: false,
 }));
 const { getState: get, setState: set } = useStudio;
@@ -506,7 +508,19 @@ export const studio = {
     studio.edit((cur) => ({ ...p, id: cur.id, name: cur.name, log: cur.log, assets: { ...p.assets, ...cur.assets }, takes: [...p.takes, ...cur.takes.filter((t) => !had.has(t.id))] }), "", { override: true });
     void loadAssets(p.clips.flatMap((c) => c.assetId ?? []));
   },
-  select: (performerId: string | null, clipId: string | null = null) => set({ performerId, clipId }),
+  select: (performerId: string | null, clipId: string | null = null) => set({ performerId, clipId, also: [] }),
+  /** Shift-click: puts a clip into the group, or takes it out again. */
+  also(clipId: string): void {
+    const { project, clipId: main, also } = get(), all = main ? [main, ...also] : [];
+    const next = all.includes(clipId) ? all.filter((c) => c !== clipId) : [clipId, ...all];
+    set({ clipId: next[0] ?? null, also: next.slice(1), performerId: project?.clips.find((c) => c.id === next[0])?.performerId ?? null });
+  },
+  selectAll(): void {
+    const ids = get().project?.clips.map((c) => c.id) ?? [];
+    set({ clipId: ids[0] ?? null, also: ids.slice(1), performerId: get().project?.clips[0]?.performerId ?? null });
+  },
+  /** Every picked clip that still exists. */
+  picked: (): string[] => { const { project, clipId, also } = get(); return [clipId, ...also].filter((id): id is string => Boolean(id && project?.clips.some((c) => c.id === id))); },
   notify: (text: string, bad = false) => set({ notice: { text, bad } }),
   setMaster(v: number): void {
     studio.edit((p) => ({ ...p, master: v }), "master");
@@ -532,6 +546,7 @@ async function perform(p: Project, clip: Clip, fallback: string, voice: VoiceSet
 }
 
 async function finishDirection(direction: Direction): Promise<void> {
+  const before = get().past[get().past.length - 1];
   for (const a of direction.actions) {
     if (a.type !== "set_language") continue;
     const p = get().project!;
@@ -540,12 +555,22 @@ async function finishDirection(direction: Direction): Promise<void> {
     if (get().live) await studio.translate(lines, a.language);
     else set({ notice: { text: "Language set, but translating the lines needs live Sarvam access.", bad: true } });
   }
-  const waiting = needVoice(get().project!);
+  // Lines that were already waiting stay the user's own choice: a camera move must not spend their credits.
+  const waiting = before ? changedVoices(before, get().project!) : [];
   if (get().live && waiting.length && waiting.length <= AUTO_VOICE_LIMIT) void studio.voice(waiting);
 }
 
 /** Clips whose words, voice or language no longer match their audio, or that have none. */
 export const needVoice = (p: Project): string[] => p.clips.filter((c) => (!c.assetId || c.stale) && c.text.trim()).map((c) => c.id);
+
+/** The ones among them that are waiting because of what just changed. */
+export function changedVoices(a: Project, b: Project): string[] {
+  const said = (p: Project, id: string) => {
+    const c = p.clips.find((k) => k.id === id), who = p.performers.find((k) => k.id === c?.performerId);
+    return c && JSON.stringify([c.text, c.stale, c.emotion, who?.emotion, who?.voice, who?.language]);
+  };
+  return needVoice(b).filter((id) => said(a, id) !== said(b, id));
+}
 
 /** Saves a new project with an "Original" snapshot to come back to. */
 export async function createProject(p: Project): Promise<string> {

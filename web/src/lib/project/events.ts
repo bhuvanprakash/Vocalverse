@@ -35,15 +35,6 @@ export function lineAt(p: Project, t: number, read = false): Clip | null {
 }
 export const speakerAt = (p: Project, t: number, read = false): string | null => lineAt(p, t, read)?.performerId ?? null;
 
-/** Seconds the camera sets off before a voice starts, so it has arrived by then. */
-const LEAD = 0.75;
-/** Who to look at: whoever is speaking, then whoever is about to, then whoever just finished. */
-export function focusAt(p: Project, t: number, read = false): string | null {
-  const now = speakerAt(p, t, read);
-  const talking = now && p.clips.some((c) => c.performerId === now && !c.loop && (c.assetId || read) && t >= c.start && t < c.start + c.duration);
-  return talking ? now : speakerAt(p, t + LEAD, read) ?? now;
-}
-
 function movement(p: Project, performerId: string): [number, number] | null {
   const lane = laneOf(p, performerId, "pan");
   if (lane) {

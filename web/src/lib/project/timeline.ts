@@ -195,6 +195,7 @@ export function describeChange(a: Project, b: Project): string[] {
     if (Math.abs(speedOf(b, c) - speedOf(a, o)) > 0.005) bits.push(`plays ${(speedOf(b, c) / speedOf(a, o)).toFixed(2)}× as fast`);
     if (c.fadeIn !== o.fadeIn) bits.push(`fades in over ${len(c.fadeIn)}`);
     if (c.fadeOut !== o.fadeOut && c.duration === o.duration) bits.push(`fades out over ${len(c.fadeOut)}`);
+    if (c.shot !== o.shot) bits.push("gets another camera shot");
     if (c.text !== o.text) bits.push(`now says “${c.text.slice(0, 40)}”`);
     if (bits.length) out.push(`${label(a, o)} ${bits.join(", ")}`);
   }

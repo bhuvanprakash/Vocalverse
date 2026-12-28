@@ -1,6 +1,8 @@
 import { ACTOR_IDS, type ActorId, type Genre } from "../types.ts";
 import type { Action, Direction } from "./actions.ts";
-import type { Emotion, Performer, Project } from "./schema.ts";
+import { FILMS } from "./film.ts";
+import type { Emotion, FilmLook, Performer, Project, Shot } from "./schema.ts";
+import { SHOT_NAME } from "./shots.ts";
 import type { Ref } from "./timeline.ts";
 import { guessSet, setName, setOf } from "./world.ts";
 
@@ -75,8 +77,31 @@ export function parseRef(said: string, cast: readonly Performer[]): Ref | null {
   return { who, kind: who && kind === "foley" ? "any" : kind, pick: pick ?? "selected" };
 }
 
+const SHOT_WORDS: [Shot, RegExp][] = [
+  ["close", /\bclose[- ]?ups?\b/], ["low", /\b(low[- ]angle|(?:film|shoot|show|shot|camera)\b.*\bfrom below)\b/], ["high", /\b(high[- ]angle|bird'?s[- ]eye|(?:film|shoot|show|shot|camera)\b.*\bfrom above)\b/],
+  ["two", /\btwo[- ]shot\b/], ["circle", /\b(?:circle|orbit) (?:around|round)\b|\bcamera\b.*\b(?:circles?|orbits?)\b/], ["wide", /\bwide (?:shot|angle|view)\b|\b(?:film|show|shoot) the whole stage\b/], ["auto", /\bautomatic camera\b/],
+];
+const FILM_WORDS: [FilmLook, RegExp][] = [
+  ["noir", /\bmonochrome\b/], ["golden", /\bgolden (?:hour|look|light)\b/], ["monsoon", /\bmonsoon look\b/], ["moonlight", /\bmoonlight look\b/], ["colour", /\b(?:technicolou?r|bollywood (?:look|colou?rs?))\b/],
+  ["old", /\b(?:sepia|(?:old|vintage|retro) (?:film|movie|cinema)(?: look)?)\b/], ["dream", /\b(?:dreamy|dream) look\b/], ["natural", /\b(?:natural|normal) (?:look|colou?rs?)\b/],
+];
+/** What the camera does. Never touches the sound, so it needs no model and no money. */
+function parseCamera(text: string, p: Project): Action[] | null {
+  if (/["“”]/.test(text) || /\b(replace|rewrite|say|says|saying)\b/.test(text)) return null;
+  if (/\b(?:direct|plan|choose|do|set up) (?:all )?(?:the |my )?(?:camera|shots|camera shots|cameras)\b/.test(text)) return [{ type: "plan_camera" }];
+  const look = FILM_WORDS.find(([, r]) => r.test(text))?.[0];
+  if (look) return [{ type: "set_picture", look }];
+  const shot = SHOT_WORDS.find(([, r]) => r.test(text));
+  if (!shot) return null;
+  const ref = parseRef(text.replace(shot[1], " "), p.performers);
+  // "Close-up on Raghu" is every line of his; "close-up on Raghu's last line" is one.
+  return [{ type: "set_shot", shot: shot[0], clip: !ref ? { who: null, kind: "any", pick: "selected" } : ref.who && ref.pick === "selected" && !/\b(this|that|selected)\b/.test(text) ? { ...ref, pick: "all" } : ref }];
+}
+
 /** Timing edits. Everything here is arithmetic on the timeline; no model is asked. */
 function parseTimeline(text: string, raw: string, p: Project): Action[] | null {
+  const camera = parseCamera(text, p);
+  if (camera) return camera;
   const secs = text.match(new RegExp(`${NUM}[\\s-]*(?:s\\b|secs?\\b|seconds?\\b)`));
   const s = secs ? count(secs[1]) : null;
   // Words being quoted say nothing about which clip is meant.
@@ -190,6 +215,9 @@ function describe(actions: readonly Action[], p: Project): string {
     const what = (SAYS[a.type] as ((a: Action, now?: Performer) => string) | undefined)?.(a, now);
     if (a.type === "set_genre") lines.set(`Now ${a.genre}`, []);
     else if (a.type === "build_world" || a.type === "change_environment") lines.set(`New set: ${setName(setOf(a.type === "build_world" ? a.place : a.environment))}`, []);
+    else if (a.type === "set_shot") lines.set(`Camera: ${SHOT_NAME[a.shot].toLowerCase()}`, a.clip.who ? [p.performers.find((c) => c.id === a.clip.who)?.name ?? ""] : []);
+    else if (a.type === "plan_camera") lines.set("Every line has a camera shot", []);
+    else if (a.type === "set_picture") lines.set(`Film look: ${FILMS[a.look].name.toLowerCase()}`, []);
     else if (what && "target" in a) lines.set(what, [...(lines.get(what) ?? []), now?.name ?? "Everyone"]);
     else lines.set("Timeline changed", []);
   }
@@ -224,7 +252,7 @@ export interface Reading {
 
 /** Reads a direction without any model, and says honestly which parts it could not read. */
 export function readCommand(command: string, p: Project): Reading {
-  const text = command.trim().toLowerCase().normalize("NFC").replace(/’/g, "'").replace(/\b(everyone|everybody|all) but\b/g, "$1 except")
+  const text = command.trim().toLowerCase().normalize("NFC").replace(/’/g, "'").replace(/\b(?:black (?:and|&|n) white|b ?& ?w)\b/g, "monochrome").replace(/\b(everyone|everybody|all) but\b/g, "$1 except")
     // Removing background never touches speech, so this half asks for nothing more.
     .replace(/^(?:keep|leave) (?:all )?(?:the )?(?:dialogues?|lines|speech|voices)(?: \w+)?,? (?:but|and) (?=(?:remove|delete|mute)\b.*\b(?:environment\w*|background|ambien\w*))/, "");
   const missed: string[] = [];
@@ -249,7 +277,7 @@ export function readCommand(command: string, p: Project): Reading {
   // New words may contain anything, so a line being replaced is never cut up.
   if (clauses.length < 2 || (/\b(replace|rewrite|change)\b/.test(text) && /["“'‘]|\b(with|saying|to say)\b/.test(text))) {
     const timed = parseTimeline(text, command.trim(), p);
-    if (timed) return done(timed, "1 timeline change");
+    if (timed) return done(timed, ["set_shot", "plan_camera", "set_picture"].includes(timed[0].type) ? undefined : "1 timeline change");
   }
 
   if (/\b(restore|reset|start over|original scene)\b/.test(text)) {

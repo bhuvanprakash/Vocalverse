@@ -6,9 +6,10 @@ import { PLACES, dress, setOf } from "./world.ts";
 import { approach, cutScene, environmental, fade, find, fitLength, insertSilence, passBehind, repeat, setPause, shift, trimEnd, Unclear, type Pointer } from "./timeline.ts";
 import { hasCycle } from "./events.ts";
 import { guessSeconds } from "./guess.ts";
+import { planShots } from "./shots.ts";
 import { sceneOf } from "./variations.ts";
 import { LIMIT,
-  clamp, EFFECTS, EMOTIONS, LIGHTINGS, MAX_SECONDS, newClip, newId, projectEnd, X, Z,
+  clamp, EFFECTS, EMOTIONS, FILM_LOOKS, SHOTS, LIGHTINGS, MAX_SECONDS, newClip, newId, projectEnd, X, Z,
   type Clip, type Effect, type Emotion, type EventAction, type Performer, type Project, type SceneEvent, type Trigger,
 } from "./schema.ts";
 import { makePerformer } from "./cast.ts";
@@ -65,6 +66,9 @@ export const ActionSchema = z.discriminatedUnion("type", [
   a("change_environment", { environment: z.enum(["station", "street", "theatre"]) }),
   a("build_world", { place: z.enum(PLACES) }),
   a("restore_scene", {}),
+  a("set_shot", { clip, shot: z.enum(SHOTS) }),
+  a("plan_camera", {}),
+  a("set_picture", { look: z.enum(FILM_LOOKS) }),
   a("shift_clip", { clip, seconds: z.number().min(-120).max(120) }),
   a("fade_clip", { clip, side: z.enum(["in", "out"]), seconds }),
   a("repeat_clip", { clip, times: z.number().int().min(2).max(12) }),
@@ -331,6 +335,14 @@ export function applyActions(project: Project, direction: Pick<Direction, "actio
         p = act.type === "approach" ? approach(p, c, own, act.side) : passBehind(p, c, own);
         break;
       }
+      case "set_shot": {
+        const ids = new Set(those(act.clip).filter((c) => !c.loop).map((c) => c.id));
+        if (!ids.size) throw new Unclear("A background sound has no moment of its own for the camera to go to.");
+        p = { ...p, clips: p.clips.map((c) => (ids.has(c.id) ? { ...c, shot: act.shot } : c)) };
+        break;
+      }
+      case "plan_camera": p = planShots(p); break;
+      case "set_picture": p = { ...p, picture: { ...p.picture, look: act.look, strength: 1 } }; break;
       case "add_event": addEvent(act); break;
     }
   }

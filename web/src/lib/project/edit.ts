@@ -81,7 +81,15 @@ export function duplicateClip(p: Project, id: string): Project {
   return { ...p, clips: [...p.clips, { ...c, id: newId("clip"), performanceId: c.performanceId ?? c.id, locked: false, start: Math.min(MAX_SECONDS, c.start + c.duration) }] };
 }
 
-export const deleteClip = (p: Project, id: string): Project => ({ ...p, clips: p.clips.filter((c) => c.id !== id) });
+export const deleteClip = (p: Project, ...ids: string[]): Project => ({ ...p, clips: p.clips.filter((c) => !ids.includes(c.id)) });
+
+/** Copies a group to right after itself, keeping the timing inside it. */
+export function duplicateClips(p: Project, ids: readonly string[]): Project {
+  const own = p.clips.filter((c) => ids.includes(c.id));
+  if (own.length < 2) return own[0] ? duplicateClip(p, own[0].id) : p;
+  const by = Math.max(...own.map((c) => c.start + c.duration)) - Math.min(...own.map((c) => c.start));
+  return { ...p, clips: [...p.clips, ...own.map((c) => ({ ...c, id: newId("clip"), performanceId: c.performanceId ?? c.id, locked: false, start: c.start + by }))] };
+}
 
 /** Moving a clip to another performer keeps its audio but marks it for re-voicing in the new voice. */
 export function moveClip(p: Project, id: string, start: number, performerId?: string): Project {
