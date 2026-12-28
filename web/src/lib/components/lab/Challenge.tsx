@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Check, Play, X } from "lucide-react";
 import { SOUND_ICON } from "./glyphs";
+import { EngineTest } from "./EngineTest";
 import auditions from "@content/auditions.json";
 import { Button, Modal } from "@/lib/components/ui";
 import { SHOW_TAKES } from "@/lib/store/show";
@@ -93,9 +94,10 @@ export function Challenge() {
 
   return (
     <div className="space-y-12">
+      <EngineTest />
       <section aria-label="Challenge">
         {!now ? (
-          <div className="relative isolate flex min-h-[26rem] flex-col justify-end gap-4 overflow-hidden rounded-2xl p-6 sm:p-10">
+          <div className="relative isolate flex min-h-[26rem] flex-col justify-end gap-4 overflow-hidden rounded-2xl p-6 ring-1 ring-[#FFF1D6]/12 sm:p-10">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/sets/station.jpg" alt="" className="absolute inset-0 -z-20 h-full w-full object-cover" />
             <span aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(75deg,#0E1020_20%,#0E1020b3_55%,#0E102026)] max-sm:bg-[#0E1020]/75" />
@@ -106,7 +108,7 @@ export function Challenge() {
             {!live && !SHOW_TAKES.length && <p className="text-sm text-[#FFCA58]">There are no recorded sounds in this build, and live voices are off, so the challenge cannot start.</p>}
           </div>
         ) : (
-          <div className="mx-auto max-w-2xl space-y-6 rounded-2xl bg-[#1C2040] p-5 sm:p-8">
+          <div className="mx-auto max-w-2xl space-y-6 rounded-2xl bg-[#1C2040] p-5 ring-1 ring-[#FFF1D6]/12 sm:p-8">
             <h2 className="sr-only">Can you recognize a world made entirely of voices?</h2>
             <div className="flex items-center justify-between gap-4">
               <p className="font-display text-lg font-bold">Sound {at + 1} of {trials.length}</p>

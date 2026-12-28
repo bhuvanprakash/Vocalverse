@@ -2,6 +2,8 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { Button, inputClass, Slider } from "@/lib/components/ui";
+import { GLASS } from "@/lib/components/studio/Room";
+import { Front } from "./Front";
 import { CATEGORIES, type Category, type Experiment } from "@/lib/lab/experiments";
 import { planJobs } from "@/lib/lab/plan";
 import { runPlan } from "@/lib/lab/run";
@@ -51,19 +53,16 @@ export function Experiments({ list, refresh }: { list: Experiment[]; refresh: ()
   };
 
   return (
-    <div className="space-y-10">
-      <div>
-        <h2 className="font-display text-3xl font-extrabold leading-tight sm:text-4xl">Pick a question. Hear Bulbul answer it.</h2>
-        <p className="mt-3 max-w-xl text-[#FFF1D6]/80">Each test has a sentence built to break something. Choose one and change the words, or choose several and compare.</p>
-      </div>
-      <form className="grid items-start gap-8 lg:grid-cols-[1.55fr_1fr]" onSubmit={(e) => { e.preventDefault(); void run(); }}>
+    <div>
+      <Front place="lab" title="Pick a question. Hear Bulbul answer it." cast={["person-heart", "heart"]}>Each test has a sentence built to break something. Choose one and change the words, or choose several and compare.</Front>
+      <form className={`${GLASS} mb-10 grid items-start gap-6 p-3 sm:p-5 lg:grid-cols-[1.7fr_1fr]`} onSubmit={(e) => { e.preventDefault(); void run(); }}>
         <fieldset>
           <legend className="sr-only">What are you testing?</legend>
           <div className="grid grid-cols-2 gap-2.5 xl:grid-cols-3">
             {CATEGORIES.map((c) => {
               const on = chosen.includes(c.id), Icon = TEST_ICON[c.id], mine = list.filter((e) => e.category === c.id && !e.item && e.ok), rated = mine.flatMap((e) => e.rating ?? []);
               return (
-                <label key={c.id} className={`flex cursor-pointer flex-col rounded-xl p-3.5 transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[#FFCA58] ${on ? "bg-[#9B78FF] text-[#15172B]" : "bg-[#1C2040] hover:bg-[#262b55]"}`}>
+                <label key={c.id} className={`flex cursor-pointer flex-col rounded-xl p-3.5 transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[#FFCA58] ${on ? "bg-[#9B78FF] text-[#15172B]" : "bg-[#2A2F57]/60 hover:bg-[#2A2F57]"}`}>
                   <span className="flex items-center justify-between"><Icon className={`h-6 w-6 ${on ? "" : "text-[#9B78FF]"}`} aria-hidden /><input type="checkbox" className="h-4 w-4 accent-[#15172B]" aria-label={c.id} checked={on} onChange={() => toggle(c.id)} /></span>
                   <b className="mt-2.5 font-display text-lg capitalize leading-tight">{c.id}</b>
                   <span className={`mt-0.5 flex-1 text-xs leading-snug ${on ? "" : "text-[#FFF1D6]/75"}`}>{c.ask}</span>
@@ -73,7 +72,7 @@ export function Experiments({ list, refresh }: { list: Experiment[]; refresh: ()
             })}
           </div>
         </fieldset>
-        <div className="space-y-4 rounded-xl bg-[#1C2040] p-5 lg:sticky lg:top-4">
+        <div className="space-y-4 p-2 sm:p-3 lg:sticky lg:top-4">
           <div>
             <h3 className="mb-2 font-display text-xl font-bold">What Bulbul will read</h3>
             {chosen.length === 1 ? (

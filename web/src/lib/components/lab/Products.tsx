@@ -4,6 +4,8 @@ import React, { useEffect, useState } from "react";
 import { Check, CircleDashed, TriangleAlert, type LucideIcon } from "lucide-react";
 import type { integrations } from "@/lib/server/registry";
 import { PRODUCT_ICON } from "./glyphs";
+import { GLASS } from "@/lib/components/studio/Room";
+import { Front } from "./Front";
 
 type Answer = ReturnType<typeof integrations>;
 type Product = Answer["products"][number];
@@ -37,21 +39,18 @@ export function Products() {
   const stages = rest.length ? [...STAGES, { name: "Also connected", why: "", has: rest.map((p) => p.product) }] : STAGES;
   return (
     <section aria-label="Sarvam products">
-      <div className="mb-10 grid items-end gap-x-12 gap-y-6 md:grid-cols-[1.4fr_1fr]">
-        <div>
-          <h2 className="font-display text-3xl font-extrabold leading-tight text-balance sm:text-4xl">{works} of {got.products.length} Sarvam products do a real job here.</h2>
-          <p className="mt-3 max-w-xl text-[#FFF1D6]/80">A product counts as working only after it has done one. This is the way a story passes through them.</p>
-        </div>
-        <div>
-          <p className="flex items-baseline justify-between text-sm"><span>Calls made by this server today</span><b className="tabular-nums">{got.calls} of {got.budget}</b></p>
-          <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-[#FFF1D6]/12"><div className="h-full rounded-full bg-[#54D6A5]" style={{ width: `${Math.min(100, (got.calls / Math.max(1, got.budget)) * 100)}%` }} /></div>
-        </div>
-      </div>
-      <ol className="grid gap-8 lg:grid-cols-3 lg:gap-5">
+      <Front place="station" title={`${works} of ${got.products.length} Sarvam products do a real job here.`} cast={["train"]}>
+          <p>A product counts as working only after it has done one. This is the way a story passes through them.</p>
+          <p className="mt-5 flex max-w-sm items-baseline justify-between text-sm"><span>Calls made by this server today</span><b className="tabular-nums">{got.calls} of {got.budget}</b></p>
+          <div className="mt-2 h-2.5 max-w-sm overflow-hidden rounded-full bg-[#FFF1D6]/12"><div className="h-full rounded-full bg-[#54D6A5]" style={{ width: `${Math.min(100, (got.calls / Math.max(1, got.budget)) * 100)}%` }} /></div>
+      </Front>
+      <ol className={`${GLASS} grid gap-8 p-5 sm:p-7 lg:grid-cols-3 lg:gap-5`}>
         {stages.map((s, n) => (
-          <li key={s.name}>
-            <div className="mb-4 flex items-start gap-3 lg:min-h-20">
-              <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#9B78FF] font-display text-lg font-extrabold text-[#15172B]">{n + 1}</span>
+          <li key={s.name} className="relative">
+            {/* The line the story travels along. */}
+            {n < stages.length - 1 && <span aria-hidden className="absolute left-[17px] top-9 -bottom-8 w-0.5 bg-[#9B78FF]/50 lg:bottom-auto lg:left-9 lg:-right-5 lg:top-[17px] lg:h-0.5 lg:w-auto" />}
+            <div className="mb-4 flex items-start gap-3 max-lg:relative lg:min-h-32 lg:flex-col">
+              <span aria-hidden className="relative grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#9B78FF] font-display text-lg font-extrabold text-[#15172B]">{n + 1}</span>
               <div><h3 className="font-display text-xl font-bold leading-9">{s.name}</h3><p className="text-sm text-[#FFF1D6]/75">{s.why}</p></div>
             </div>
             <ul className="space-y-3">{s.has.flatMap((k) => got.products.filter((p) => p.product === k)).map((p) => <Item key={p.product} p={p} />)}</ul>
@@ -66,7 +65,7 @@ function Item({ p }: { p: Product }) {
   const [name, why, tone, Mark] = p.module ? STATE[p.state] : (["Not connected", "", OFF, CircleDashed] as const), Icon = PRODUCT_ICON[p.product] ?? CircleDashed;
   const proof = [why, p.check && p.state !== "disabled" && p.state !== "available" && `Real test on ${day(p.check.at)}: it ${p.check.did}`, p.lastFailed && `${p.lastFailed.why} at ${when(p.lastFailed.at)}`, p.lastOk && `Last used at ${when(p.lastOk)}`, p.calls && `${p.calls} ${p.calls === 1 ? "call" : "calls"} since the server started`].filter(Boolean).join(". ");
   return (
-    <li className={`rounded-xl p-4 ${p.module ? "bg-[#1C2040]" : "border border-dashed border-[#FFF1D6]/25"}`}>
+    <li className={`rounded-xl p-4 ${p.module ? "relative bg-[#1C2040] ring-1 ring-inset ring-[#FFF1D6]/10" : "border border-dashed border-[#FFF1D6]/25"}`}>
       <div className="flex items-center gap-3">
         <Icon className={`h-6 w-6 shrink-0 ${p.module ? "text-[#FFCA58]" : "text-[#FFF1D6]/50"}`} aria-hidden />
         <h4 className="min-w-0 flex-1 font-display text-lg font-bold">{p.product}</h4>

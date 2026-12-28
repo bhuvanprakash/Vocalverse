@@ -4,6 +4,8 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Download, Printer } from "lucide-react";
 import evaluations from "@content/evaluations.json";
 import { Button } from "@/lib/components/ui";
+import { GLASS } from "@/lib/components/studio/Room";
+import { Front } from "./Front";
 import { experimentsCsv, type Experiment } from "@/lib/lab/experiments";
 import { reportMarkdown } from "@/lib/lab/report";
 import { buildResearchReport } from "@/lib/lab/results";
@@ -28,8 +30,10 @@ export function Report({ list }: { list: Experiment[] }) {
   const full = parts.filter((p) => !bare(p)), empty = parts.filter(bare);
   const figures = [[auditions.length, "recordings listened to"], [auditions.filter((a) => a.reviewStatus === "approved").length, "good enough to keep"], [list.length, "runs in this browser"], [votes.filter((v) => v.guess).length, "blind answers"]] as const;
   return (
-    <section aria-label="Beta report" className="grid grid-cols-[minmax(0,1fr)] items-start gap-8 lg:grid-cols-[14rem_minmax(0,1fr)] print:block">
-      <div className="space-y-6 lg:sticky lg:top-6 print:hidden">
+    <section aria-label="Beta report">
+      <div className="print:hidden"><Front place="office" title="Everything we heard, written down." cast={["announcer", "person-wind"]}>It fills in as you test. Take it with you, or print it.</Front></div>
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-8 lg:grid-cols-[14rem_minmax(0,1fr)] print:block">
+      <div className={`${GLASS} space-y-6 p-4 lg:sticky lg:top-6 print:hidden`}>
         <div className="flex flex-wrap gap-2 lg:flex-col lg:items-stretch">
           <Button tone="main" onClick={() => save(md, "text/markdown", "vocalverse-beta-report.md")}><Download className="h-4 w-4" aria-hidden />Export Markdown</Button>
           <Button onClick={() => save(JSON.stringify({ ...buildResearchReport(votes, auditions), experiments: list }, null, 2), "application/json", "vocalverse-beta-report.json")}>Export JSON</Button>
@@ -46,6 +50,7 @@ export function Report({ list }: { list: Experiment[] }) {
         {full.map((p) => <section key={p.title} id={slug(p.title)} className="mb-8 scroll-mt-6 space-y-2"><h3 className="font-display text-2xl font-bold">{p.title}</h3><Markdown text={p.body} /></section>)}
         {empty.length > 0 && <section className="border-t border-[#22243D]/25 pt-5"><h3 className="font-display text-lg font-bold">Nothing recorded yet</h3><p className="mt-1 max-w-[65ch]">{empty.map((p, i) => (i ? p.title.toLowerCase() : p.title)).join(", ")}. Run an experiment or play the blind challenge and these fill in by themselves.</p></section>}
       </article>
+      </div>
     </section>
   );
 }

@@ -3,6 +3,8 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Play } from "lucide-react";
 import { Button, Field, inputClass, LANGUAGE_NAMES, LANGUAGE_OPTIONS, Select } from "@/lib/components/ui";
+import { GLASS } from "@/lib/components/studio/Room";
+import { Figure, Front } from "./Front";
 import { readingOf, type Reading } from "@/lib/lab/analyse";
 import { SCALES, type Experiment } from "@/lib/lab/experiments";
 import { expectedRepeats, syllables } from "@/lib/lab/measure";
@@ -24,6 +26,8 @@ import takes from "@content/takes.json";
 const KEPT = (takes as { approved: { id: string; speaker: string }[] }).approved;
 const SHOWN = ["shreya_hi_news", "ashok_hi_character", "kunal_hi_kids"];
 const TINT = ["#FFCA58", "#54D6A5", "#9B78FF"];
+/** Somebody in a coat of the same colour. They mark the column, they are not a picture of the speaker. */
+const COAT: Record<string, string> = { "#FFCA58": "person-horse", "#54D6A5": "person-rain", "#9B78FF": "person-thunder" };
 const NEUTRAL = { pitch: 0, pace: 1, loudness: 1, temperature: 0.6 };
 /** The same four lines for every voice, or the numbers could not be compared. */
 const LINES: Record<string, Omit<Job, "model" | "speaker" | "language" | "settings">[]> = {
@@ -143,14 +147,13 @@ export function VoiceDna({ list, refresh }: { list: Experiment[]; refresh: () =>
   return (
     <div className="space-y-10">
       <div>
-        <h2 className="font-display text-3xl font-extrabold leading-tight sm:text-4xl">What makes a voice that voice?</h2>
-        <p className="mt-3 max-w-xl text-[#FFF1D6]/80">Compare up to three Bulbul voices. The numbers are measured from real recordings. The opinions come only from you.</p>
-      </div>
+      <Front place="concert" title="What makes a voice that voice?">Compare up to three Bulbul voices. The numbers are measured from real recordings. The opinions come only from you.</Front>
       <div className="grid gap-4 md:grid-cols-[repeat(auto-fit,minmax(16rem,1fr))]">
         {speakers.map((s, i) => <Portrait key={s} speaker={s} tint={TINT[i]} list={of(s)} busy={samples.some((k) => k.run.speaker === s && !(k.run.id in readings))} hear={(id) => void hear(id)} figures={[["Pitch", rows[3].of(of(s))], ["Speed", rows[1].of(of(s))], ["Pauses", rows[6].of(of(s))]]} />)}
       </div>
+      </div>
       <PitchMap lanes={speakers.map((s, i) => ({ speaker: s, tint: TINT[i], list: of(s) }))} hear={(id) => void hear(id)} />
-      <div className="grid items-start gap-x-8 gap-y-6 rounded-xl bg-[#1C2040] p-5 lg:grid-cols-[1.55fr_1fr]">
+      <div className="grid items-start gap-x-8 gap-y-6 rounded-2xl bg-[#1C2040] p-5 ring-1 ring-[#FFF1D6]/12 sm:p-7 lg:grid-cols-[1.55fr_1fr]">
         <div className="space-y-4">
           <h3 className="font-display text-xl font-bold">Choose the voices</h3>
           <Field label="Language"><Select value={language} options={LANGUAGE_OPTIONS} onChange={(l) => { setLanguage(l); setPicked([]); }} /></Field>
@@ -221,7 +224,9 @@ type Lane = { speaker: string; tint: string; list: Sample[] };
 function Portrait({ speaker, tint, list, busy, figures, hear }: Omit<Lane, "list"> & { list: Sample[]; busy: boolean; figures: [string, React.ReactNode][]; hear: (id: string) => void }) {
   const first = list[0]?.run, [name, style] = label(speaker).split(", ");
   return (
-    <article className="flex flex-col rounded-xl bg-[#1C2040] p-5" style={{ boxShadow: `inset 0 4px 0 ${tint}` }}>
+    <div className="flex flex-col">
+    <Figure of={COAT[tint]} className="h-36 self-center md:h-52" />
+    <article className={`${GLASS} flex flex-1 flex-col p-5`} style={{ borderTop: `4px solid ${tint}` }}>
       <div className="flex items-center justify-between gap-3">
         <h3 className="font-display text-2xl font-extrabold leading-tight">{name}<span className="block font-sans text-sm font-normal text-[#FFF1D6]/75">{style}</span></h3>
         {first && <button type="button" aria-label={`Hear ${name}`} onClick={() => hear(first.id)} className="grid h-12 w-12 shrink-0 place-items-center rounded-full text-[#15172B] hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFF1D6]" style={{ background: tint }}><Play className="h-5 w-5 translate-x-px fill-current" aria-hidden /></button>}
@@ -234,6 +239,7 @@ function Portrait({ speaker, tint, list, busy, figures, hear }: Omit<Lane, "list
         </>
       ) : <p className="mt-4 text-sm text-[#FFF1D6]/80">No recording of this voice here yet. Record the standard lines below to see its shape.</p>}
     </article>
+    </div>
   );
 }
 
@@ -242,7 +248,7 @@ function PitchMap({ lanes, hear }: { lanes: Lane[]; hear: (id: string) => void }
   const at = (hz: number) => Math.max(0, Math.min(100, (100 * Math.log(hz / PITCH.min)) / Math.log(PITCH.max / PITCH.min)));
   if (!lanes.some((l) => l.list.some((s) => s.reading?.f0))) return null;
   return (
-    <figure>
+    <figure className="rounded-2xl bg-[#1C2040] p-5 ring-1 ring-[#FFF1D6]/12 sm:p-7">
       <figcaption><h3 className="font-display text-2xl font-bold">How high, and how far it moves</h3><p className="mb-4 text-sm text-[#FFF1D6]/75">Each dot is the middle pitch of one recording. Press it to hear it. The bar covers the middle 80% of that voice.</p></figcaption>
       <div className="space-y-1">
         {lanes.map(({ speaker, tint, list }) => {

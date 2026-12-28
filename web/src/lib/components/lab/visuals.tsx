@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import evaluations from "@content/evaluations.json";
 import { loadAsset, peaks } from "@/lib/project/assets";
+import { GLASS } from "@/lib/components/studio/Room";
 
 /** The rhythm of a spelling: one bar for each beat, a gap at each comma. It shows what is written, not what will be heard. */
 export function Beats({ text, on, className = "h-6 w-24" }: { text: string; on?: boolean; className?: string }) {
@@ -45,7 +46,7 @@ export function Ratings() {
   const [at, setAt] = useState<(typeof heard)[number] | null>(null);
   if (!heard.length) return null;
   return (
-    <figure className="rounded-xl bg-[#1C2040] p-4 sm:p-6">
+    <figure className={`${GLASS} p-4 sm:p-7`}>
       <figcaption>
         <h3 className="font-display text-2xl font-bold">{heard.some((e) => e.rating > 3) ? "What sounded real" : "No spelling has passed 3 out of 5 yet"}</h3>
         <p className="mb-4 text-sm text-[#FFF1D6]/75">{heard.length} recordings made with this app, rated by one listener. Average {mean(heard).toFixed(1)}. Each dot is one recording. The tinted side is where a sound would pass for the real thing.</p>

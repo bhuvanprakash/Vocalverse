@@ -4,6 +4,8 @@ import React, { useMemo, useState } from "react";
 import evaluations from "@content/evaluations.json";
 import { Play } from "lucide-react";
 import { Button } from "@/lib/components/ui";
+import { Backdrop, GLASS } from "@/lib/components/studio/Room";
+import { Figure } from "./Front";
 import { findings, type Heard } from "@/lib/lab/findings";
 import { assetBuffers, previewBuffer } from "@/lib/project/assets";
 import { loadTake } from "@/lib/project/recorded";
@@ -23,23 +25,27 @@ export function Findings({ go }: { go: (tab: "experiments" | "foley" | "challeng
     if (found.recording(e)) void loadTake(e.id).then(({ asset }) => previewBuffer(assetBuffers.get(asset.id)!)).catch((err: Error) => setError(err.message));
   };
   return (
-    <div className="space-y-14">
-      <section aria-label="Speech against sounds" className="grid gap-x-12 gap-y-8 lg:grid-cols-[1.1fr_1fr]">
+    <div className="space-y-12">
+      <section aria-label="Speech against sounds" className="grid items-center gap-x-12 gap-y-8 lg:grid-cols-[1fr_1.15fr]">
+        <Backdrop of="theatre" />
         <div>
-          <h2 className="font-display text-3xl font-extrabold leading-tight sm:text-4xl">Bulbul acts far better than it imitates.</h2>
-          <p className="mt-3 max-w-xl text-[#FFF1D6]/80">We made {all.length} recordings, and one person listened to every one. Asked to speak in character, it passed {talk.kept} times in {talk.list.length}. Asked to be a train, a bell or a dog, it passed {noise.kept} times in {noise.list.length}.</p>
-          <p className="mt-3 max-w-xl text-[#FFF1D6]/80">That shaped the show: things on stage talk about their work more than they do it.</p>
+          <h1 className="text-balance font-display text-4xl font-extrabold leading-[1.05] sm:text-6xl">Bulbul acts far better than it imitates.</h1>
+          <p className="mt-5 max-w-xl text-[#FFF1D6]/90">We made {all.length} recordings, and one person listened to every one. Asked to speak in character, it passed {talk.kept} times in {talk.list.length}. Asked to be a train, a bell or a dog, it passed {noise.kept} times in {noise.list.length}.</p>
+          <p className="mt-3 max-w-xl text-[#FFF1D6]/90">That shaped the show: things on stage talk about their work more than they do it.</p>
           <div className="mt-5 flex flex-wrap gap-2">
-            <Button tone="main" onClick={() => go("experiments")}>Run your own test</Button>
+            <Button tone="main" className="!px-6 !py-3 !text-base" onClick={() => go("experiments")}>Run your own test</Button>
             <Button onClick={() => go("foley")}>Try a sound</Button>
             <Button onClick={() => go("challenge")}>Take the blind challenge</Button>
           </div>
         </div>
-        <div className="space-y-6">
-          {([["Speaking in character", talk], ["Imitating an object", noise]] as const).map(([name, g]) => (
-            <div key={name}>
-              <p className="flex items-baseline justify-between"><b>{name}</b><span><b className="font-display text-3xl font-extrabold">{pct(g)}%</b> <span className="text-sm text-[#FFF1D6]/70">kept</span></span></p>
-              <div className="mt-1 flex flex-wrap gap-1.5">
+        <div className={`${GLASS} divide-y divide-[#FFF1D6]/12 px-5 sm:px-7`}>
+          {([["Speaking in character", talk, "person-train"], ["Imitating an object", noise, "train"]] as const).map(([name, g, who]) => (
+            <div key={name} className="grid grid-cols-[5.5rem_1fr] items-end gap-x-4 pt-6 sm:grid-cols-[9rem_1fr] sm:gap-x-6">
+              <Figure of={who} className={`mx-auto max-h-44 !max-w-full transition-transform duration-300 motion-reduce:transition-none ${at && g.list.includes(at) ? "-translate-y-2 -rotate-3" : ""}`} />
+              <div className="pb-6">
+              <p><b className="font-display text-5xl font-extrabold leading-none sm:text-6xl">{pct(g)}%</b> <span className="text-sm text-[#FFF1D6]/80">kept</span></p>
+              <h2 className="font-display text-xl font-bold">{name}</h2>
+              <div className="mt-3 flex flex-wrap gap-1.5">
                 {g.list.map((e, i) => (
                   <button
                     key={i} type="button" onClick={() => hear(e)} onPointerEnter={() => setAt(e)} onFocus={() => setAt(e)}
@@ -48,9 +54,10 @@ export function Findings({ go }: { go: (tab: "experiments" | "foley" | "challeng
                   >{e.reviewStatus !== "approved" ? <span aria-hidden>×</span> : found.recording(e) ? <Play className="h-3.5 w-3.5 fill-current" aria-hidden /> : <span aria-hidden>✓</span>}</button>
                 ))}
               </div>
+              </div>
             </div>
           ))}
-          <div className="min-h-24 border-l-4 border-[#9B78FF] pl-3 text-sm" aria-live="polite">
+          <div className="min-h-28 py-5 text-sm" aria-live="polite">
             {error ? <p className="text-[#FF8B92]">{error}</p> : at ? (
               <>
                 <p className="line-clamp-2">{at.text}</p>
@@ -75,12 +82,12 @@ function Waits() {
   const far = Math.ceil(Math.max(...all.map((e) => e.durationSec)) / 2) * 2;
   const x = (s: number) => L + (s / far) * (W - L - 12), y = (ms: number) => H - B - (ms / top) * (H - B - 12);
   return (
-    <figure>
+    <figure className={`${GLASS} p-5 sm:p-8`}>
       <figcaption>
         <h2 className="font-display text-2xl font-bold">You wait about {(short / 1000).toFixed(1)} s for a short line, {(long / 1000).toFixed(1)} s for a long one.</h2>
         <p className="mb-3 max-w-2xl text-sm text-[#FFF1D6]/75">Middle values for lines under 3 seconds and over 5. Each dot is one of the same {all.length} requests to bulbul:v4-flash, sent from our own server.</p>
       </figcaption>
-      <div className="relative max-w-4xl" onPointerLeave={() => setAt(null)}>
+      <div className="relative" onPointerLeave={() => setAt(null)}>
         <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={`Waiting time against length of speech. Short lines ${short} milliseconds, long lines ${long} milliseconds, in the middle.`}>
           {Array.from({ length: top / 500 + 1 }, (_, i) => i * 500).map((ms) => <g key={ms}><line x1={L} x2={W - 12} y1={y(ms)} y2={y(ms)} stroke="#FFF1D6" strokeOpacity={ms ? 0.1 : 0.35} /><text x={L - 8} y={y(ms) + 4} textAnchor="end" fontSize="11" fill="#FFF1D6" fillOpacity="0.7">{ms / 1000} s</text></g>)}
           {Array.from({ length: far / 2 + 1 }, (_, i) => i * 2).map((s) => <text key={s} x={x(s)} y={H - B + 16} textAnchor="middle" fontSize="11" fill="#FFF1D6" fillOpacity="0.7">{s}</text>)}
@@ -91,7 +98,7 @@ function Waits() {
         </svg>
         {at && <p className="pointer-events-none absolute z-10 w-52 -translate-x-1/2 -translate-y-full rounded-md bg-[#2A2F57] px-3 py-2 text-xs shadow-lg" style={{ left: `clamp(6.5rem, ${(x(at.durationSec) / W) * 100}%, calc(100% - 6.5rem))`, top: `calc(${(y(at.latencyMs) / H) * 100}% - 12px)` }}><b>{at.latencyMs} ms</b> for {at.durationSec.toFixed(1)} s<span className="line-clamp-2 text-[#FFF1D6]/75">{at.text}</span></p>}
       </div>
-      <details className="mt-2 max-w-4xl text-sm">
+      <details className="mt-2 text-sm">
         <summary className="cursor-pointer text-xs font-bold text-[#FFCA58]">See the numbers</summary>
         <div className="mt-2 max-h-72 overflow-auto"><table className="w-full text-left text-xs"><thead><tr><th scope="col" className="pr-4">Line</th><th scope="col" className="pr-4">Speech</th><th scope="col">Wait</th></tr></thead>
           <tbody>{all.map((e, i) => <tr key={i} className="border-t border-[#FFF1D6]/10"><td className="py-1 pr-4">{e.text}</td><td className="whitespace-nowrap pr-4 tabular-nums">{e.durationSec.toFixed(1)} s</td><td className="whitespace-nowrap tabular-nums">{e.latencyMs} ms</td></tr>)}</tbody></table></div>
