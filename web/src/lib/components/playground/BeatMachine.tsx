@@ -2,17 +2,19 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Dices, Download, Pause, Play } from "lucide-react";
+import { Dices, Pause, Play, Volume2, VolumeX } from "lucide-react";
 import { Button, inputClass, Slider } from "@/lib/components/ui";
 import { barSeconds, beatProject, pattern, PATTERN_NAMES, shuffled, stepAt, STEPS, WORDS, type Beat, type Row, type Sound } from "@/lib/audio/beatbox";
 import { vocalEngine } from "@/lib/audio/engine";
-import { renderProject } from "@/lib/audio/render";
+import { renderParts, renderProject } from "@/lib/audio/render";
 import { addAsset, assetBuffers, levelOf, loadAsset, requestSpeech } from "@/lib/project/assets";
 import { detectLanguage, stationPerformer, voiceRequest } from "@/lib/project/cast";
-import { download } from "@/lib/project/files";
 import { loadTake } from "@/lib/project/recorded";
 import { LIMIT, type Asset } from "@/lib/project/schema";
 import { createProject, useStudio } from "@/lib/project/store";
+import type { ActorId } from "@/lib/types";
+import { Backdrop, GLASS } from "@/lib/components/studio/Room";
+import { ExportSound, type Way } from "./ExportSound";
 
 const KEY = "vocalverse-beat-v1";
 const AHEAD = 0.12;
@@ -21,6 +23,10 @@ const firstRows = (): Row[] => {
   const { on } = pattern(PATTERN_NAMES[0]);
   return WORDS.map((w, i) => ({ id: w.id, actor: w.actor, on: on[i], rate: w.rate, mute: false, sound: { word: w.word, assetId: `take-${w.take}`, from: w.from, to: w.to, gain: w.gain } }));
 };
+/** Where each ready-made beat is played. Anything else is a concert. */
+const PLACE: Record<string, string> = { "Chai break": "market", "Night train": "station", "Pigeon solo": "rooftop", "Late announcement": "airport" };
+/** The band, left to right, and how tall each stands. Pictures of this show's own 3D models. */
+const BAND: [ActorId, string][] = [["announcer", "h-[92%]"], ["chai", "h-[88%]"], ["train", "h-[84%]"], ["pigeon", "h-[78%]"], ["thunder", "h-[48%]"]];
 type Saved = { beat: Beat; own: Record<string, Asset> };
 
 /** Words cut from real performances, played as drums. The audio clock keeps time; React only draws the grid. */
@@ -36,8 +42,9 @@ export function BeatMachine() {
   const now = useRef(beat);
   now.current = beat;
   const own = useRef<Record<string, Asset>>({});
-  const faces = useRef<Record<string, HTMLElement | null>>({});
-  const head = useRef<HTMLDivElement>(null);
+  const band = useRef<Partial<Record<ActorId, HTMLElement | null>>>({}), words = useRef<Partial<Record<ActorId, HTMLElement | null>>>({});
+  const grid = useRef<HTMLDivElement>(null);
+  const paint = useRef<{ row: string; step: number; on: boolean; moved: boolean } | null>(null);
   const sounding = useRef<Record<string, { src: AudioBufferSourceNode; gain: GainNode } | undefined>>({});
   const stop = useRef<(() => void) | null>(null);
   const saved = useRef(false);
@@ -89,14 +96,20 @@ export function BeatMachine() {
     const mine = { src, gain };
     sounding.current[row.id] = mine;
     src.onended = () => { gain.disconnect(); if (sounding.current[row.id] === mine) sounding.current[row.id] = undefined; };
-    setTimeout(() => faces.current[row.id]?.animate([{ transform: "translateY(0) scale(1)" }, { transform: "translateY(-3px) scale(1.18, 1.3)" }, { transform: "translateY(0) scale(1)" }], { duration: 220, easing: "ease-out" }), (when - ctx.currentTime) * 1000);
+    setTimeout(() => {
+      const word = words.current[row.actor], still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (word) { word.textContent = row.sound.word; word.animate([{ opacity: 1, transform: still ? "none" : "translateY(10px) scale(.8)" }, { opacity: 1, transform: "none", offset: 0.2 }, { opacity: 0, transform: "none" }], { duration: 650, easing: "ease-out" }); }
+      if (!still) band.current[row.actor]?.animate([{ transform: "none" }, { transform: "translateY(-9%) scale(.97, 1.07)", offset: 0.3 }, { transform: "scale(1.05, .95)", offset: 0.75 }, { transform: "none" }], { duration: 260, easing: "ease-out" });
+    }, (when - ctx.currentTime) * 1000);
   }, []);
 
   const toggle = useCallback(async () => {
     if (stop.current) return stop.current();
     if (!(await vocalEngine.unlock()) || !vocalEngine.output) return setError("Your browser blocked sound. Press play again.");
     const ctx = vocalEngine.output.context;
-    let step = 0, bar = ctx.currentTime + 0.08, raf = 0;
+    let step = 0, bar = ctx.currentTime + 0.08, raf = 0, lit = -1;
+    // The lit column is marked on the page itself, so playing never redraws the grid.
+    const light = (n: number) => { lit = n; grid.current?.querySelectorAll<HTMLElement>("[data-step]").forEach((el) => el.toggleAttribute("data-now", Number(el.dataset.step) === n)); };
     const queue: { step: number; at: number }[] = [];
     const pump = () => {
       for (;;) {
@@ -110,7 +123,7 @@ export function BeatMachine() {
     };
     const draw = () => {
       while (queue[1] && queue[1].at <= ctx.currentTime) queue.shift();
-      if (head.current && queue[0]) { head.current.style.opacity = "1"; head.current.style.left = `${(queue[0].step / STEPS) * 100}%`; }
+      if (queue[0] && queue[0].at <= ctx.currentTime && queue[0].step !== lit) light(queue[0].step);
       raf = requestAnimationFrame(draw);
     };
     pump();
@@ -120,7 +133,7 @@ export function BeatMachine() {
       clearInterval(timer);
       cancelAnimationFrame(raf);
       for (const s of Object.values(sounding.current)) s?.src.stop();
-      if (head.current) head.current.style.opacity = "0";
+      light(-1);
       stop.current = null;
       setPlaying(false);
     };
@@ -138,6 +151,12 @@ export function BeatMachine() {
     addEventListener("keydown", onKey);
     return () => removeEventListener("keydown", onKey);
   }, [hit, toggle]);
+
+  useEffect(() => {
+    const up = () => setTimeout(() => { paint.current = null; });
+    addEventListener("pointerup", up);
+    return () => removeEventListener("pointerup", up);
+  }, []);
 
   const setRow = (id: string, change: (r: Row) => Partial<Row>) => setBeat((b) => ({ ...b, rows: b.rows.map((r) => (r.id === id ? { ...r, ...change(r) } : r)) }));
   const lay = (on: boolean[][], more: Partial<Beat> = {}) => setBeat((b) => ({ ...b, ...more, rows: b.rows.map((r, i) => ({ ...r, on: on[i] })) }));
@@ -159,35 +178,66 @@ export function BeatMachine() {
     if (!stop.current && (await vocalEngine.unlock())) hit({ ...row, sound, rate: 1 });
   });
   const project = (bars: number) => beatProject(beat, bars, Object.values(cast), own.current);
+  const ways: Way[] = [
+    { id: "mix", label: "4 bars", about: "The beat with its last echo.", sound: async (signal, onProgress) => (await renderProject(project(4), assetBuffers, { signal, onProgress })).audio },
+    { id: "loop", label: "A loop of 4 bars", about: `Exactly 4 bars at ${beat.tempo} bpm. It goes round without a seam and fits on a music timeline.`, loops: true, sound: async (signal, onProgress) => {
+      // The first of five bars is dropped, so the loop starts with the echo of the bar before it.
+      const bar = barSeconds(beat.tempo), { audio } = await renderProject(project(5), assetBuffers, { to: bar * 5, signal, onProgress }), at = Math.round(bar * audio.sampleRate);
+      return { ...audio, channels: audio.channels.map((c) => c.slice(at, at + Math.round(bar * 4 * audio.sampleRate))) };
+    } },
+    { id: "voices", label: "One file per voice, zipped", about: "4 bars of each person alone, to mix somewhere else.", parts: async (signal, onProgress) => (await renderParts(project(4), assetBuffers, { signal, onProgress })).parts.map((k) => ({ name: k.name, sound: k.result.audio })) },
+  ];
+  const setStep = (id: string, step: number, on: boolean) => setRow(id, (q) => ({ on: q.on.map((v, k) => (k === step ? on : v)) }));
+  const chosen = PATTERN_NAMES.find((n) => { const { on } = pattern(n); return beat.rows.every((r, i) => r.on.every((v, k) => v === on[i][k])); });
   const empty = !beat.rows.some((r) => !r.mute && r.on.some(Boolean));
 
   return (
-    <section aria-label="Beat Machine" className="space-y-6">
-      <p className="max-w-2xl text-[#FFF1D6]/75">No drum samples here. Every hit is a word somebody said, cut from this show&rsquo;s own Sarvam Bulbul recordings. Playing costs nothing.</p>
-      <div className="flex flex-wrap items-end gap-x-6 gap-y-4">
-        <Button tone="main" className="min-h-12 min-w-32 px-6 !text-base" disabled={!ready} onClick={() => void toggle()}>{playing ? <Pause className="h-5 w-5" aria-hidden /> : <Play className="h-5 w-5" aria-hidden />}{!ready && !error ? "Loading…" : playing ? "Pause" : "Play"}</Button>
-        <div className="w-40"><Slider label="Tempo" value={beat.tempo} min={60} max={160} step={1} show={(v) => `${v} bpm`} onChange={(tempo) => setBeat((b) => ({ ...b, tempo }))} /></div>
-        <div className="w-32"><Slider label="Swing" value={beat.swing} min={0} max={1} step={0.05} show={(v) => `${Math.round(v * 100)}%`} onChange={(swing) => setBeat((b) => ({ ...b, swing }))} /></div>
-        <div role="group" aria-label="Patterns" className="flex flex-wrap gap-1">
-          {PATTERN_NAMES.map((n) => <Button key={n} onClick={() => { const { on, ...more } = pattern(n); lay(on, more); }}>{n}</Button>)}
-          <Button onClick={() => lay(shuffled(beat.rows.length))}><Dices className="h-4 w-4" aria-hidden />Surprise me</Button>
-          <Button tone="quiet" onClick={() => lay(beat.rows.map(() => Array(STEPS).fill(false)))}>Clear</Button>
+    <section aria-label="Beat Machine">
+      <Backdrop of={chosen ? PLACE[chosen] : "concert"} />
+      <div className="flex flex-wrap items-end justify-between gap-x-6">
+        <div className="max-w-xs pb-6 md:self-center">
+          <h2 className="text-balance font-display text-3xl font-extrabold leading-tight">Every drum is a word somebody said.</h2>
+          <p className="mt-2 text-[#FFF1D6]/90">No samples. Five voices, cut from this show&rsquo;s own Sarvam Bulbul recordings. Playing costs nothing.</p>
+        </div>
+        {/* The band stands on the machine, and whoever is heard jumps. */}
+        <div role="group" aria-label="The band" className="flex h-24 w-full items-end justify-between sm:h-52 md:w-auto md:justify-end md:gap-3 lg:gap-6">
+          {BAND.map(([id, tall]) => {
+            const mine = beat.rows.filter((r) => r.actor === id), off = mine.every((r) => r.mute), name = cast[id].name;
+            return (
+              <button key={id} type="button" disabled={!ready} aria-label={`Hear ${name}, ${cast[id].object}`} onClick={() => void vocalEngine.unlock().then((ok) => ok && hit(mine.find((r) => !r.mute) ?? mine[0]))}
+                className={`relative flex h-full items-end justify-center rounded-lg transition-opacity focus-visible:outline-2 focus-visible:outline-[#FFCA58] ${id === "thunder" ? "pb-10 sm:pb-20" : ""} ${off ? "opacity-35" : ""}`}>
+                <span ref={(el) => { words.current[id] = el; }} aria-hidden className="pointer-events-none absolute -top-5 z-10 whitespace-nowrap rounded-full px-3 py-0.5 font-display text-lg font-bold text-[#15172B] opacity-0 sm:text-xl" style={{ background: cast[id].color }} />
+                <span ref={(el) => { band.current[id] = el; }} className={`flex ${tall} origin-bottom items-end`}><img src={`/band/${id}.webp`} alt="" draggable={false} className="h-full w-auto max-w-none drop-shadow-[0_6px_10px_rgba(0,0,0,.55)]" /></span>
+              </button>
+            );
+          })}
         </div>
       </div>
-      {error && <p role="alert" className="text-sm text-[#FF8B92]">{error}</p>}
 
-      <div className="-mx-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0">
-        <div className="relative min-w-[46rem]">
-          <div className="pointer-events-none absolute inset-y-0 left-[13.5rem] right-24" aria-hidden><div ref={head} className="absolute inset-y-0 rounded-md bg-[#FFF1D6]/12 opacity-0" style={{ width: `${100 / STEPS}%` }} /></div>
+      <div className={`${GLASS} !bg-[#0E1020]/85`}>
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-4 border-b border-[#FFF1D6]/12 p-4 sm:px-5">
+          <Button tone="main" className="min-h-14 min-w-36 !rounded-full max-sm:w-full px-7 !text-lg" disabled={!ready} onClick={() => void toggle()}>{playing ? <Pause className="h-5 w-5 fill-current" aria-hidden /> : <Play className="h-5 w-5 fill-current" aria-hidden />}{!ready && !error ? "Loading…" : playing ? "Pause" : "Play"}</Button>
+          <div className="w-36 max-sm:flex-1"><Slider label="Tempo" value={beat.tempo} min={60} max={160} step={1} show={(v) => `${v} bpm`} onChange={(tempo) => setBeat((b) => ({ ...b, tempo }))} /></div>
+          <div className="w-28 max-sm:flex-1"><Slider label="Swing" value={beat.swing} min={0} max={1} step={0.05} show={(v) => `${Math.round(v * 100)}%`} onChange={(swing) => setBeat((b) => ({ ...b, swing }))} /></div>
+          <div role="group" aria-label="Patterns" className="flex flex-wrap items-center gap-2 max-sm:w-full lg:ml-auto">
+            {PATTERN_NAMES.map((n) => (
+              <button key={n} type="button" aria-pressed={chosen === n} onClick={() => { const { on, ...more } = pattern(n); lay(on, more); }} className={`relative isolate flex h-14 w-[6.75rem] items-end max-sm:w-[calc(50%-0.25rem)] overflow-hidden rounded-lg p-1.5 text-left text-xs font-bold leading-tight focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFCA58] ${chosen === n ? "ring-2 ring-[#FFCA58]" : "hover:ring-2 hover:ring-[#FFF1D6]/40"}`}>
+                <img src={`/sets/${PLACE[n]}.jpg`} alt="" className="absolute inset-0 -z-10 h-full w-full object-cover" /><span aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-t from-[#0E1020] to-[#0E1020]/10" />{n}
+              </button>
+            ))}
+          </div>
+        </div>
+        {error && <p role="alert" className="px-5 pt-4 text-sm text-[#FF8B92]">{error}</p>}
+
+        <div ref={grid} className="px-3 py-3 sm:px-5">
+          <div aria-hidden className="hidden grid-cols-[13rem_1fr_7.5rem] md:grid"><span /><div className="grid grid-cols-4">{[0, 1, 2, 3].map((k) => <span key={k} className="pl-2 font-display text-sm font-bold text-[#FFF1D6]/60">{k + 1}</span>)}</div></div>
           {beat.rows.map((r, n) => {
             const who = cast[r.actor];
             return (
-              <div key={r.id} role="group" aria-label={`${who.name}: ${r.sound.word}`} className={`flex h-14 items-center border-b border-[#FFF1D6]/8 ${r.mute ? "opacity-45" : ""}`}>
-                <div className="flex w-[13.5rem] shrink-0 items-center gap-2.5 pl-1.5 pr-3">
-                  <button type="button" aria-label={`Hear ${r.sound.word}`} title={`Hear it (${n + 1})`} disabled={!ready} onClick={() => void vocalEngine.unlock().then((ok) => ok && hit(r))} className="shrink-0 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFCA58]">
-                    <span ref={(el) => { faces.current[r.id] = el; }} className="relative block h-9 w-9 rounded-full" style={{ background: who.color }}>
-                      <span className="absolute left-2 top-2.5 h-1.5 w-1.5 rounded-full bg-[#15172B]" /><span className="absolute right-2 top-2.5 h-1.5 w-1.5 rounded-full bg-[#15172B]" /><span className="absolute bottom-2 left-1/2 h-1.5 w-3 -translate-x-1/2 rounded-full bg-[#15172B]" />
-                    </span>
+              <div key={r.id} role="group" aria-label={`${who.name}: ${r.sound.word}`} className={`grid grid-cols-[1fr_7.5rem] items-center gap-y-1 py-1.5 md:grid-cols-[13rem_1fr_7.5rem] md:py-0 ${r.mute ? "opacity-45" : ""}`}>
+                <div className="flex min-w-0 items-center gap-2.5 pr-3">
+                  <button type="button" aria-label={`Hear ${r.sound.word}`} title={`Hear it (${n + 1})`} disabled={!ready} onClick={() => void vocalEngine.unlock().then((ok) => ok && hit(r))} className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full transition-transform hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFCA58] motion-reduce:transform-none" style={{ background: `color-mix(in oklab, ${who.color} 55%, #0E1020)` }}>
+                    <img src={`/band/${r.actor}.webp`} alt="" draggable={false} className="h-full w-full object-cover object-top" />
                   </button>
                   {editing?.row === r.id ? (
                     <form className="flex min-w-0 flex-1 gap-1" onSubmit={(e) => { e.preventDefault(); if (editing.text.trim()) void say(r, editing.text.trim()); }}>
@@ -197,35 +247,42 @@ export function BeatMachine() {
                   ) : (
                     <button type="button" title={live ? "Change the word (1 Bulbul request)" : "New words need live Sarvam access on the server"} disabled={!live} onClick={() => setEditing({ row: r.id, text: "" })} className="min-w-0 flex-1 rounded text-left enabled:hover:text-[#FFCA58] focus-visible:outline-2 focus-visible:outline-[#FFCA58] disabled:cursor-default">
                       <span className="block truncate font-display text-lg font-bold leading-tight">{r.sound.word}</span>
-                      <span className="block truncate text-xs text-[#FFF1D6]/60">{who.name}, {who.object}</span>
+                      <span className="block truncate text-xs text-[#FFF1D6]/70">{who.name}, {who.object}</span>
                     </button>
                   )}
                 </div>
-                <div className="grid flex-1" style={{ gridTemplateColumns: `repeat(${STEPS}, 1fr)` }}>
+                <div className="grid grid-cols-8 max-md:order-last max-md:col-span-2 md:grid-cols-[repeat(16,minmax(0,1fr))]">
                   {r.on.map((on, i) => (
                     <button
-                      key={i} type="button" aria-pressed={on} aria-label={`${r.sound.word}, step ${i + 1}`}
-                      onClick={() => { setRow(r.id, (q) => ({ on: q.on.map((v, k) => (k === i ? !v : v)) })); if (!on && !playing && ready) void vocalEngine.unlock().then((ok) => ok && hit(r)); }}
-                      className="group/step h-14 px-[3px] py-1.5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#FFCA58]"
+                      key={i} type="button" data-step={i} aria-pressed={on} aria-label={`${r.sound.word}, step ${i + 1}`}
+                      // With a mouse, pressing and pulling along a row fills it, or empties it.
+                      onPointerDown={(e) => { if (e.pointerType === "mouse" && e.button === 0) paint.current = { row: r.id, step: i, on: !on, moved: false }; }}
+                      onPointerEnter={() => { const p = paint.current; if (!p || (p.row === r.id && p.step === i && !p.moved)) return; if (!p.moved) { p.moved = true; setStep(p.row, p.step, p.on); } setStep(r.id, i, p.on); }}
+                      onClick={() => { if (paint.current?.moved) return; setStep(r.id, i, !on); if (!on && !playing && ready) void vocalEngine.unlock().then((ok) => ok && hit(r)); }}
+                      className={`group/step h-11 select-none py-1 pr-1 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#FFCA58] md:h-12 ${i % 4 ? "" : "pl-2"}`}
                     >
-                      <span className={`block h-full rounded-md ${on ? "" : i % 8 < 4 ? "bg-[#2A2F57] group-hover/step:bg-[#3b427a]" : "bg-[#212547] group-hover/step:bg-[#3b427a]"}`} style={on ? { background: who.color } : undefined} />
+                      <span className={`block h-full rounded-md transition-[background-color,box-shadow,scale] duration-150 motion-reduce:transition-none ${on ? "shadow-[inset_0_2px_0_#ffffff55,0_0_14px_-2px_var(--ink)] [background:var(--ink)] group-data-[now]/step:scale-110 group-data-[now]/step:[background:#FFF1D6] group-data-[now]/step:shadow-[0_0_22px_2px_var(--ink)]" : "bg-[#2A2F57] group-hover/step:bg-[#434a86] group-data-[now]/step:bg-[#4b5290]"}`} style={{ "--ink": who.color } as React.CSSProperties} />
                     </button>
                   ))}
                 </div>
-                <div className="flex w-24 shrink-0 items-center gap-1 pl-3">
-                  <input type="range" aria-label={`${r.sound.word}: pitch`} title="Pitch and speed" className="w-12 accent-[#FFCA58]" min={0.5} max={2} step={0.02} value={r.rate} onChange={(e) => setRow(r.id, () => ({ rate: Number(e.target.value) }))} />
-                  <Button tone="quiet" className={`px-1.5 ${r.mute ? "text-[#FF8B92]" : ""}`} aria-pressed={r.mute} aria-label={`Mute ${r.sound.word}`} onClick={() => setRow(r.id, (q) => ({ mute: !q.mute }))}>M</Button>
+                <div className="flex items-center gap-1 pl-3">
+                  <input type="range" aria-label={`${r.sound.word}: pitch`} title="Pitch and speed" className="w-16 accent-[#FFCA58]" min={0.5} max={2} step={0.02} value={r.rate} onChange={(e) => setRow(r.id, () => ({ rate: Number(e.target.value) }))} />
+                  <Button tone="quiet" className={`!min-h-10 px-2 ${r.mute ? "text-[#FF8B92]" : ""}`} aria-pressed={r.mute} aria-label={`Mute ${r.sound.word}`} title={r.mute ? "Let them play" : "Mute"} onClick={() => setRow(r.id, (q) => ({ mute: !q.mute }))}>{r.mute ? <VolumeX className="h-4 w-4" aria-hidden /> : <Volume2 className="h-4 w-4" aria-hidden />}</Button>
                 </div>
               </div>
             );
           })}
         </div>
-      </div>
 
-      <div className="flex flex-wrap items-center gap-2">
-        <Button disabled={!ready || empty || busy !== ""} onClick={() => void guard("wav", async () => download((await renderProject(project(4), assetBuffers)).wav, "vocalverse-beat.wav"))}><Download className="h-4 w-4" aria-hidden />{busy === "wav" ? "Mixing…" : "Download 4 bars"}</Button>
-        <Button disabled={!ready || empty || busy !== ""} onClick={() => void guard("send", async () => router.push(`/studio/${await createProject(project(beat.rows.reduce((n, r) => n + r.on.filter(Boolean).length, 0) * 2 > LIMIT.clips ? 1 : 2))}`))}>Send to Studio</Button>
-        <p className="text-xs text-[#FFF1D6]/60 max-sm:hidden">Keys 1 to 8 play the voices. Your beat is saved in this browser.</p>
+        <div className="flex flex-wrap items-center gap-2 border-t border-[#FFF1D6]/12 p-4 sm:px-5">
+          <Button className="!min-h-11 !px-4" onClick={() => lay(shuffled(beat.rows.length))}><Dices className="h-4 w-4" aria-hidden />Surprise me</Button>
+          <Button tone="quiet" className="!min-h-11" onClick={() => lay(beat.rows.map(() => Array(STEPS).fill(false)))}>Clear</Button>
+          <p className="text-xs text-[#FFF1D6]/75 max-lg:hidden">Drag along a row to fill it. Keys 1 to 8 play the voices, space starts and stops.</p>
+          <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
+            <ExportSound name="vocalverse-beat" ways={ways} disabled={!ready || empty || busy !== ""} onOpen={() => { if (playing) void toggle(); }} />
+            <Button className="!min-h-11 !px-4" disabled={!ready || empty || busy !== ""} onClick={() => void guard("send", async () => router.push(`/studio/${await createProject(project(beat.rows.reduce((n, r) => n + r.on.filter(Boolean).length, 0) * 2 > LIMIT.clips ? 1 : 2))}`))}>Send to Studio</Button>
+          </div>
+        </div>
       </div>
     </section>
   );
