@@ -10,6 +10,7 @@ import { addAsset, assetBuffers, loadAssets, requestSpeech } from "@/lib/project
 import { detectLanguage, stationPerformer, voiceRequest } from "@/lib/project/cast";
 import { patchClip, patchPerformer } from "@/lib/project/edit";
 import { blankProject, EFFECTS, migrateProject, newClip, newId, type Performer, type Project } from "@/lib/project/schema";
+import { loadTake } from "@/lib/project/recorded";
 import { createProject, useStudio } from "@/lib/project/store";
 import { ACTOR_IDS, type ActorId } from "@/lib/types";
 
@@ -21,9 +22,25 @@ function fresh(): Project {
   const performers = ACTOR_IDS.map((id, i) => ({ ...stationPerformer(id), x: Math.round((-6 + i * 1.33) * 10) / 10 }));
   return {
     ...blankProject("Mouth Machine mix"), performers,
-    clips: performers.map((p, i) => newClip(p.id, { kind: "foley", loop: true, duration: LENGTH, start: 0, fadeIn: 0.3, text: samples(p.id as ActorId).find((t) => /[\u0900-\u097F]/.test(t)) ?? samples(p.id as ActorId)[0], gain: i > 7 ? 0.8 : 1 })),
+    clips: performers.map((p, i) => newClip(p.id, { kind: "foley", loop: true, duration: LENGTH, start: 0, fadeIn: 0.3, text: auditions.find((a) => a.id === `${p.id}-2`)?.text ?? samples(p.id as ActorId)[0], gain: i > 7 ? 0.8 : 1 })),
     loop: { start: 0, end: LENGTH },
   };
+}
+
+/** Puts approved recordings on the faders that have none, so there is something to play before anything is spent. */
+async function withApproved(p: Project): Promise<Project> {
+  let next = p;
+  for (const id of ["pigeon", "chai", "announcer"]) {
+    const clip = next.clips.find((c) => c.performerId === id && !c.assetId);
+    if (!clip) continue;
+    try {
+      const { take, asset } = await loadTake(`${id}-2`);
+      if (clip.text === take.text) next = patchClip({ ...next, assets: { ...next.assets, [asset.id]: asset } }, clip.id, { assetId: asset.id, stale: false });
+    } catch {
+      // That fader stays silent until it is performed.
+    }
+  }
+  return next;
 }
 
 /** Ten mouths on ten faders. Same engine as the Studio. */
@@ -49,7 +66,8 @@ export function MouthMachine() {
     }
     setP(start);
     void loadAssets(start.clips.flatMap((c) => c.assetId ?? [])).then((gone) => {
-      if (gone.length) setP((q) => q && { ...q, clips: q.clips.map((c) => (c.assetId && gone.includes(c.assetId) ? { ...c, assetId: null } : c)) });
+      const whole = { ...start, clips: start.clips.map((c) => (c.assetId && gone.includes(c.assetId) ? { ...c, assetId: null } : c)) };
+      return withApproved(whole).then((q) => setP((now) => (now === start ? q : now)));
     });
     player.onStateChange = () => setPlaying(player.playing);
     let raf = 0;
@@ -106,7 +124,7 @@ export function MouthMachine() {
         <Button tone="main" disabled={!ready} onClick={() => (player.playing ? player.pause() : void player.play(p, assetBuffers))}>{playing ? "Stop" : "Play all"}</Button>
         {silent.length > 0 && <Button disabled={!live} onClick={() => void perform(silent)}>Perform {silent.length} {silent.length === 1 ? "sound" : "sounds"} ({silent.length} Bulbul {silent.length === 1 ? "request" : "requests"})</Button>}
         <Button tone="quiet" onClick={() => { try { localStorage.setItem(KEY, JSON.stringify(p)); setStatus("Mix saved in this browser."); } catch { setError("Browser storage is full."); } }}>Save mix</Button>
-        <Button tone="quiet" onClick={() => { setStatus("Back to the default mix."); player.pause(); setP(fresh()); }}>Reset</Button>
+        <Button tone="quiet" onClick={() => { setStatus("Back to the default mix."); player.pause(); void withApproved(fresh()).then(setP); }}>Reset</Button>
         <Button tone="quiet" disabled={!ready} onClick={() => void createProject({ ...p, id: newId("project"), loop: null, clips: p.clips.map((c) => ({ ...c, duration: 20 })) }).then((id) => router.push(`/studio/${id}`), (e: Error) => setError(e.message))}>Send to Studio</Button>
         <span role="status" className="text-xs text-[#54D6A5]">{status}</span>
       </div>
