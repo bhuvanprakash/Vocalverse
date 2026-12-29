@@ -27,6 +27,13 @@ button {
   cursor: pointer;
 }
 
+@layer base {
+  :root { color-scheme: dark; }
+  p { text-wrap: pretty; }
+  input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color: var(--vv-gold); }
+  :focus-visible { outline: 2px solid var(--vv-gold); outline-offset: 2px; }
+}
+
 /* Soft theatrical vignette around the miniature stage */
 .theatre-vignette {
   background: radial-gradient(
@@ -58,6 +65,9 @@ aside ::-webkit-scrollbar-thumb:hover {
 }
 
 @media print {
+  :root {
+    color-scheme: light;
+  }
   html,
   body,
   main * {

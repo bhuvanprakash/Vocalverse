@@ -36,7 +36,7 @@ export function Slider({ label, value, min, max, step, show, onChange, disabled 
 }
 
 export const inputClass =
-  "w-full rounded-md border border-[#FFF1D6]/20 bg-[#0E1020] px-2.5 py-1.5 text-sm text-[#FFF1D6] placeholder:text-[#FFF1D6]/40 focus:border-[#FFCA58] focus:outline-none";
+  "w-full rounded-md border border-[#FFF1D6]/20 bg-[#0E1020] px-2.5 py-1.5 text-sm text-[#FFF1D6] placeholder:text-[#FFF1D6]/60 focus:border-[#FFCA58] focus:outline-none";
 
 export function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -54,7 +54,8 @@ export function Select<T extends string>({ value, options, onChange, ...rest }: 
     <select className={inputClass} value={value} onChange={(e) => onChange(e.target.value as T)} {...rest}>
       {options.map((o) => {
         const { value: v, label } = typeof o === "string" ? { value: o, label: o } : o;
-        return <option key={v} value={v}>{label}</option>;
+        // Plain words start with a capital. Model names and the like are left as they are.
+        return <option key={v} value={v}>{/^[a-z][a-z ,-]*$/.test(label) ? label[0].toUpperCase() + label.slice(1) : label}</option>;
       })}
     </select>
   );

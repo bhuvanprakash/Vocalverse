@@ -21,6 +21,7 @@ import { controls } from "@/lib/audio/controls";
 import { wakeVoices } from "@/lib/audio/liveCast";
 import { REVEAL_SECONDS } from "@/lib/stage/staging";
 import { SHOW_TAKES, transport, useShowStore, type CaptionLang } from "@/lib/store/show";
+import { api } from "@/lib/api";
 
 const Stage = dynamic(async () => {
   const [stage, paint] = await Promise.all([import("@/lib/components/Stage"), import("@/lib/stage/textures")]);
@@ -62,7 +63,7 @@ export default function HomePage() {
   const [liveAvailable, setLiveAvailable] = useState(false);
 
   useEffect(() => {
-    void fetch("/api/speech")
+    void api("/api/speech")
       .then((r) => r.json())
       .then((j: { live?: boolean }) => setLiveAvailable(Boolean(j.live)))
       .catch(() => {});
@@ -130,7 +131,7 @@ export default function HomePage() {
       {/* Minimal top theatre bar */}
       <header hidden={state.act === "blackout"} className="absolute top-0 inset-x-0 z-30 flex items-center justify-between px-4 [&[hidden]]:hidden py-3 pointer-events-none">
         <div className="pointer-events-auto flex items-center gap-2.5">
-          <span className="hidden font-display text-lg font-bold text-[#FFCA58] [text-shadow:0_1px_8px_#090A12] sm:inline">VOCALVERSE</span>
+          <h1 className="font-display text-lg font-extrabold text-[#FFCA58] [text-shadow:0_1px_8px_#090A12] max-sm:sr-only">VOCALVERSE</h1>
           <span className="hidden text-xs text-[#FFF1D6]/75 [text-shadow:0_1px_6px_#090A12] md:inline">{{ rehearsal: "Silent rehearsal", approved: "Recorded voices", live: "Live voices" }[state.mode]}</span>
         </div>
 

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useRef } from "react";
 
 export type SurfaceId = "experience" | "studio" | "playground" | "projects" | "lab";
 
@@ -12,9 +13,15 @@ const LINKS: { id: SurfaceId; href: string; label: string }[] = [
   { id: "lab", href: "/lab", label: "Lab" },
 ];
 
-export function SiteNav({ current }: { current: SurfaceId }) {
+export function SiteNav({ current }: { current?: SurfaceId }) {
+  const nav = useRef<HTMLElement>(null);
+  // On a phone the row is wider than the screen, and the page you are on must not be the part that is hidden.
+  useEffect(() => {
+    const here = nav.current?.querySelector<HTMLElement>("[aria-current]");
+    if (here) nav.current!.scrollLeft = here.offsetLeft - (nav.current!.clientWidth - here.offsetWidth) / 2;
+  }, [current]);
   return (
-    <nav aria-label="VOCALVERSE" className="flex max-w-[62vw] items-center gap-1 overflow-x-auto rounded-md bg-[#15172B]/85 sm:max-w-none">
+    <nav ref={nav} aria-label="VOCALVERSE" className="relative flex max-w-[62vw] items-center gap-1 overflow-x-auto rounded-md [scrollbar-width:none] bg-[#15172B]/85 sm:max-w-none">
       {LINKS.map((l) => (
         <Link
           key={l.id}
@@ -30,7 +37,7 @@ export function SiteNav({ current }: { current: SurfaceId }) {
 }
 
 /** Frame for every page that is not a full-screen stage. */
-export function Page({ current, title, intro, children }: { current: SurfaceId; /** Left out where the page has a heading of its own for each step. */ title?: string; intro?: string; children: React.ReactNode }) {
+export function Page({ current, title, intro, children }: { current?: SurfaceId; /** Left out where the page has a heading of its own for each step. */ title?: string; intro?: string; children: React.ReactNode }) {
   return (
     <div className="isolate mx-auto min-h-dvh max-w-6xl px-4 pb-20 sm:px-8">
       <header className="flex items-center justify-between gap-3 py-4">
