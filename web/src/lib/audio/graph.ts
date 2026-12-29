@@ -371,16 +371,21 @@ export function buildGraph(
       }
     },
     stop() {
+      // Let down over a few milliseconds: cutting a wave in the middle clicks.
+      const t = ctx.currentTime;
+      master.gain.setTargetAtTime(0, t, 0.006);
       for (const s of sources) {
         try {
-          s.stop();
+          s.stop(t + 0.05);
         } catch {
           // Already ended.
         }
-        s.disconnect();
       }
-      stops.forEach((s) => s());
-      master.disconnect();
+      setTimeout(() => {
+        for (const s of sources) s.disconnect();
+        stops.forEach((s) => s());
+        master.disconnect();
+      }, 80);
     },
   };
 }

@@ -10,6 +10,8 @@ const shape = (p: Project) => JSON.stringify([p.clips, p.automation, p.events, p
 /** Studio transport. The audio clock is the only clock: position is always derived from it. */
 class ProjectPlayer {
   private graph: Graph | null = null;
+  /** The last time round a loop, whose room is still ringing. */
+  private ringing: Graph | null = null;
   /** With its events carried out. */
   private project: Project | null = null;
   private source: Project | null = null;
@@ -47,13 +49,18 @@ class ProjectPlayer {
     return true;
   }
 
-  private start(from: number): void {
+  private hushLast(): void {
+    this.ringing?.stop();
+    this.ringing = null;
+  }
+
+  private start(from: number, when = vocalEngine.now + 0.06): void {
     const p = this.project;
     const out = vocalEngine.output;
     if (!p || !out) return;
     this.graph?.stop();
     this.at = from;
-    this.startedAt = vocalEngine.now + 0.06;
+    this.startedAt = when;
     this.built = shape(p);
     this.graph = buildGraph(out.context, p, this.buffers, { from, to: p.loop?.end, at: this.startedAt, destination: out, analyse: true });
     this.timer ??= setInterval(() => this.watch(), 40);
@@ -62,6 +69,17 @@ class ProjectPlayer {
   private watch(): void {
     const p = this.project;
     if (!this.graph || !p) return;
+    if (p.loop) {
+      // The next time round is laid down just before this one ends, on the exact sample, so a loop has no gap.
+      const { start, end } = p.loop, seam = this.startedAt + end - this.at;
+      if (this.position >= end - Math.min(0.2, (end - start) / 2) && seam > vocalEngine.now + 0.02) {
+        this.hushLast();
+        this.ringing = this.graph;
+        this.graph = null;
+        this.start(start, seam);
+        return;
+      }
+    }
     if (this.position < (p.loop?.end ?? projectEnd(p) + tailOf(p.sound.room))) return;
     if (p.loop) this.start(p.loop.start);
     else {
@@ -75,6 +93,7 @@ class ProjectPlayer {
   pause(): void {
     if (!this.graph) return;
     const at = this.position;
+    this.hushLast();
     this.graph.stop();
     this.graph = null;
     this.at = at;
@@ -85,6 +104,7 @@ class ProjectPlayer {
 
   seek(t: number): void {
     const to = Math.max(0, t);
+    this.hushLast();
     if (this.graph) this.start(to);
     else this.at = to;
   }

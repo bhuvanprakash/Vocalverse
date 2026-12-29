@@ -1,3 +1,4 @@
+import { playAloud } from "./session.ts";
 import { resolveMix } from "./mix.ts";
 import { ACTOR_IDS, type ActorId, type ActorState } from "../types.ts";
 
@@ -8,6 +9,7 @@ export interface ActorAudioNode {
   filter: BiquadFilterNode;
   data: Uint8Array<ArrayBuffer>;
   source: AudioBufferSourceNode | null;
+  fade: GainNode | null;
   startedAt: number;
   offset: number;
 }
@@ -18,6 +20,28 @@ function loudness(analyser: AnalyserNode, data: Uint8Array<ArrayBuffer>): number
   let sum = 0;
   for (let i = 0; i < data.length; i += 1) sum += ((data[i] - 128) / 128) ** 2;
   return Math.min(1, Math.sqrt(sum / data.length) * 4.5);
+}
+
+/**
+ * The compressor lets the first few milliseconds of a loud hit through, which went past full scale and crackled.
+ * Everything up to 0.7 passes untouched; above that it bends, and never reaches 1.
+ */
+export const roundOff = (x: number) => { const a = Math.abs(x); return a <= 0.7 ? x : Math.sign(x) * (0.7 + 0.27 * Math.tanh((a - 0.7) / 0.27)); };
+function guard(ctx: BaseAudioContext, input: AudioNode): AudioNode {
+  // A shaper only reads -1 to 1, so the sound goes in at a quarter and the curve is drawn four times as wide.
+  const quarter = ctx.createGain(), shape = ctx.createWaveShaper(), n = 8193;
+  quarter.gain.value = 0.25;
+  shape.curve = Float32Array.from({ length: n }, (_, i) => roundOff(((2 * i) / (n - 1) - 1) * 4));
+  input.connect(quarter).connect(shape);
+  return shape;
+}
+
+/** Cutting a voice off mid-wave clicks, so it is let down over a few milliseconds first. */
+export function hush(source: AudioBufferSourceNode, fade: GainNode | null): void {
+  const t = source.context.currentTime;
+  fade?.gain.setTargetAtTime(0, t, 0.005);
+  source.onended = () => fade?.disconnect();
+  try { source.stop(t + 0.04); } catch { /* It never started. */ }
 }
 
 /**
@@ -39,7 +63,7 @@ export class VocalAudioEngine {
   private masterVolume = 0.85;
   private generation = 0;
   /** One more channel, for whoever the director has just brought on. */
-  private guest: { id: string; source: AudioBufferSourceNode; analyser: AnalyserNode; data: Uint8Array<ArrayBuffer> } | null = null;
+  private guest: { id: string; source: AudioBufferSourceNode; fade: GainNode; analyser: AnalyserNode; data: Uint8Array<ArrayBuffer> } | null = null;
 
   private lent: { id: ActorId; analyser: AnalyserNode; data: Uint8Array<ArrayBuffer> }[] = [];
 
@@ -76,6 +100,8 @@ export class VocalAudioEngine {
         const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
         if (!AudioCtx) return false;
         this.ctx = new AudioCtx();
+        // A phone call or a locked screen stops the sound; it comes back when the page does.
+        document.addEventListener("visibilitychange", () => { if (!document.hidden && this.ctx && this.ctx.state !== "running") void this.ctx.resume().catch(() => {}); });
         this.limiter = this.ctx.createDynamicsCompressor();
         this.limiter.threshold.value = -6;
         this.limiter.knee.value = 12;
@@ -88,8 +114,9 @@ export class VocalAudioEngine {
 
         this.mediaDest = this.ctx.createMediaStreamDestination();
         this.masterGain.connect(this.limiter);
-        this.limiter.connect(this.ctx.destination);
-        this.limiter.connect(this.mediaDest);
+        const safe = guard(this.ctx, this.limiter);
+        safe.connect(this.ctx.destination);
+        safe.connect(this.mediaDest);
 
         for (const id of ACTOR_IDS) {
           const gain = this.ctx.createGain();
@@ -110,12 +137,15 @@ export class VocalAudioEngine {
             filter,
             data: new Uint8Array(new ArrayBuffer(analyser.frequencyBinCount)),
             source: null,
+            fade: null,
             startedAt: 0,
             offset: 0,
           });
         }
       }
-      if (this.ctx.state === "suspended") {
+      playAloud();
+      // Safari also has "interrupted", after a call.
+      if (this.ctx.state !== "running") {
         await this.ctx.resume();
       }
       return this.ctx.state === "running";
@@ -160,19 +190,19 @@ export class VocalAudioEngine {
     const source = this.ctx.createBufferSource(), analyser = this.ctx.createAnalyser();
     source.buffer = buffer;
     analyser.fftSize = 256;
-    source.connect(analyser).connect(this.masterGain);
+    const fade = this.ctx.createGain();
+    source.connect(analyser).connect(fade).connect(this.masterGain);
     source.onended = () => { if (this.guest?.source === source) this.stopGuest(); };
     source.start();
-    this.guest = { id, source, analyser, data: new Uint8Array(new ArrayBuffer(analyser.frequencyBinCount)) };
+    this.guest = { id, source, fade, analyser, data: new Uint8Array(new ArrayBuffer(analyser.frequencyBinCount)) };
   }
 
   private stopGuest(): void {
     if (!this.guest) return;
-    const { id, source, analyser } = this.guest;
+    const { id, source, fade } = this.guest;
     this.guest = null;
     this.mouthLevels[id] = 0;
-    try { source.stop(); } catch { /* It had already ended. */ }
-    analyser.disconnect();
+    hush(source, fade);
   }
 
   async loadBuffer(key: string, url: string): Promise<AudioBuffer | null> {
@@ -241,8 +271,10 @@ export class VocalAudioEngine {
     src.buffer = buffer;
     src.loop = loop;
     src.playbackRate.value = Math.max(0.5, Math.min(2, rate));
-    src.connect(node.gain);
+    const fade = this.ctx.createGain();
+    src.connect(fade).connect(node.gain);
     node.source = src;
+    node.fade = fade;
     node.startedAt = this.ctx.currentTime;
     node.offset = 0;
     src.start(0);
@@ -251,13 +283,9 @@ export class VocalAudioEngine {
   stopActor(actor: ActorId): void {
     const node = this.nodes.get(actor);
     if (!node || !node.source) return;
-    try {
-      node.source.stop();
-      node.source.disconnect();
-    } catch {
-      // Source may already be stopped.
-    }
+    hush(node.source, node.fade);
     node.source = null;
+    node.fade = null;
   }
 
   stopAll(): void {

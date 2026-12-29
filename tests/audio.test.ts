@@ -1,3 +1,4 @@
+import { roundOff } from "../web/src/lib/audio/engine.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildGraph, envelope, loopSamples, speechSpans, voicedRange } from "../web/src/lib/audio/graph.ts";
@@ -73,9 +74,15 @@ test("mute and solo reach the track gain, live and without rescheduling", () => 
   assert.equal(starts.length, count);
 });
 
-test("stopping releases every source", () => {
+test("the output never passes full scale, and quiet sound is untouched", () => {
+  for (const x of [0, 0.3, -0.7]) assert.equal(roundOff(x), x);
+  for (const x of [0.9, 1.4, 4]) { assert.ok(roundOff(x) < 0.98 && roundOff(x) > 0.7); assert.equal(roundOff(-x), -roundOff(x)); }
+});
+
+test("stopping fades out, then releases every source", async () => {
   const { graph, nodes } = build(scene());
   graph.stop();
+  await new Promise((done) => setTimeout(done, 120));
   assert.ok(nodes.filter((n) => "playbackRate" in n).every((n) => n.gone));
 });
 
