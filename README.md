@@ -39,7 +39,7 @@ No account and no install. Headphones help.
 
 1. **Drag a person into a train.** Open the [live site](https://vocalverse-iota.vercel.app), scroll down once and move the slider. Rain, thunder, a horse and four more sounds are beside it.
 2. **Watch.** Go back up and press **Enter Platform Zero**. A train goes on strike. This one-minute show uses saved recordings, so it plays even if the voice service is busy.
-3. **Reveal.** Press **Reveal the cast**, then the gold button: the person goes back inside the engine as "छुक छुक" becomes steam. Try **Storm**, where three people turn into a train leaving in the rain. Press **Use my voice** to become the train yourself.
+3. **Reveal.** Press **Reveal the cast**, then **Turn a voice into a train**: the person goes back inside the engine as "छुक छुक" becomes steam. Try **Storm**, where three people turn into a train leaving in the rain. Press **Use my voice** to become the train yourself.
 4. **Direct.** Type `make it horror but keep the train cheerful`. Everyone changes except the train. Then try `add 10 butterflies`, `put a tiger on the train` or `take us to the moon`.
 5. **Make your own.** Open the [Studio](https://vocalverse-iota.vercel.app/studio), choose **Describe a world**, and write one sentence. You read the script before any voice is made.
 6. **Test the voices.** Open the [Lab](https://vocalverse-iota.vercel.app/lab) and try **Voice DNA** or the **Blind challenge**.
