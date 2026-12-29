@@ -1,5 +1,6 @@
 "use client";
 
+import { openMic } from "@/lib/audio/session";
 import React, { useEffect, useRef, useState } from "react";
 import { Mic } from "lucide-react";
 import { GLASS, Heading, Steps } from "./Room";
@@ -66,7 +67,7 @@ export function VoiceImport({ live, onSource, onBack }: { live: boolean; onSourc
   const start = async () => {
     setError("");
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const stream = await openMic(true);
       const chunks: Blob[] = [], r = new MediaRecorder(stream, { audioBitsPerSecond: 48_000 }); // Ten minutes then fits in one upload.
       if (drop.current && !document.body.contains(anchor.current)) return stream.getTracks().forEach((t) => t.stop());
       rec.current = r;

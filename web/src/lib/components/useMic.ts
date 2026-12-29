@@ -1,5 +1,6 @@
 "use client";
 
+import { openMic } from "@/lib/audio/session";
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 
@@ -25,7 +26,7 @@ export function useMic(onText: (text: string) => void, onProblem: (message: stri
 
   const start = async () => {
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const stream = await openMic(true);
       const chunks: Blob[] = [];
       const rec = new MediaRecorder(stream);
       recorder.current = rec;

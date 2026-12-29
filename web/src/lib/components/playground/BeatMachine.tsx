@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Dices, Pause, Play, Volume2, VolumeX } from "lucide-react";
 import { Button, inputClass, Slider } from "@/lib/components/ui";
 import { barSeconds, beatProject, pattern, PATTERN_NAMES, shuffled, stepAt, STEPS, WORDS, type Beat, type Row, type Sound } from "@/lib/audio/beatbox";
-import { vocalEngine } from "@/lib/audio/engine";
+import { hush, vocalEngine } from "@/lib/audio/engine";
 import { renderParts, renderProject } from "@/lib/audio/render";
 import { addAsset, assetBuffers, levelOf, loadAsset, requestSpeech } from "@/lib/project/assets";
 import { detectLanguage, stationPerformer, voiceRequest } from "@/lib/project/cast";
@@ -47,6 +47,7 @@ export function BeatMachine() {
   const paint = useRef<{ row: string; step: number; on: boolean; moved: boolean } | null>(null);
   const sounding = useRef<Record<string, { src: AudioBufferSourceNode; gain: GainNode } | undefined>>({});
   const stop = useRef<(() => void) | null>(null);
+  const struck = useRef(false);
   const saved = useRef(false);
 
   useEffect(() => {
@@ -103,6 +104,12 @@ export function BeatMachine() {
     }, (when - ctx.currentTime) * 1000);
   }, []);
 
+  /** A drum sounds when it is touched, not when it is let go. The first touch only counts once it is let go, because browsers keep sound locked until then. */
+  const drum = (row: Row) => ({
+    onPointerDown: (e: React.PointerEvent) => { struck.current = e.button === 0 && vocalEngine.unlocked; if (struck.current) hit(row); },
+    onClick: (e: React.MouseEvent) => { if (!(struck.current && e.detail)) void vocalEngine.unlock().then((ok) => ok && hit(row)); struck.current = false; },
+  });
+
   const toggle = useCallback(async () => {
     if (stop.current) return stop.current();
     if (!(await vocalEngine.unlock()) || !vocalEngine.output) return setError("Your browser blocked sound. Press play again.");
@@ -114,7 +121,8 @@ export function BeatMachine() {
     const pump = () => {
       for (;;) {
         const b = now.current, at = bar + stepAt(step, b.tempo, b.swing);
-        if (at > ctx.currentTime + AHEAD) return;
+        // A tab in the background only gets a turn once a second.
+        if (at > ctx.currentTime + (document.hidden ? 1.6 : AHEAD)) return;
         for (const r of b.rows) if (r.on[step] && !r.mute) hit(r, at);
         queue.push({ step, at });
         step += 1;
@@ -129,10 +137,12 @@ export function BeatMachine() {
     pump();
     draw();
     const timer = setInterval(pump, 25);
+    document.addEventListener("visibilitychange", pump);
     stop.current = () => {
       clearInterval(timer);
+      document.removeEventListener("visibilitychange", pump);
       cancelAnimationFrame(raf);
-      for (const s of Object.values(sounding.current)) s?.src.stop();
+      for (const s of Object.values(sounding.current)) if (s) hush(s.src, s.gain);
       light(-1);
       stop.current = null;
       setPlaying(false);
@@ -197,14 +207,14 @@ export function BeatMachine() {
       <div className="flex flex-wrap items-end justify-between gap-x-6">
         <div className="max-w-xs pb-6 md:self-center">
           <h2 className="text-balance font-display text-3xl font-extrabold leading-tight">Every drum is a word somebody said.</h2>
-          <p className="mt-2 text-[#FFF1D6]/90">No samples. Five voices, cut from this show&rsquo;s own Sarvam Bulbul recordings. Playing costs nothing.</p>
+          <p className="mt-2 text-[#FFF1D6]/90">No samples. Five voices, cut from this show&rsquo;s own Sarvam Bulbul recordings. Tap anybody to hear them, or press Play. It costs nothing.</p>
         </div>
         {/* The band stands on the machine, and whoever is heard jumps. */}
         <div role="group" aria-label="The band" className="flex h-24 w-full items-end justify-between sm:h-52 md:w-auto md:justify-end md:gap-3 lg:gap-6">
           {BAND.map(([id, tall]) => {
             const mine = beat.rows.filter((r) => r.actor === id), off = mine.every((r) => r.mute), name = cast[id].name;
             return (
-              <button key={id} type="button" disabled={!ready} aria-label={`Hear ${name}, ${cast[id].object}`} onClick={() => void vocalEngine.unlock().then((ok) => ok && hit(mine.find((r) => !r.mute) ?? mine[0]))}
+              <button key={id} type="button" disabled={!ready} aria-label={`Hear ${name}, ${cast[id].object}`} {...drum(mine.find((r) => !r.mute) ?? mine[0])}
                 className={`relative flex h-full items-end justify-center rounded-lg transition-opacity focus-visible:outline-2 focus-visible:outline-[#FFCA58] ${id === "thunder" ? "pb-10 sm:pb-20" : ""} ${off ? "opacity-35" : ""}`}>
                 <span ref={(el) => { words.current[id] = el; }} aria-hidden className="pointer-events-none absolute -top-5 z-10 whitespace-nowrap rounded-full px-3 py-0.5 font-display text-lg font-bold text-[#15172B] opacity-0 sm:text-xl" style={{ background: cast[id].color }} />
                 <span ref={(el) => { band.current[id] = el; }} className={`flex ${tall} origin-bottom items-end`}><img src={`/band/${id}.webp`} alt="" draggable={false} className="h-full w-auto max-w-none drop-shadow-[0_6px_10px_rgba(0,0,0,.55)]" /></span>
@@ -236,7 +246,7 @@ export function BeatMachine() {
             return (
               <div key={r.id} role="group" aria-label={`${who.name}: ${r.sound.word}`} className={`grid grid-cols-[1fr_7.5rem] items-center gap-y-1 py-1.5 md:grid-cols-[13rem_1fr_7.5rem] md:py-0 ${r.mute ? "opacity-45" : ""}`}>
                 <div className="flex min-w-0 items-center gap-2.5 pr-3">
-                  <button type="button" aria-label={`Hear ${r.sound.word}`} title={`Hear it (${n + 1})`} disabled={!ready} onClick={() => void vocalEngine.unlock().then((ok) => ok && hit(r))} className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full transition-transform hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFCA58] motion-reduce:transform-none" style={{ background: `color-mix(in oklab, ${who.color} 55%, #0E1020)` }}>
+                  <button type="button" aria-label={`Hear ${r.sound.word}`} title={`Hear it (${n + 1})`} disabled={!ready} {...drum(r)} className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full transition-transform hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFCA58] motion-reduce:transform-none" style={{ background: `color-mix(in oklab, ${who.color} 55%, #0E1020)` }}>
                     <img src={`/band/${r.actor}.webp`} alt="" draggable={false} className="h-full w-full object-cover object-top" />
                   </button>
                   {editing?.row === r.id ? (

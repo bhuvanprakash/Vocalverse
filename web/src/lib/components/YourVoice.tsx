@@ -1,5 +1,6 @@
 "use client";
 
+import { openMic } from "@/lib/audio/session";
 import React, { useEffect, useRef, useState } from "react";
 import { Mic, Square, UserRound } from "lucide-react";
 import { decodeVoice } from "@/lib/audio/performance";
@@ -36,7 +37,7 @@ export function YourVoice({ subject, mine, disabled, onQuiet, onVoice }: { subje
     setState("asking");
     const who = subject.id;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, autoGainControl: true, noiseSuppression: true } });
+      const stream = await openMic({ echoCancellation: false, autoGainControl: true, noiseSuppression: true });
       if (!alive.current || last.current !== who) return stream.getTracks().forEach((t) => t.stop());
       const rec = new MediaRecorder(stream), chunks: Blob[] = [], ctx = new AudioContext(), ear = ctx.createAnalyser(), data = new Uint8Array(1024);
       ear.fftSize = 1024;
