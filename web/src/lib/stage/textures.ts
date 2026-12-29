@@ -286,20 +286,24 @@ export const beamFade = once(() =>
   })
 );
 export const iris = once(() =>
-  draw(128, 64, (c) => {
+  draw(512, 256, (c) => {
     // Wrapped round a sphere, the centre of the image faces forward.
     c.fillStyle = "#EDE6DC";
-    c.fillRect(0, 0, 128, 64);
-    const g = c.createRadialGradient(32, 32, 1, 32, 32, 11);
-    g.addColorStop(0, "#060303");
-    g.addColorStop(0.42, "#080403");
-    g.addColorStop(0.5, "#4B2A16");
-    g.addColorStop(0.9, "#2A150B");
-    g.addColorStop(1, "#1B0E08");
+    c.fillRect(0, 0, 512, 256);
+    const g = c.createRadialGradient(128, 128, 2, 128, 128, 46);
+    for (const [at, hex] of [[0, "#050202"], [0.44, "#070303"], [0.5, "#6b3d1e"], [0.8, "#4a2611"], [0.95, "#160a05"], [1, "#160a05"]] as const) g.addColorStop(at, hex);
     c.fillStyle = g;
     c.beginPath();
-    c.arc(32, 32, 11, 0, Math.PI * 2);
+    c.arc(128, 128, 46, 0, Math.PI * 2);
     c.fill();
+    for (let i = 0; i < 90; i += 1) {
+      const a = (i / 90) * Math.PI * 2, k = ((i * 37) % 11) / 11;
+      c.strokeStyle = `rgba(190,124,66,${0.12 + k * 0.4})`;
+      c.beginPath();
+      c.moveTo(128 + Math.cos(a) * 24, 128 + Math.sin(a) * 24);
+      c.lineTo(128 + Math.cos(a) * (32 + k * 8), 128 + Math.sin(a) * (32 + k * 8));
+      c.stroke();
+    }
   })
 );
 

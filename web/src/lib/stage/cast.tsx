@@ -2,11 +2,12 @@
 
 import React, { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { Color, DoubleSide, type Group, type Mesh, type MeshStandardMaterial, type PointLight } from "three";
+import { type BufferGeometry, Color, DoubleSide, type Group, type Mesh, type MeshStandardMaterial, type PointLight } from "three";
 import type { Look } from "@/lib/project/looks";
 import { BALD, Headgear, headgearScale, HIDES } from "./headgear";
 import { vocalEngine } from "@/lib/audio/engine";
 import { Box, Brass, Bulb, cottonGeometry, Iron, JOINT, Merged, Rod, Steel, Stuff, Turned, WARM } from "./props";
+import { browOf, chest, coatOf, cuffOf, earOf, flapOf, hairOf, handOf, headOf, legOf, moustacheOf, scarfOf, shoeOf, sleeveOf, tailOf } from "./puppet";
 import { dyed, iris, onAir, surface } from "./textures";
 import type { ActorId, ActorState } from "@/lib/types";
 import { BODY_COLORS } from "@/lib/project/cast";
@@ -121,7 +122,9 @@ export function VoiceActor({
   const sig = [body, as, color, hat, bowTie, muted].join();
   const wool = useMemo(() => dyed(color), [color]);
   const sheen = useMemo(() => dyed(color).lerp(new Color("#ffffff"), 0.45), [color]);
-  const cloth = <Stuff of="cloth" tile={2} color={wool} sheen={0.6} sheenRoughness={0.5} sheenColor={sheen} bump={0.8} />;
+  const cloth = <Stuff of="cloth" color={wool} sheen={0.75} sheenRoughness={0.45} sheenColor={sheen} bump={0.65} vertexColors />;
+  const knit = <Stuff of="knit" tile={2.4} color={hat} vertexColors />;
+  const hair = <Stuff of="hair" color={look.hair} sheen={0.4} sheenRoughness={0.4} sheenColor="#a07a60" />;
   const skin = <Skin color={look.skin} />;
 
   useFrame(({ clock }, delta) => {
@@ -217,22 +220,21 @@ export function VoiceActor({
       <Merged sig={sig}>
       
       {/* Coat on a stitched body, with legs and polished shoes */}
-      <Turned profile={COAT}>{cloth}</Turned>
-      {[-0.09, 0.09].map((x) => (
-        <group key={x}>
-          <Rod at={[x, -0.3, 0]} r={0.05} r2={0.06} l={0.18}><Stuff of="cloth" tile={2} color={look.trousers} sheen={0.6} sheenRoughness={0.5} sheenColor={sheen} bump={0.8} /></Rod>
-          <mesh castShadow position={[x, -0.375, 0.035]} scale={[0.062, 0.042, 0.1]}><sphereGeometry args={[1, 20, 14]} /><Stuff of="paint" color="#20140e" /></mesh>
+      <Cut of={coatOf()}>{cloth}</Cut>
+      {flapOf().map((g, i) => <Cut key={i} of={g}>{cloth}</Cut>)}
+      {[-0.1, 0.1].map((x) => (
+        <group key={x} position={[x, 0, 0]} rotation={[0, x * 1.6, 0]}>
+          <Cut of={legOf()}><Stuff of="cloth" tile={1.5} color={look.trousers} sheen={0.6} sheenRoughness={0.5} sheenColor={sheen} bump={0.6} /></Cut>
+          <Cut of={shoeOf()[0]}><Stuff of="skin" color="#3a2015" roughness={0.75} clearcoat={0.6} clearcoatRoughness={0.25} /></Cut>
+          <Cut of={shoeOf()[1]}><Stuff of="paint" color="#17110e" /></Cut>
         </group>
       ))}
-      {[0.14, 0.04, -0.06].map((y, i) => (
-        <mesh key={y} position={[0, y, [0.186, 0.212, 0.231][i]]} rotation={[Math.PI / 2 - 0.2, 0, 0]}><cylinderGeometry args={[0.017, 0.017, 0.012, 14]} /><Brass /></mesh>
+      {[0.06, -0.03, -0.12, -0.2].map((y) => (
+        <mesh key={y} castShadow position={[0.03, y, chest(y) * 0.992 + 0.012]} rotation={[Math.PI / 2 - 0.16, 0, 0]}><cylinderGeometry args={[0.0135, 0.015, 0.009, 18]} /><Brass /></mesh>
       ))}
       {/* Knitted scarf */}
-      <mesh castShadow position={[0, 0.262, 0.012]} rotation={[Math.PI / 2 + 0.12, 0, 0]}>
-        <torusGeometry args={[0.128, 0.05, 14, 32]} />
-        <Stuff of="knit" tile={3} tileY={0.8} color={hat} />
-      </mesh>
-      {!bowTie && <Box at={[0.075, 0.12, 0.2]} size={[0.075, 0.26, 0.03]} r={0.012} turn={[-0.16, 0, 0.1]}><Stuff of="knit" tile={5} color={hat} /></Box>}
+      {scarfOf().map((g, i) => <Cut key={i} of={g}>{knit}</Cut>)}
+      {!bowTie && tailOf().map((g, i) => <Cut key={i} of={g}>{knit}</Cut>)}
       {bowTie && (
         <group position={[0, 0.24, 0.19]}>
           {[-1, 1].map((d) => <mesh key={d} castShadow position={[d * 0.05, 0, 0]} rotation={[0, 0, (d * Math.PI) / 2]}><coneGeometry args={[0.042, 0.09, 16]} /><Stuff of="cloth" tile={2} color="#A8782A" sheen={1} sheenColor="#ffe0a0" /></mesh>)}
@@ -241,41 +243,34 @@ export function VoiceActor({
 
       {[-1, 1].map((d) => (
         <group key={d} ref={d < 0 ? leftArmRef : rightArmRef} userData={JOINT} position={[d * 0.18, 0.18, 0.02]} rotation={[0.2, 0, d * -0.35]}>
-          <mesh castShadow position={[d * 0.05, -0.13, 0.02]}><capsuleGeometry args={[0.058, 0.2, 8, 18]} />{cloth}</mesh>
-          <mesh castShadow position={[d * 0.05, -0.245, 0.02]} rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[0.046, 0.018, 10, 24]} /><Stuff of="knit" tile={2} color={hat} /></mesh>
-          <mesh castShadow position={[d * 0.05, -0.3, 0.03]} scale={[0.042, 0.056, 0.034]}><sphereGeometry args={[1, 18, 14]} />{skin}</mesh>
-          <mesh castShadow position={[d * 0.02, -0.29, 0.05]} rotation={[0, 0, d * 0.7]}><capsuleGeometry args={[0.012, 0.03, 6, 10]} />{skin}</mesh>
+          <Cut of={sleeveOf()[d < 0 ? 0 : 1]}>{cloth}</Cut>
+          <Cut of={cuffOf()[d < 0 ? 0 : 1]}>{knit}</Cut>
+          <group position={[d * 0.042, -0.288, 0.06]} rotation={[-0.42, d * 0.95, 0]}>{handOf()[d < 0 ? 0 : 1].map((g, i) => <Cut key={i} of={g}>{skin}</Cut>)}</group>
         </group>
       ))}
 
       <group ref={headRef} userData={JOINT} position={[0, 0.34, 0]}>
         <group position={[0, -0.34, 0]}>
           <Rod at={[0, 0.29, 0]} r={0.07} l={0.1}>{skin}</Rod>
-          <mesh castShadow receiveShadow position={[0, 0.5, 0]} scale={[0.2, 0.225, 0.205]}><sphereGeometry args={[1, 40, 32]} />{skin}</mesh>
-          <mesh castShadow position={[0, 0.42, 0.03]} scale={[0.158, 0.13, 0.165]}><sphereGeometry args={[1, 32, 24]} />{skin}</mesh>
+          <group position={[0, 0.5, 0]}><Cut of={headOf(look.skin, body !== "pigeon", Boolean(look.moustache))}><Skin color={look.skin} vertexColors /></Cut></group>
           {[-1, 1].map((d) => (
             <group key={d}>
-              <mesh castShadow position={[d * 0.198, 0.485, -0.005]} rotation={[0, d * 0.35, 0]} scale={[0.02, 0.048, 0.034]}><sphereGeometry args={[1, 16, 12]} />{skin}</mesh>
+              <group position={[d * 0.198, 0.492, -0.004]} rotation={[0, d * 0.3, 0]}><Cut of={earOf()[d < 0 ? 0 : 1]}>{skin}</Cut><mesh castShadow scale={[0.009, 0.034, 0.02]}><sphereGeometry args={[1, 16, 12]} /><Skin color={look.blush} /></mesh></group>
               {/* Socket, eye and lid */}
-              <mesh position={[d * 0.074, 0.527, 0.164]} scale={[0.047, 0.036, 0.028]}><sphereGeometry args={[1, 20, 14]} /><Skin color={look.shade} /></mesh>
               <group userData={JOINT} ref={d < 0 ? leftEyeRef : rightEyeRef} position={[d * 0.074, 0.525, 0.17]}>
                 <mesh rotation={[0, d * -0.06, 0]}><sphereGeometry args={[0.034, 24, 18]} /><meshPhysicalMaterial map={iris()} roughness={0.06} clearcoat={1} clearcoatRoughness={0.02} /></mesh>
               </group>
               <mesh position={[d * 0.074, 0.533, 0.168]} rotation={[-0.35, 0, d * -0.08]}><sphereGeometry args={[0.0385, 24, 10, 0, Math.PI * 2, 0, 1.12]} />{skin}</mesh>
-              <mesh position={[d * 0.1, 0.43, 0.135]} scale={[0.045, 0.036, 0.03]}><sphereGeometry args={[1, 18, 14]} /><Skin color={look.blush} /></mesh>
+              <mesh position={[d * 0.074, 0.523, 0.166]} rotation={[0.12, 0, d * 0.08]}><sphereGeometry args={[0.0368, 24, 10, 0, Math.PI * 2, Math.PI - 1.08, 1.08]} />{skin}</mesh>
+              {LASHES.has(body) && [0, 1, 2].map((i) => <Rod key={i} at={[d * (0.088 + i * 0.011), 0.5455 - i * 0.004, 0.196 - i * 0.008]} r={0.0032} r2={0.001} l={0.024} turn={[0.7, 0, d * (-0.35 - i * 0.35)]} sides={6}><Stuff of="hair" color="#120c0a" /></Rod>)}
+              {LASHES.has(body) && <group position={[d * 0.202, 0.438, 0.004]}><Rod r={0.0035} l={0.026} sides={8}><Brass /></Rod><mesh castShadow position={[0, -0.026, 0]}><coneGeometry args={[0.02, 0.028, 18]} /><Brass /></mesh><mesh position={[0, -0.044, 0]}><sphereGeometry args={[0.007, 12, 8]} /><Stuff of="paint" color="#a02a40" /></mesh></group>}
             </group>
           ))}
-          {body !== "pigeon" && (
-            <>
-              <mesh castShadow position={[0, 0.475, 0.2]} rotation={[-0.32, 0, 0]} scale={[0.024, 0.052, 0.032]}><sphereGeometry args={[1, 18, 14]} />{skin}</mesh>
-              <mesh castShadow position={[0, 0.446, 0.214]} scale={[0.037, 0.024, 0.027]}><sphereGeometry args={[1, 18, 14]} />{skin}</mesh>
-            </>
-          )}
           <group ref={leftBrowRef} userData={JOINT} position={[-0.074, 0.58, 0.186]}>
-            <mesh rotation={[0, -0.3, Math.PI / 2]}><capsuleGeometry args={[body === "pigeon" ? 0.018 : 0.01, 0.062, 6, 12]} /><Stuff of="knit" color={look.hair} /></mesh>
+            <Cut of={browOf()[0]} scale={body === "pigeon" ? 1.5 : 1}>{hair}</Cut>
           </group>
           <group ref={rightBrowRef} userData={JOINT} position={[0.074, 0.58, 0.186]}>
-            <mesh rotation={[0, 0.3, Math.PI / 2]}><capsuleGeometry args={[body === "pigeon" ? 0.018 : 0.01, 0.062, 6, 12]} /><Stuff of="knit" color={look.hair} /></mesh>
+            <Cut of={browOf()[1]} scale={body === "pigeon" ? 1.5 : 1}>{hair}</Cut>
           </group>
 
           {/* Mouth: lips around a dark opening with a row of teeth */}
@@ -286,23 +281,24 @@ export function VoiceActor({
               <mesh position={[0, 0.028, 0.008]} scale={[0.034, 0.012, 0.008]}><sphereGeometry args={[1, 14, 8]} /><meshStandardMaterial color="#e9dfcc" roughness={0.3} /></mesh>
             </group>
           </group>
-          {look.moustache && [-1, 1].map((d) => <mesh key={d} castShadow position={[d * 0.036, 0.415, 0.21]} rotation={[0, d * 0.35, d * -0.32 + Math.PI / 2]}><capsuleGeometry args={[0.014, 0.052, 6, 12]} /><Stuff of="knit" tile={1.5} color={look.hair} /></mesh>)}
+          {look.moustache && <group position={[0, 0.412, 0.218]}>{moustacheOf().map((g, i) => <Cut key={i} of={g}>{hair}</Cut>)}</group>}
 
-          {!(as && BALD.has(as)) && <Hair hair={look.hair} />}
+          {!(as && BALD.has(as)) && <group position={[0, 0.5, 0]}><Cut of={hairOf()}>{hair}</Cut></group>}
           {as ? <group position={[0, 0.71, -0.01]} scale={headgearScale(as)}><Headgear look={as} /></group> : <Hat body={body} wool={wool} hat={hat} />}
+          {body === "announcer" && <mesh position={[0, 0.572, 0.2]} scale={[1, 1, 0.4]}><sphereGeometry args={[0.0095, 14, 10]} /><Stuff of="paint" color="#a3182a" /></mesh>}
           <Costume body={body} />
         </group>
       </group>
 
       {/* Condenser microphone on a weighted stand */}
       <group position={[0, 0, 0.44]} scale={micScale}>
-        <Rod at={[0, 0, 0]} r={0.009} l={0.5} sides={14}><Steel /></Rod>
-        <Rod at={[0, 0.28, 0]} r={0.026} r2={0.034} l={0.09}><Iron /></Rod>
-        <mesh castShadow position={[0, 0.35, 0]} scale={[1, 1.18, 1]}>
+        <Rod at={[0, -0.05, 0]} r={0.009} l={0.62} sides={14}><Steel /></Rod>
+        <Rod at={[0, 0.235, 0]} r={0.026} r2={0.034} l={0.09}><Iron /></Rod>
+        <mesh castShadow position={[0, 0.305, 0]} scale={[1, 1.18, 1]}>
           <sphereGeometry args={[0.052, 28, 20]} />
           <meshPhysicalMaterial normalMap={surface("cloth", 1).normalMap} normalScale={[2.2, 2.2]} color={muted ? "#4d4d52" : "#c9b48a"} metalness={1} roughness={0.38} emissive={WARM} emissiveIntensity={muted ? 0 : 0.05} />
         </mesh>
-        <mesh position={[0, 0.345, 0]} rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[0.053, 0.006, 8, 32]} /><Steel /></mesh>
+        <mesh position={[0, 0.3, 0]} rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[0.053, 0.006, 8, 32]} /><Steel /></mesh>
         <Turned at={[0, -0.27, 0]} profile={STAND}><Iron /></Turned>
       </group>
       </Merged>
@@ -310,9 +306,14 @@ export function VoiceActor({
   );
 }
 
-const Skin = ({ color }: { color: string }) => <Stuff of="skin" color={color} sheen={0.35} sheenRoughness={0.45} sheenColor="#c98a68" clearcoat={0.15} clearcoatRoughness={0.45} />;
+/** Who wears kajal and jhumkas. */
+const LASHES = new Set<ActorId | null>(["announcer", "bell"]);
 
-const COAT: [number, number][] = [[0, -0.24], [0.2, -0.25], [0.245, -0.262], [0.252, -0.24], [0.243, -0.14], [0.225, -0.02], [0.205, 0.08], [0.19, 0.16], [0.155, 0.235], [0.09, 0.275], [0, 0.285]];
+/** A shape from the puppet workshop. */
+const Cut = ({ of, scale, children }: { of: BufferGeometry; scale?: number; children: React.ReactNode }) => <mesh castShadow receiveShadow geometry={of} scale={scale}>{children}</mesh>;
+
+const Skin = ({ color, vertexColors }: { color: string; vertexColors?: boolean }) => <Stuff of="skin" color={color} vertexColors={vertexColors} sheen={0.35} sheenRoughness={0.45} sheenColor="#c98a68" clearcoat={0.15} clearcoatRoughness={0.45} />;
+
 const STAND: [number, number][] = [[0.13, -0.13], [0.135, -0.12], [0.12, -0.1], [0.03, -0.085], [0.016, -0.05], [0, -0.05]];
 
 interface Face { skin: string; shade: string; blush: string; lips: string; hair: string; trousers: string; hat: string; moustache?: boolean }
@@ -325,35 +326,26 @@ const LOOKS: Record<ActorId | "none", Face> = {
   train: face("#9C6340", "#241a16", "#2f3540", "#23262e", true),
   rain: face("#B87D54", "#1b1513", "#3d5a52", "#2f6a60"),
   bell: face("#A86C49", "#2a1614", "#5a2230", "#8f2230"),
-  pigeon: face("#8d8f9c", "#4a4c58", "#4d4f5c", "#6b6f86"),
+  pigeon: face("#A9744E", "#4a4c58", "#4d4f5c", "#6b6f86"),
   steps: face("#8A5535", "#1d1512", "#4a3a2c", "#5d4630"),
   thunder: face("#C08A60", "#2a1c16", "#3a2f55", "#4a3a78"),
   clock: face("#A97650", "#b9b4ac", "#4a4238", "#6b5a40", true),
   wind: face("#B98660", "#3a2a22", "#6c7f88", "#dcd6c8"),
   chai: face("#84502F", "#1a1311", "#cfc6b4", "#c9b48a", true),
-  announcer: face("#AD7650", "#17110f", "#33254a", "#B98A3A"),
+  announcer: { ...face("#AD7650", "#17110f", "#33254a", "#B98A3A"), lips: "#a3283a" },
   none: face("#A56E48", "#231916", "#3c3a40", "#3b4152"),
 };
-
-function Hair({ hair }: { hair: string }) {
-  return (
-    <mesh castShadow position={[0, 0.53, -0.025]} rotation={[-0.42, 0, 0]} scale={[0.212, 0.222, 0.212]}>
-      <sphereGeometry args={[1, 36, 20, 0, Math.PI * 2, 0, 1.5]} />
-      <Stuff of="knit" tile={7} tileY={1.4} color={hair} />
-    </mesh>
-  );
-}
 
 /** Driver's cap, wool hats, a bun for Meera; Chintu and Tikku balance their props on bare hair. */
 function Hat({ body, wool, hat }: { body: ActorId | null; wool: Color; hat: string }) {
   if (body === "chai" || body === "pigeon") return null;
   if (body === "announcer") {
-    return <mesh castShadow position={[0, 0.7, -0.13]} scale={[0.09, 0.085, 0.09]}><sphereGeometry args={[1, 24, 18]} /><Stuff of="knit" tile={4} color="#17110f" /></mesh>;
+    return <mesh castShadow position={[0, 0.7, -0.13]} scale={[0.09, 0.085, 0.09]}><sphereGeometry args={[1, 24, 18]} /><Stuff of="hair" tile={2} color="#17110f" /></mesh>;
   }
   if (body === "train") {
     return (
       <group position={[0, 0.63, 0]} rotation={[-0.06, 0, 0]}>
-        <Turned profile={CAP}><Stuff of="cloth" tile={2} color="#2c303a" /></Turned>
+        <Turned profile={CAP}><Stuff of="cloth" tile={5} tileY={2} color="#2c303a" /></Turned>
         <mesh castShadow position={[0, 0.012, 0.14]} rotation={[0.22, 0, 0]} scale={[0.17, 0.012, 0.13]}><sphereGeometry args={[1, 28, 14]} /><Stuff of="paint" color="#17171a" clearcoat={0.6} /></mesh>
         <mesh position={[0, 0.05, 0.205]} rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[0.022, 0.022, 0.01, 20]} /><Brass /></mesh>
       </group>
@@ -361,8 +353,8 @@ function Hat({ body, wool, hat }: { body: ActorId | null; wool: Color; hat: stri
   }
   return (
     <group position={[0, 0.6, -0.02]} rotation={[-0.1, 0, 0]}>
-      <Turned profile={BEANIE}><Stuff of="knit" tile={4} tileY={1.2} color={hat} /></Turned>
-      <mesh castShadow position={[0, 0.02, 0]} rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[0.197, 0.026, 12, 40]} /><Stuff of="knit" tile={6} tileY={0.8} color={hat} /></mesh>
+      <Turned profile={BEANIE}><Stuff of="knit" tile={7} tileY={2} color={hat} /></Turned>
+      <mesh castShadow position={[0, 0.02, 0]} rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[0.197, 0.026, 12, 40]} /><Stuff of="knit" tile={9} tileY={1.2} color={hat} /></mesh>
       {body !== "bell" && body !== "rain" && body !== "clock" && <mesh castShadow position={[0, 0.2, 0]} scale={0.045}><sphereGeometry args={[1, 18, 14]} /><Stuff of="cotton" color={wool} /></mesh>}
     </group>
   );
@@ -388,8 +380,8 @@ function Costume({ body }: { body: ActorId | null }) {
     case "pigeon":
       return (
         <group>
-          <mesh castShadow position={[0, 0.462, 0.245]} rotation={[Math.PI / 2 + 0.14, 0, 0]} scale={[1, 1, 0.7]}><coneGeometry args={[0.036, 0.15, 20]} /><Stuff of="paint" color="#6a5548" clearcoat={0.5} /></mesh>
-          <mesh castShadow position={[0, 0.49, 0.205]} scale={[0.036, 0.02, 0.026]}><sphereGeometry args={[1, 16, 12]} /><Stuff of="plaster" color="#e6e0d8" /></mesh>
+          <mesh castShadow position={[0, 0.455, 0.258]} rotation={[Math.PI / 2 + 0.2, 0, 0]} scale={[1, 1, 0.75]}><coneGeometry args={[0.05, 0.19, 24]} /><Stuff of="paint" color="#6a5548" clearcoat={0.5} /></mesh>
+          <mesh castShadow position={[0, 0.492, 0.212]} scale={[0.046, 0.024, 0.03]}><sphereGeometry args={[1, 16, 12]} /><Stuff of="plaster" color="#e6e0d8" /></mesh>
           {/* Iridescent neck feathers */}
           <mesh castShadow position={[0, 0.3, 0]} rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[0.13, 0.052, 14, 36]} /><Stuff of="knit" tile={6} tileY={2} color="#3f6b5e" metalness={0.55} roughness={0.5} iridescence={1} iridescenceIOR={1.9} /></mesh>
           {[-0.05, 0, 0.05].map((x) => <mesh key={x} castShadow position={[x, 0.74 - Math.abs(x) * 0.6, -0.06]} rotation={[-0.5, 0, -x * 6]} scale={[0.014, 0.07, 0.03]}><sphereGeometry args={[1, 14, 10]} /><Stuff of="cotton" color="#70748a" /></mesh>)}

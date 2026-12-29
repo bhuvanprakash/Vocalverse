@@ -28,6 +28,7 @@ function Try() {
   return (
     <>
       <Backdrop of={LIVES[s.id].place} />
+      <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-40 bg-gradient-to-b from-[#15172B] to-transparent" />
       <div className="mx-auto max-w-6xl px-4 pb-20 pt-16 sm:px-8 lg:pt-20">
         <div className="flex flex-wrap items-end justify-between gap-x-8">
           <div className="max-w-lg pb-6 md:self-center">

@@ -1,8 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import React, { Component, useEffect, useState } from "react";
 import { Canvas } from "@react-three/fiber";
-import { Eye, Play, Pause, RotateCcw, FastForward, TrainFront } from "lucide-react";
+import { Eye, Play, Pause, RotateCcw, FastForward, TrainFront, PenLine } from "lucide-react";
 import { motion } from "motion/react";
 import { StationScene } from "@/lib/stage/station";
 import { controls } from "@/lib/audio/controls";
@@ -251,7 +252,12 @@ export function Stage(props: StageProps) {
         )}
 
         {props.onBecome && (
-          <button type="button" onClick={props.onBecome} className="inline-flex items-center gap-2 rounded-full bg-[#FFCA58] px-5 py-2.5 text-sm font-bold text-[#15172B] shadow-lg hover:bg-[#ffd577] focus:outline-none focus:ring-2 focus:ring-[#FFF1D6]">
+          <Link href="/studio" className="inline-flex min-h-12 items-center gap-2 rounded-full bg-[#FFCA58] px-6 text-base font-bold text-[#15172B] shadow-lg hover:bg-[#ffd577] focus:outline-none focus:ring-2 focus:ring-[#FFF1D6]">
+            <PenLine className="h-5 w-5" aria-hidden="true" />Now make your own
+          </Link>
+        )}
+        {props.onBecome && (
+          <button type="button" onClick={props.onBecome} className="inline-flex min-h-12 items-center gap-2 rounded-full border-2 border-[#FFCA58] bg-[#15172B]/90 px-5 text-sm font-bold text-[#FFCA58] hover:bg-[#2A2F57] focus:outline-none focus:ring-2 focus:ring-[#FFF1D6]">
             <TrainFront className="h-4 w-4" aria-hidden="true" />Turn a voice into a train
           </button>
         )}

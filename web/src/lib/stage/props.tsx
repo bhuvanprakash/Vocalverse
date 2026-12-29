@@ -34,6 +34,8 @@ export const Iron = ({ tile = 2 }: { tile?: number }) => <Stuff of="iron" tile={
 export const LIVE = { live: true };
 /** A group inside a `Merged` that is moved, turned or scaled as one piece. */
 export const JOINT = { joint: true };
+/** Pixels a metre must cover before every point of a shape is drawn. Below this the finest triangles are smaller than a pixel. */
+const CLOSE = 240, eye = new Vector3();
 const MAPS = ["map", "normalMap", "roughnessMap"] as const;
 
 /**
@@ -48,7 +50,7 @@ export function Merged({ sig = "", far = false, children }: { sig?: string; /** 
     if (!g) return;
     g.updateWorldMatrix(true, true);
     const joints: Object3D[] = [g];
-    const piles = new Map<string, { material: MeshPhysicalMaterial; shadow: boolean; parts: BufferGeometry[] }>();
+    const piles = new Map<string, { material: MeshPhysicalMaterial; shadow: boolean; parts: BufferGeometry[]; half: number[]; points: number; fewer: boolean }>();
     const hidden: Object3D[] = [];
     const visit = (o: Object3D, joint: number) => {
       if (o.userData.live) return;
@@ -84,10 +86,13 @@ export function Merged({ sig = "", far = false, children }: { sig?: string; /** 
           material.color.set("#ffffff");
           material.vertexColors = true;
           if (of) for (const k of MAPS) if (m[k]) material[k] = surface(of)[k];
-          piles.set(key, (pile = { material, shadow: mesh.castShadow && !far, parts: [] }));
+          piles.set(key, (pile = { material, shadow: mesh.castShadow && !far, parts: [], half: [], points: 0, fewer: false }));
         }
         pile.shadow ||= mesh.castShadow && !far;
         pile.parts.push(part);
+        for (const i of (src.userData.half as number[] | undefined) ?? part.index!.array) pile.half.push(i + pile.points);
+        pile.points += count;
+        pile.fewer ||= Boolean(src.userData.half);
         hidden.push(mesh);
       }
       for (const c of o.children) visit(c, joint);
@@ -95,7 +100,7 @@ export function Merged({ sig = "", far = false, children }: { sig?: string; /** 
     for (const c of g.children) visit(c, 0);
     // Vertices are stored in the space of their own joint, so no bind pose is needed.
     const skeleton = new Skeleton(joints as Bone[], joints.map(() => new Matrix4()));
-    const made = [...piles.values()].map(({ material, shadow, parts }) => {
+    const made = [...piles.values()].map(({ material, shadow, parts, half, fewer }) => {
       const geometry = mergeGeometries(parts);
       parts.forEach((x) => x.dispose());
       let mesh: Mesh<BufferGeometry, MeshPhysicalMaterial>;
@@ -105,6 +110,17 @@ export function Merged({ sig = "", far = false, children }: { sig?: string; /** 
         skinned.frustumCulled = false;
         mesh = skinned;
       } else mesh = new Mesh(geometry, material);
+      if (fewer) {
+        // Both ways of joining the points sit in one list, and each camera draws the part that suits its distance.
+        const all = geometry.index!.count, at = new Vector3();
+        geometry.setIndex([...geometry.index!.array, ...half]);
+        geometry.setDrawRange(0, all);
+        mesh.onBeforeRender = (gl, _scene, camera) => {
+          const away = Math.max(0.1, at.setFromMatrixPosition(g.matrixWorld).distanceTo(eye.setFromMatrixPosition(camera.matrixWorld)));
+          const tall = gl.getRenderTarget()?.height ?? gl.domElement.height;
+          if ((camera.projectionMatrix.elements[5] * tall) / 2 / away > CLOSE) geometry.setDrawRange(0, all); else geometry.setDrawRange(all, half.length);
+        };
+      }
       mesh.castShadow = shadow;
       mesh.receiveShadow = true;
       mesh.raycast = () => {};

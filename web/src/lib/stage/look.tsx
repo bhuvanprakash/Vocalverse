@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { PerformanceMonitor } from "@react-three/drei";
 import {
-  Color, DepthTexture, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Matrix4, type Object3D, type MeshStandardMaterial, type Texture, PerspectiveCamera, Plane, Vector2, Vector3, Vector4, WebGLRenderTarget,
+  Color, DepthTexture, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Matrix4, type Object3D, type MeshStandardMaterial, type Texture, PerspectiveCamera, Plane, ShaderChunk, Vector2, Vector3, Vector4, WebGLRenderTarget,
 } from "three";
 import { filmOf, type Picture } from "@/lib/project/film";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
@@ -15,6 +15,10 @@ import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { useShot } from "./curtain";
 import { CopyShader } from "three/examples/jsm/shaders/CopyShader.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
+
+// Three works out that a lamp does not reach a point, then still does all its shading there. Most lamps on a set are off or
+// far away, so skipping those draws the same picture for much less.
+ShaderChunk.lights_fragment_begin = ShaderChunk.lights_fragment_begin.replaceAll("RE_Direct( directLight,", "if ( directLight.visible ) RE_Direct( directLight,");
 
 /* ---------- wet ground ---------- */
 
@@ -175,7 +179,8 @@ export function Look({ floors = [0], still, grade, aperture = 0.024 }: { floors?
       renderer.setRenderTarget(sharp);
       renderer.clear();
       renderer.render(scene, camera);
-      copy.render(renderer, read, sharp, 0, false);
+      // Contact shading takes the picture from `sharp` itself; without it somebody has to hand it on.
+      if (!ao.enabled) copy.render(renderer, read, sharp, 0, false);
     };
     shot.setSize = (w, h) => sharp.setSize(w, h);
     shot.dispose = () => { sharp.dispose(); copy.dispose(); };
@@ -184,6 +189,8 @@ export function Look({ floors = [0], still, grade, aperture = 0.024 }: { floors?
     ao.blendIntensity = 0.95;
     // Reuse the depth of the picture itself. Steam, rain and beams write none, so they stay out of it.
     ao.setGBuffer(sharp.depthTexture!);
+    const shade = ao.render.bind(ao);
+    ao.render = (renderer, write, _read, dt, mask) => shade(renderer, write, sharp, dt, mask);
     const lens = new ShaderPass(LENS);
     lens.uniforms.tDepth.value = sharp.depthTexture;
     const bloom = new UnrealBloomPass(new Vector2(4, 4), 0.42, 0.75, 1.0);

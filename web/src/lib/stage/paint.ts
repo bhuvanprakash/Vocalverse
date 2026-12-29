@@ -106,6 +106,11 @@ const RECIPES = {
     const pore = fbm(u, v, 90, 2), tone = fbm(u, v, 5, 4);
     return { c: tint([244, 240, 236], 0.86 + tone * 0.16 + pore * 0.05), h: pore * 0.35 + tone * 0.2, r: 0.5 + pore * 0.16 };
   },
+  /** Combed strands, some catching the light. */
+  hair: (u: number, v: number): Texel => {
+    const bend = fbm(u, v, 3, 3) * 0.14, fine = noise((u + bend) * 110, v * 3, 110, 3), lock = noise((u + bend) * 26, v * 2, 26, 2);
+    return { c: tint([242, 238, 234], 0.4 + fine * 0.42 + lock * 0.3), h: fine * 0.55 + lock * 0.5, r: 0.46 + (1 - fine) * 0.28 };
+  },
   cotton: (u: number, v: number): Texel => {
     const a = fbm(u, v, 10, 6), strands = Math.abs(fbm(u + 0.3, v, 18, 4) - 0.5) * 2;
     return { c: tint([240, 240, 246], 0.66 + a * 0.4), h: a * 0.8 + (1 - strands) * 0.4, r: 1 };
@@ -178,11 +183,11 @@ const RECIPES = {
 } satisfies Record<string, (u: number, v: number) => Texel>;
 export type SurfaceName = keyof typeof RECIPES;
 
-const DEPTH: Record<SurfaceName, number> = { platform: 3.4, brick: 5, plaster: 3.4, planks: 4, paint: 2.2, iron: 2.6, cloth: 2.6, knit: 5, skin: 0.9, cotton: 5, turf: 3.4, soil: 3.6, dune: 5, drift: 3.4, rock: 6, bark: 7, wall: 1.6, tiles: 2.4, marble: 1.2, paving: 4, deckplate: 2.6 };
+const DEPTH: Record<SurfaceName, number> = { platform: 3.4, brick: 5, plaster: 3.4, planks: 4, paint: 2.2, iron: 2.6, cloth: 2.6, knit: 5, hair: 4, skin: 0.9, cotton: 5, turf: 3.4, soil: 3.6, dune: 5, drift: 3.4, rock: 6, bark: 7, wall: 1.6, tiles: 2.4, marble: 1.2, paving: 4, deckplate: 2.6 };
 
 export const SURFACES = Object.keys(RECIPES) as SurfaceName[];
 
-const SMALL = new Set<SurfaceName>(["paint", "iron", "cloth", "knit", "skin", "cotton"]);
+const SMALL = new Set<SurfaceName>(["paint", "iron", "cloth", "knit", "skin", "hair", "cotton"]);
 export interface Pixels { size: number; map: Uint8Array; normal: Uint8Array; rough: Uint8Array }
 
 export function bake(name: SurfaceName): Pixels {

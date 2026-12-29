@@ -30,6 +30,7 @@ test("journey A: dark, breakdown, reveal, direct, replay, edit in Studio", async
   await expect(page.getByText("Your turn, Director.")).toBeVisible({ timeout: 20_000 });
   await page.waitForTimeout(400);
   await page.screenshot({ path: "test-results/a-revealed.png" });
+  await expect(page.getByRole("link", { name: "Now make your own" })).toHaveAttribute("href", "/studio");
 
   await page.getByRole("button", { name: "Mixer" }).click();
   await page.getByRole("button", { name: "Mute Raghu" }).click();
@@ -161,6 +162,7 @@ test("the front page lets a visitor turn a voice into a sound, then starts the s
   await box.getByRole("button", { name: /^Watch/ }).click();
   await expect.poll(async () => Number(await slider.inputValue()), { timeout: 20_000 }).toBeGreaterThan(0);
   expect(asked, "nothing is sent").toHaveLength(0);
+  await expect(page.getByRole("link", { name: "Open the Studio" })).toHaveAttribute("href", "/studio");
   await expect(page.getByRole("navigation", { name: "Make your own" }).getByRole("link")).toHaveCount(4);
   await page.getByRole("button", { name: "Start the show" }).click();
   await expect(page.getByText("Act I")).toBeVisible();
