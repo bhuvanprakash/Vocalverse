@@ -31,10 +31,10 @@ export function CastCard({
       <div className="px-4 pb-4">
       <div className="flex items-start justify-between gap-2">
         <div>
-          <span className="inline-block rounded bg-[#9B78FF]/25 px-2 py-0.5 text-[9px] font-black uppercase tracking-widest text-[#9B78FF]">
+          <span className="inline-block rounded bg-[#9B78FF]/25 px-2 py-0.5 text-[11px] font-bold capitalize text-[#FFF1D6]">
             {actor.source}
           </span>
-          <h3 className="mt-1 text-lg font-black uppercase tracking-wide leading-tight">
+          <h3 className="mt-1 font-display text-xl font-bold capitalize leading-tight">
             {actor.id}
           </h3>
           <p className="text-xs text-[#FFF1D6]/70">{actor.personality}</p>
@@ -53,8 +53,8 @@ export function CastCard({
         <button
           type="button"
           onClick={onSolo}
-          className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-black ${
-            actor.solo ? "bg-[#FFCA58] text-[#15172B]" : "bg-[#1F2342] text-[#FFF1D6]"
+          className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold ${
+            actor.solo ? "bg-[#FFCA58] text-[#15172B]" : "bg-[#2A2F57] text-[#FFF1D6]"
           }`}
         >
           <Volume2 className="w-3 h-3" aria-hidden="true" />
@@ -63,8 +63,8 @@ export function CastCard({
         <button
           type="button"
           onClick={onMute}
-          className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-black ${
-            actor.mute ? "bg-[#E4414C] text-[#FFF1D6]" : "bg-[#1F2342] text-[#FFF1D6]"
+          className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold ${
+            actor.mute ? "bg-[#E4414C] text-[#FFF1D6]" : "bg-[#2A2F57] text-[#FFF1D6]"
           }`}
         >
           <VolumeX className="w-3 h-3" aria-hidden="true" />
@@ -73,12 +73,12 @@ export function CastCard({
         <button
           type="button"
           onClick={onToggleProcessed}
-          className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-black ${
-            actor.processed ? "bg-[#54D6A5] text-[#15172B]" : "bg-[#1F2342] text-[#FFF1D6]"
+          className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold ${
+            actor.processed ? "bg-[#54D6A5] text-[#15172B]" : "bg-[#2A2F57] text-[#FFF1D6]"
           }`}
         >
           <Sparkles className="w-3 h-3" aria-hidden="true" />
-          {actor.processed ? "DSP" : "RAW"}
+          {actor.processed ? "With effects" : "Raw voice"}
         </button>
       </div>
 
@@ -87,8 +87,8 @@ export function CastCard({
       </button>
 
       <div className="mt-3 pt-3 border-t border-[#FFF1D6]/10">
-        <div className="text-[10px] font-bold uppercase tracking-wider text-[#FFF1D6]/60 mb-1.5">
-          Quick Role
+        <div className="mb-1.5 text-xs text-[#FFF1D6]/75">
+          Quick role
         </div>
         <div className="flex flex-wrap gap-1">
           {["default", "cheerful", "leading actor", "stage fright", "shy"].map((r) => (
@@ -96,8 +96,8 @@ export function CastCard({
               key={r}
               type="button"
               onClick={() => onRoleChange(r)}
-              className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                actor.role === r ? "bg-[#FFCA58] text-[#15172B]" : "bg-[#1F2342] text-[#FFF1D6]/80 hover:text-[#FFF1D6]"
+              className={`min-h-7 rounded-full px-2.5 py-1 text-[11px] font-semibold capitalize ${
+                actor.role === r ? "bg-[#FFCA58] text-[#15172B]" : "bg-[#2A2F57] text-[#FFF1D6]/80 hover:text-[#FFF1D6]"
               }`}
             >
               {r}

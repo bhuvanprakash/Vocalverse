@@ -73,7 +73,7 @@ export function Findings({ go }: { go: (tab: "experiments" | "foley" | "challeng
   );
 }
 
-const W = 720, H = 280, L = 44, B = 34;
+const W = 720, H = 280, L = 64, B = 26;
 /** Every request, by how much speech came back and how long it took. */
 function Waits() {
   const [at, setAt] = useState<Heard | null>(null);
@@ -89,15 +89,15 @@ function Waits() {
       </figcaption>
       <div className="relative" onPointerLeave={() => setAt(null)}>
         <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={`Waiting time against length of speech. Short lines ${short} milliseconds, long lines ${long} milliseconds, in the middle.`}>
-          {Array.from({ length: top / 500 + 1 }, (_, i) => i * 500).map((ms) => <g key={ms}><line x1={L} x2={W - 12} y1={y(ms)} y2={y(ms)} stroke="#FFF1D6" strokeOpacity={ms ? 0.1 : 0.35} /><text x={L - 8} y={y(ms) + 4} textAnchor="end" fontSize="11" fill="#FFF1D6" fillOpacity="0.7">{ms / 1000} s</text></g>)}
-          {Array.from({ length: far / 2 + 1 }, (_, i) => i * 2).map((s) => <text key={s} x={x(s)} y={H - B + 16} textAnchor="middle" fontSize="11" fill="#FFF1D6" fillOpacity="0.7">{s}</text>)}
-          <text x={W - 12} y={H - 2} textAnchor="end" fontSize="11" fill="#FFF1D6" fillOpacity="0.7">seconds of speech made</text>
+          {Array.from({ length: top / 500 + 1 }, (_, i) => i * 500).map((ms) => <g key={ms}><line x1={L} x2={W - 12} y1={y(ms)} y2={y(ms)} stroke="#FFF1D6" strokeOpacity={ms ? 0.1 : 0.35} /><text x={L - 8} y={y(ms) + 4} textAnchor="end" fontSize="11" className="max-sm:text-[24px]" fill="#FFF1D6" fillOpacity="0.7">{ms / 1000} s</text></g>)}
+          {Array.from({ length: far / 2 + 1 }, (_, i) => i * 2).map((s) => <text key={s} x={x(s)} y={H - 4} textAnchor="middle" fontSize="11" className="max-sm:text-[24px]" fill="#FFF1D6" fillOpacity="0.7">{s}</text>)}
           {all.map((e, i) => (
-            <g key={i} onPointerEnter={() => setAt(e)}><circle cx={x(e.durationSec)} cy={y(e.latencyMs)} r="8" fill="transparent" /><circle cx={x(e.durationSec)} cy={y(e.latencyMs)} r={at === e ? 7 : 5} fill="#9B78FF" stroke="#15172B" strokeWidth="2" /></g>
+            <g key={i} onPointerEnter={() => setAt(e)}><circle cx={x(e.durationSec)} cy={y(e.latencyMs)} r="8" fill="transparent" /><circle cx={x(e.durationSec)} cy={y(e.latencyMs)} r={at === e ? 7 : 5} className="max-sm:[r:8px]" fill="#9B78FF" stroke="#15172B" strokeWidth="2" /></g>
           ))}
         </svg>
         {at && <p className="pointer-events-none absolute z-10 w-52 -translate-x-1/2 -translate-y-full rounded-md bg-[#2A2F57] px-3 py-2 text-xs shadow-lg" style={{ left: `clamp(6.5rem, ${(x(at.durationSec) / W) * 100}%, calc(100% - 6.5rem))`, top: `calc(${(y(at.latencyMs) / H) * 100}% - 12px)` }}><b>{at.latencyMs} ms</b> for {at.durationSec.toFixed(1)} s<span className="line-clamp-2 text-[#FFF1D6]/75">{at.text}</span></p>}
       </div>
+      <p className="mt-1 text-right text-xs text-[#FFF1D6]/75">seconds of speech made</p>
       <details className="mt-2 text-sm">
         <summary className="cursor-pointer text-xs font-bold text-[#FFCA58]">See the numbers</summary>
         <div className="mt-2 max-h-72 overflow-auto"><table className="w-full text-left text-xs"><thead><tr><th scope="col" className="pr-4">Line</th><th scope="col" className="pr-4">Speech</th><th scope="col">Wait</th></tr></thead>

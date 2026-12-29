@@ -6,6 +6,7 @@ import { GLASS, Heading, Steps } from "./Room";
 import { Button, clock, Field, LANGUAGE_OPTIONS, Select } from "@/lib/components/ui";
 import { toParagraphs, type DictationState, type Source } from "@/lib/project/source";
 import { ask, wait } from "./DocumentImport";
+import { api, UPLOAD_LIMIT } from "@/lib/api";
 
 const LONGEST = 600;
 const LANGUAGES = [{ value: "auto", label: "Work it out" }, ...LANGUAGE_OPTIONS];
@@ -66,7 +67,7 @@ export function VoiceImport({ live, onSource, onBack }: { live: boolean; onSourc
     setError("");
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const chunks: Blob[] = [], r = new MediaRecorder(stream);
+      const chunks: Blob[] = [], r = new MediaRecorder(stream, { audioBitsPerSecond: 48_000 }); // Ten minutes then fits in one upload.
       if (drop.current && !document.body.contains(anchor.current)) return stream.getTracks().forEach((t) => t.stop());
       rec.current = r;
       drop.current = false;
@@ -95,7 +96,7 @@ export function VoiceImport({ live, onSource, onBack }: { live: boolean; onSourc
   const anchor = useRef<HTMLElement | null>(null);
   const choose = async (file: File | undefined) => {
     if (!file) return;
-    if (file.size > 25_000_000) return setError("That recording is over 25 MB. MP3 or M4A is much smaller.");
+    if (file.size > UPLOAD_LIMIT) return setError("That recording is over 4.3 MB. Send a shorter one, or save it as MP3 or M4A.");
     const url = URL.createObjectURL(file);
     setError("");
     setTake({ blob: file, url, seconds: await lengthOf(url) });
@@ -118,7 +119,7 @@ export function VoiceImport({ live, onSource, onBack }: { live: boolean; onSourc
       }
       if (now.state !== "done") return;
       // The words are here, so Sarvam's copy can go. If this fails, theirs expires after seven days.
-      if ("job" in first) void fetch(`/api/import/dictate?job=${first.job}`, { method: "DELETE" }).catch(() => {});
+      if ("job" in first) void api(`/api/import/dictate?job=${first.job}`, { method: "DELETE" }).catch(() => {});
       if (!now.text) throw new Error("No speech was heard in that recording.");
       onSource({ from: "voice", paragraphs: toParagraphs(now.text) }, { transcript: now.transcript, corrections: now.corrections, raw: now.raw });
     } catch (err) {

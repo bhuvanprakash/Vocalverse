@@ -230,7 +230,7 @@ export function BeatMachine() {
         {error && <p role="alert" className="px-5 pt-4 text-sm text-[#FF8B92]">{error}</p>}
 
         <div ref={grid} className="px-3 py-3 sm:px-5">
-          <div aria-hidden className="hidden grid-cols-[13rem_1fr_7.5rem] md:grid"><span /><div className="grid grid-cols-4">{[0, 1, 2, 3].map((k) => <span key={k} className="pl-2 font-display text-sm font-bold text-[#FFF1D6]/60">{k + 1}</span>)}</div></div>
+          <div aria-hidden className="hidden grid-cols-[13rem_1fr_7.5rem] md:grid"><span /><div className="grid grid-cols-4">{[0, 1, 2, 3].map((k) => <span key={k} className="pl-1.5 font-display text-sm font-bold text-[#FFF1D6]/60">{k + 1}</span>)}</div></div>
           {beat.rows.map((r, n) => {
             const who = cast[r.actor];
             return (
@@ -259,7 +259,9 @@ export function BeatMachine() {
                       onPointerDown={(e) => { if (e.pointerType === "mouse" && e.button === 0) paint.current = { row: r.id, step: i, on: !on, moved: false }; }}
                       onPointerEnter={() => { const p = paint.current; if (!p || (p.row === r.id && p.step === i && !p.moved)) return; if (!p.moved) { p.moved = true; setStep(p.row, p.step, p.on); } setStep(r.id, i, p.on); }}
                       onClick={() => { if (paint.current?.moved) return; setStep(r.id, i, !on); if (!on && !playing && ready) void vocalEngine.unlock().then((ok) => ok && hit(r)); }}
-                      className={`group/step h-11 select-none py-1 pr-1 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#FFCA58] md:h-12 ${i % 4 ? "" : "pl-2"}`}
+                      className="group/step h-11 select-none py-1 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#FFCA58] md:h-12"
+                      // Every pad is equally wide, with 4px between them and 12px between beats.
+                      style={{ paddingLeft: 6 - (i % 4) * 2, paddingRight: (i % 4) * 2 }}
                     >
                       <span className={`block h-full rounded-md transition-[background-color,box-shadow,scale] duration-150 motion-reduce:transition-none ${on ? "shadow-[inset_0_2px_0_#ffffff55,0_0_14px_-2px_var(--ink)] [background:var(--ink)] group-data-[now]/step:scale-110 group-data-[now]/step:[background:#FFF1D6] group-data-[now]/step:shadow-[0_0_22px_2px_var(--ink)]" : "bg-[#2A2F57] group-hover/step:bg-[#434a86] group-data-[now]/step:bg-[#4b5290]"}`} style={{ "--ink": who.color } as React.CSSProperties} />
                     </button>

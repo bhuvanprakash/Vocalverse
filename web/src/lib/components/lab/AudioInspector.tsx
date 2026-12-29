@@ -200,7 +200,7 @@ function Inspect({ e, onSave, onReport }: { e: Experiment; onSave: (change: Part
       >
         <canvas ref={wave} width={width} height={WAVE} className="block" role="img" aria-label="Waveform" />
         <canvas ref={heat} width={width} height={SPEC} className="mt-px block" role="img" aria-label="Spectrogram, 0 to 8 kHz" />
-        {spec && [2000, 4000, 6000].filter((hz) => hz < spec.topHz).map((hz) => <span key={hz} className="pointer-events-none absolute left-1 text-[10px] text-[#FFF1D6]/80 [text-shadow:0_0_3px_#0E1020]" style={{ top: WAVE + 1 + SPEC * (1 - hz / spec.topHz) - 7 }}>{hz / 1000} kHz</span>)}
+        {spec && [2000, 4000, 6000].filter((hz) => hz < spec.topHz).map((hz) => <span key={hz} className="pointer-events-none absolute left-1 text-[11px] text-[#FFF1D6]/80 [text-shadow:0_0_3px_#0E1020]" style={{ top: WAVE + 1 + SPEC * (1 - hz / spec.topHz) - 7 }}>{hz / 1000} kHz</span>)}
         {!spec && <span className="absolute left-2 text-xs text-[#FFF1D6]/60" style={{ top: WAVE + 12 }}>Drawing the spectrogram…</span>}
         {quiet.map((q) => <span key={q.from} title="Silence" className="pointer-events-none absolute top-0 border-t-2 border-[#FFF1D6]/60 bg-[#FFF1D6]/8" style={{ left: px(q.from), width: px(q.to) - px(q.from), height: WAVE }} />)}
         {e.problem && <span className="pointer-events-none absolute inset-y-0 border-x-2 border-[#FF8B92]" style={{ left: px(e.problem.from), width: Math.max(2, px(e.problem.to) - px(e.problem.from)) }}><span className="absolute left-1 top-0 whitespace-nowrap text-[10px] text-[#FF8B92]">{e.failure ?? "marked"}</span></span>}

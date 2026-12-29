@@ -9,6 +9,7 @@ import { castOffline, favourites, toggleFavourite, type Pick } from "@/lib/proje
 import { patchPerformer } from "@/lib/project/edit";
 import { newId, type Performer, type Project } from "@/lib/project/schema";
 import { studio, useStudio } from "@/lib/project/store";
+import { api } from "@/lib/api";
 
 /** One sentence everyone reads, so the only thing that differs is the voice. */
 const SENTENCE: Record<string, string> = { "hi-IN": "सुनिए, आज की आखिरी गाड़ी ज़रा देर से आएगी।", "en-IN": "Listen, the last train tonight will be a little late." };
@@ -37,7 +38,7 @@ function Casting({ a, project, onClose }: { a: Performer; project: Project; onCl
     setError("");
     try {
       if (live) {
-        const res = await fetch("/api/studio/cast", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ character: who, language: a.language }) });
+        const res = await api("/api/studio/cast", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ character: who, language: a.language }) });
         const json = (await res.json().catch(() => ({}))) as { picks?: Pick[]; by?: string; error?: string };
         if (res.ok && json.picks) {
           setPicks(json.picks);

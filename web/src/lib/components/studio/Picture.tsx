@@ -13,7 +13,7 @@ export function PicturePanel({ project }: { project: Project }) {
   return (
     <fieldset className="space-y-3">
       <legend className="mb-1.5 text-xs text-[#FFF1D6]/75">Film look</legend>
-      <div className="grid grid-cols-4 gap-x-2 gap-y-2.5">
+      <div className="grid grid-cols-4 items-start gap-x-2 gap-y-2.5">
         {FILM_LOOKS.map((l) => (
           <button key={l} type="button" aria-pressed={picture.look === l} onClick={() => set({ look: l })} className="group rounded text-center text-[11px] leading-tight outline-none">
             <span className={`block overflow-hidden rounded ring-offset-2 ring-offset-[#1A1D38] group-focus-visible:ring-2 group-focus-visible:ring-[#FFF1D6] ${picture.look === l ? "ring-2 ring-[#FFCA58]" : "group-hover:ring-1 group-hover:ring-[#FFF1D6]/50"}`} style={{ filter: FILMS[l].css }}><SetPicture of={placeOf(project)} className="!aspect-square !rounded-none" /></span>

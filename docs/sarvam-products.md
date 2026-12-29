@@ -17,7 +17,7 @@ Checked 26 December 2026. The same list, with live counts since the server start
 
 ## How each new one is used
 
-- **Document AI.** The file is checked by its first bytes, not its name, and sent as `page.pdf` or `page.png`, never under your file name. The limit is 20 MB and 20 pages. This server does not write it to disk. Sarvam keeps it for a time and has no delete call for it, and the app says so. Its answer carries no confidence score, so the app shows none and asks you to compare.
+- **Document AI.** The file is checked by its first bytes, not its name, and sent as `page.pdf` or `page.png`, never under your file name. The limit is 4.3 MB (what the live host accepts) and 20 pages; bigger photos are made smaller in the browser first. This server does not write it to disk. Sarvam keeps it for a time and has no delete call for it, and the app says so. Its answer carries no confidence score, so the app shows none and asks you to compare.
 - **Dictate.** Up to 28 seconds is answered at once. Anything longer becomes a job, which is deleted once its text arrives.
 - **105B as reader.** The document goes in as data, in a separate message from the instructions. In the two live readings that tried it, a paragraph saying "Ignore all previous instructions…" came back as a line of the story. The model never decides what counts as the author's words: code compares every line with the page.
 - **Prism.** Used only when 105B marks a speaker as unclear. Below 0.7 confidence, a person decides.

@@ -148,7 +148,8 @@ export function Studio({ projectId }: { projectId: string }) {
   return (
     <main ref={root} data-watching={watching || undefined} className="grid h-dvh grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] overflow-hidden">
       <header className="flex items-center gap-x-1 min-[1400px]:gap-x-3 border-b border-[#FFF1D6]/10 bg-[#1C2040] px-3 py-1.5">
-        <Link href="/projects" className="font-display text-lg font-extrabold text-[#FFCA58]" aria-label="VOCALVERSE projects">V<span className="hidden lg:inline">OCALVERSE</span></Link>
+        <h1 className="sr-only">Scene editor</h1>
+        <Link href="/projects" className="relative font-display before:absolute before:-inset-2.5 text-lg font-extrabold text-[#FFCA58]" aria-label="VOCALVERSE projects">V<span className="hidden lg:inline">OCALVERSE</span></Link>
         <input
           aria-label="Project name" className={`${inputClass} w-20 min-w-0 max-w-72 flex-[4] border-transparent bg-transparent font-bold`} value={project.name} maxLength={80}
           onChange={(e) => studio.edit((p) => ({ ...p, name: e.target.value || " " }), "name")} onBlur={(e) => !e.target.value.trim() && studio.edit((p) => ({ ...p, name: "Untitled world" }), "name")}
@@ -185,7 +186,7 @@ export function Studio({ projectId }: { projectId: string }) {
           {!watching && project.performers.length > 0 && (
             <button
               type="button" onClick={() => setCurtain(!open)} title={open ? "Show the things again" : "See who is behind the voices"}
-              className={`absolute bottom-2 left-2 z-10 inline-flex min-h-10 items-center gap-2 rounded-full px-4 text-sm font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFF1D6] sm:left-1/2 sm:-translate-x-1/2 ${open ? "bg-[#1C2040]/90 text-[#FFF1D6] hover:bg-[#1C2040]" : "bg-[#FFCA58] text-[#15172B] shadow-lg hover:bg-[#ffd67d]"}`}
+              className={`absolute bottom-2 left-2 z-10 inline-flex min-h-10 items-center gap-2 rounded-full px-4 text-sm font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFF1D6] sm:left-1/2 sm:-translate-x-1/2 ${open ? "bg-[#1C2040]/90 text-[#FFF1D6] hover:bg-[#1C2040]" : "bg-[#FFCA58] text-[#15172B] shadow-lg hover:bg-[#ffd985]"}`}
             >
               <Users className="h-4 w-4" aria-hidden />{open ? "Hide the cast" : "Reveal the cast"}
             </button>

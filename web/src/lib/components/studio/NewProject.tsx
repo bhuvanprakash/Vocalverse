@@ -17,6 +17,7 @@ import { Backdrop, GLASS, Heading } from "./Room";
 import { stepBack, useArrived, useSkipGone, useStep } from "./useStep";
 import { readDraft, StoryFlow, type Draft } from "./StoryFlow";
 import { matchStory, Noticed, placeOf, SetPicker, SetPicture } from "./SetPicker";
+import { api } from "@/lib/api";
 
 const IDEAS = [
   { name: "A haunted post office", text: "A haunted Indian post office at midnight where the stamps complain about slow delivery" },
@@ -69,7 +70,7 @@ export function NewProject({ first }: { first?: string }) {
     setBusy(true);
     setError("");
     try {
-      const res = await fetch("/api/studio/scene", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ brief }) });
+      const res = await api("/api/studio/scene", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ brief }) });
       const json = (await res.json().catch(() => ({}))) as { plan?: unknown; castBy?: string; error?: string };
       if (!res.ok) throw new Error(json.error ?? "The planner failed.");
       setPlan(ScenePlanSchema.parse(json.plan));

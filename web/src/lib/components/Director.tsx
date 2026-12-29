@@ -95,7 +95,7 @@ export function Director({
     <Movable id="director" label="Director panel" minWidth={280} className="left-3 right-3 top-28 z-20 border-[#FFF1D6]/15 bg-[#15172B]/85 sm:left-4 sm:right-auto sm:top-16 sm:w-[420px]">
       <div className="px-2.5 pb-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-          <div className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-[#FFCA58]">
+          <div className="flex items-center gap-1.5 font-display text-base font-bold text-[#FFCA58]">
             <Clapperboard className="hidden sm:block w-3.5 h-3.5" aria-hidden="true" />
             <span>Your turn, Director.</span>
           </div>
@@ -104,7 +104,7 @@ export function Director({
               type="button"
               onClick={onUndo}
               disabled={!canUndo}
-              className="inline-flex items-center gap-1 rounded-lg bg-[#1F2342] disabled:opacity-40 px-2 py-1 text-[10px] font-bold text-[#FFF1D6] hover:bg-[#2C315A]"
+              className="inline-flex items-center gap-1 rounded-lg bg-[#2A2F57] disabled:opacity-40 min-h-7 px-2 py-1 text-xs font-bold text-[#FFF1D6] hover:bg-[#363C6E]"
             >
               <Undo2 className="w-3 h-3" aria-hidden="true" />
               Undo
@@ -112,14 +112,14 @@ export function Director({
             <button
               type="button"
               onClick={() => void copyLink()}
-              className="whitespace-nowrap rounded-lg bg-[#1F2342] px-2 py-1 text-[10px] font-bold text-[#FFF1D6] hover:bg-[#2C315A]"
+              className="whitespace-nowrap rounded-lg bg-[#2A2F57] min-h-7 px-2 py-1 text-xs font-bold text-[#FFF1D6] hover:bg-[#363C6E]"
             >
               Copy link
             </button>
             <button
               type="button"
               onClick={() => void handleExport()}
-              className="inline-flex items-center gap-1 rounded-lg bg-[#1F2342] px-2 py-1 text-[10px] font-bold text-[#54D6A5] hover:bg-[#2C315A]"
+              className="inline-flex items-center gap-1 rounded-lg bg-[#2A2F57] min-h-7 px-2 py-1 text-xs font-bold text-[#54D6A5] hover:bg-[#363C6E]"
             >
               <Download className="w-3 h-3" aria-hidden="true" />
               Export
@@ -145,10 +145,10 @@ export function Director({
                   origin: "local-preset",
                 })
               }
-              className={`rounded-full px-2.5 py-1 text-[10px] font-bold transition focus:outline-none focus:ring-2 focus:ring-[#FFCA58] ${
+              className={`min-h-7 rounded-full px-2.5 py-1 text-[11px] font-bold transition focus:outline-none focus:ring-2 focus:ring-[#FFCA58] ${
                 genre === preset.genre
                   ? "bg-[#E4414C] text-[#FFF1D6]"
-                  : "bg-[#1F2342] text-[#FFF1D6]/80 hover:text-[#FFF1D6]"
+                  : "bg-[#2A2F57] text-[#FFF1D6]/80 hover:text-[#FFF1D6]"
               }`}
             >
               {preset.label}
@@ -171,13 +171,13 @@ export function Director({
             maxLength={800}
             aria-label="Tell the stage what to do"
             placeholder="Add anything, or say where, when and how"
-            className="flex-1 min-w-0 rounded-xl border border-[#FFF1D6]/15 bg-[#0E1020] px-3 py-1.5 text-xs text-[#FFF1D6] placeholder:text-[#FFF1D6]/35 focus:border-[#FFCA58] focus:outline-none"
+            className="flex-1 min-w-0 rounded-xl border border-[#FFF1D6]/15 bg-[#0E1020] px-3 py-1.5 text-xs text-[#FFF1D6] placeholder:text-[#FFF1D6]/60 focus:border-[#FFCA58] focus:outline-none"
           />
           <button
             type="button"
             onClick={() => mic.toggle()}
             aria-label={recording ? "Stop microphone" : "Push to talk via Saaras"}
-            className={`rounded-xl p-2 ${recording ? "bg-[#E4414C] text-[#FFF1D6]" : "bg-[#1F2342] text-[#FFF1D6]/80 hover:text-[#FFF1D6]"}`}
+            className={`rounded-xl p-2 ${recording ? "bg-[#E4414C] text-[#FFF1D6]" : "bg-[#2A2F57] text-[#FFF1D6]/80 hover:text-[#FFF1D6]"}`}
           >
             {recording ? <MicOff className="w-3.5 h-3.5" aria-hidden="true" /> : <Mic className="w-3.5 h-3.5" aria-hidden="true" />}
           </button>
@@ -185,7 +185,7 @@ export function Director({
             type="submit"
             disabled={busy || !command.trim()}
             aria-label="Send direction"
-            className="rounded-xl bg-[#FFCA58] hover:bg-[#ffd577] disabled:opacity-40 p-2 text-[#15172B]"
+            className="rounded-xl bg-[#FFCA58] hover:bg-[#ffd985] disabled:opacity-40 p-2 text-[#15172B]"
           >
             <Send className="w-3.5 h-3.5" aria-hidden="true" />
           </button>

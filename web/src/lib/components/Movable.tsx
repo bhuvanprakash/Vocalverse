@@ -93,7 +93,7 @@ export function Movable({ id, label, minWidth, className, children }: { id: stri
       <button
         type="button" aria-label={`Resize ${label}`} title="Drag to resize. Double-click to put it back."
         onPointerDown={(e) => start(e, true)} onKeyDown={(e) => nudge(e, true)} onDoubleClick={reset}
-        className="absolute bottom-0 right-0 h-6 w-6 cursor-nwse-resize touch-none text-[#FFF1D6]/50 hover:text-[#FFCA58] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#FFCA58]"
+        className="absolute bottom-0 right-0 h-6 w-6 cursor-nwse-resize touch-none text-[#FFF1D6]/70 hover:text-[#FFCA58] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#FFCA58]"
       ><svg viewBox="0 0 24 24" className="h-full w-full" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M18 10 10 18M18 15l-3 3" /></svg></button>
     </div>
   );

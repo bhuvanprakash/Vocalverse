@@ -47,7 +47,7 @@ export function CastPanel({ project }: { project: Project }) {
             <li key={a.id} className={`border-l-4 ${open ? "bg-[#FFF1D6]/8" : ""}`} style={{ borderColor: a.color }}>
               <div className="flex items-center gap-1 pr-2">
                 <button type="button" onClick={() => studio.select(open && !clipId ? null : a.id)} aria-expanded={open} className="min-w-0 flex-1 px-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-[#FFCA58]">
-                  <span className={`block truncate text-sm font-bold ${a.mute ? "text-[#FFF1D6]/45" : ""}`}>{a.name}</span>
+                  <span className={`block truncate text-sm font-bold ${a.mute ? "text-[#FFF1D6]/55" : ""}`}>{a.name}</span>
                   <span className="block truncate text-xs text-[#FFF1D6]/60">{[a.object, a.emotion !== "neutral" && a.emotion].filter(Boolean).join(", ")}</span>
                 </button>
                 <Button tone="quiet" on={a.solo} className="px-2" aria-label={`Solo ${a.name}`} onClick={() => studio.edit((p) => patchPerformer(p, a.id, { solo: !a.solo, mute: false }))}>S</Button>

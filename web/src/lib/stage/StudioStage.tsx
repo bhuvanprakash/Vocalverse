@@ -248,7 +248,7 @@ function Names({ project, selected, tags }: { project: Project; selected: string
       {shown.map((a) => (
         <span
           key={a.id} data-who={a.id} data-speaking={speaker === a.id || undefined}
-          className={`absolute left-0 top-0 whitespace-nowrap rounded px-1.5 py-0.5 font-bold ${speaker === a.id ? "bg-[#54D6A5] text-sm text-[#15172B]" : `text-[10px] ${selected === a.id ? "bg-[#FFCA58] text-[#15172B]" : "bg-[#15172B]/75 text-[#FFF1D6]/85"}`}`}
+          className={`absolute left-0 top-0 whitespace-nowrap rounded px-1.5 py-0.5 font-bold ${speaker === a.id ? "bg-[#54D6A5] text-sm text-[#15172B]" : `text-[11px] ${selected === a.id ? "bg-[#FFCA58] text-[#15172B]" : "bg-[#15172B]/75 text-[#FFF1D6]/85"}`}`}
         >{a.name}</span>
       ))}
     </div>

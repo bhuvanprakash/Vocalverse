@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { api } from "@/lib/api";
 
 /** Push to talk. The microphone is opened by a click, closed by the next one, and never left on. */
 export function useMic(onText: (text: string) => void, onProblem: (message: string) => void) {
@@ -36,7 +37,7 @@ export function useMic(onText: (text: string) => void, onProblem: (message: stri
         const form = new FormData();
         form.append("audio", new Blob(chunks, { type: rec.mimeType }), "direction.webm");
         try {
-          const res = await fetch("/api/audition", { method: "POST", body: form });
+          const res = await api("/api/audition", { method: "POST", body: form });
           const json = (await res.json()) as { transcript?: string; error?: string };
           if (json.transcript) onText(json.transcript);
           else onProblem(json.error ?? "Nothing was heard. Try again, or type it.");

@@ -198,7 +198,7 @@ export function Stage(props: StageProps) {
       {/* Soft theatrical vignette framing the miniature stage */}
       <div className="pointer-events-none absolute inset-0 z-10 theatre-vignette" />
 
-      <div aria-hidden="true" className={`pointer-events-none absolute inset-0 z-10 bg-[#0B0C16] transition-opacity ${dark ? "opacity-100 duration-300" : "opacity-0 duration-700"}`} />
+      <div aria-hidden="true" className={`pointer-events-none absolute inset-0 z-10 bg-[#090A12] transition-opacity ${dark ? "opacity-100 duration-300" : "opacity-0 duration-700"}`} />
 
       {/* A title over the open shot, gone before the first voice. */}
       {props.act === "intro" && !props.revealed && (
@@ -214,10 +214,10 @@ export function Stage(props: StageProps) {
       {props.captionsEnabled && (props.activeCaptionText || props.guestLine) && (
         <div
           aria-live="polite"
-          className="pointer-events-none absolute bottom-[7.75rem] sm:bottom-24 left-1/2 -translate-x-1/2 z-20 max-w-2xl w-[calc(100%-2rem)] text-center"
+          className={`pointer-events-none absolute ${props.onBecome ? "bottom-48" : "bottom-[7.75rem]"} sm:bottom-24 left-1/2 -translate-x-1/2 z-20 max-w-2xl w-[calc(100%-2rem)] text-center`}
         >
           <div className="inline-block rounded-2xl border border-[#FFCA58]/35 bg-[#15172B]/90 backdrop-blur px-5 py-2.5 shadow-xl">
-            <span className="mr-2 text-[10px] font-black uppercase tracking-[0.2em] text-[#54D6A5]">
+            <span className="mr-2 text-xs font-bold text-[#54D6A5]">
               {props.activeCaptionText ? props.activeCaptionLabel : props.guestLine?.label}
             </span>
             <span className="text-sm sm:text-base font-medium text-[#FFF1D6]">
@@ -244,7 +244,7 @@ export function Stage(props: StageProps) {
           <button
             type="button"
             onClick={props.onReveal}
-            className={`inline-flex items-center gap-2 rounded-full bg-[#FFCA58] hover:bg-[#ffd577] font-black uppercase tracking-[0.16em] text-[#15172B] ${props.act === "reveal" ? "px-9 py-4 text-sm sm:text-lg shadow-[0_0_48px_rgba(255,202,88,0.65)]" : "px-5 py-2 text-xs"} focus:outline-none focus:ring-2 focus:ring-[#FFF1D6] transition`}
+            className={`inline-flex items-center gap-2 rounded-full bg-[#FFCA58] hover:bg-[#ffd985] font-bold text-[#15172B] ${props.act === "reveal" ? "px-9 py-4 text-base sm:text-xl shadow-[0_0_48px_rgba(255,202,88,0.65)]" : "min-h-10 px-5 text-sm"} focus:outline-none focus:ring-2 focus:ring-[#FFF1D6] transition`}
           >
             <Eye className="w-4 h-4" aria-hidden="true" />
             <span>Reveal the cast</span>
@@ -252,7 +252,7 @@ export function Stage(props: StageProps) {
         )}
 
         {props.onBecome && (
-          <Link href="/studio" className="inline-flex min-h-12 items-center gap-2 rounded-full bg-[#FFCA58] px-6 text-base font-bold text-[#15172B] shadow-lg hover:bg-[#ffd577] focus:outline-none focus:ring-2 focus:ring-[#FFF1D6]">
+          <Link href="/studio" className="inline-flex min-h-12 items-center gap-2 rounded-full bg-[#FFCA58] px-6 text-base font-bold text-[#15172B] shadow-lg hover:bg-[#ffd985] focus:outline-none focus:ring-2 focus:ring-[#FFF1D6]">
             <PenLine className="h-5 w-5" aria-hidden="true" />Now make your own
           </Link>
         )}
@@ -262,6 +262,7 @@ export function Stage(props: StageProps) {
           </button>
         )}
 
+        <div className="flex gap-2.5">
         <button
           type="button"
           onClick={props.onPauseToggle}
@@ -284,6 +285,7 @@ export function Stage(props: StageProps) {
           <RotateCcw className="w-3.5 h-3.5 text-[#E4414C]" aria-hidden="true" />
           <span>Replay</span>
         </button>
+        </div>
       </div>
     </div>
   );

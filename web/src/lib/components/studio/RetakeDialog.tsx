@@ -8,6 +8,7 @@ import { DELIVERY, lineVoice, voiceRequest, voicesFor } from "@/lib/project/cast
 import { EMOTIONS, type Clip, type Emotion, type Performer, type Project, type Take } from "@/lib/project/schema";
 import { studio, useStudio } from "@/lib/project/store";
 import { acceptTake, matchGain, rateTake, takesOf, TIMINGS, activeTake, type Timing } from "@/lib/project/takes";
+import { api } from "@/lib/api";
 
 const voiceName = (s: string) => s.replaceAll("_", " ");
 
@@ -55,7 +56,7 @@ function Retake({ clip: c, a, project }: { clip: Clip; a: Performer; project: Pr
     try {
       const near = project.clips.filter((k) => k.kind === "dialogue").sort((l, r) => l.start - r.start);
       const i = near.findIndex((k) => k.id === c.id);
-      const res = await fetch("/api/studio/line", {
+      const res = await api("/api/studio/line", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ line: text, wish, language, before: near[i - 1]?.text ?? "", after: near[i + 1]?.text ?? "", character: { name: a.name, object: a.object, personality: a.personality, ...a.bible } }),
       });

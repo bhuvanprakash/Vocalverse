@@ -44,7 +44,7 @@ export function DirectorBar() {
         <Button onClick={mic.toggle} on={mic.state === "listening"} disabled={mic.state === "transcribing"} aria-label={mic.state === "listening" ? "Stop recording" : "Speak a direction"}>
           <Mic className="h-4 w-4" aria-hidden />
         </Button>
-        <Button tone="main" type="submit" disabled={directing || !text.trim()}>
+        <Button tone="main" type="submit" aria-label={directing ? "Directing…" : "Direct"} disabled={directing || !text.trim()}>
           <Send className="h-4 w-4" aria-hidden />
           <span className="hidden sm:inline">{directing ? "Directing…" : "Direct"}</span>
         </Button>

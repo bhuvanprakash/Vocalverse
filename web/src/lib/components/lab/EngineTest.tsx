@@ -98,7 +98,7 @@ export function EngineTest() {
           </div>
           {guess && !done && (
             <div role="group" aria-label="How real?" className="grid grid-cols-5 gap-1.5">
-              {STARS.map((label, i) => <button key={label} type="button" onClick={() => rate(i + 1)} className="rounded-lg bg-[#2A2F57] px-0.5 py-2.5 text-center text-xs max-sm:text-[10px] hover:bg-[#363c6e] focus-visible:outline-2 focus-visible:outline-[#FFCA58]"><b className="block font-display text-2xl">{i + 1}</b>{label}</button>)}
+              {STARS.map((label, i) => <button key={label} type="button" onClick={() => rate(i + 1)} className="rounded-lg bg-[#2A2F57] px-0.5 py-2.5 text-center text-xs max-sm:text-[11px] hover:bg-[#363c6e] focus-visible:outline-2 focus-visible:outline-[#FFCA58]"><b className="block font-display text-2xl">{i + 1}</b>{label}</button>)}
             </div>
           )}
           {done && (

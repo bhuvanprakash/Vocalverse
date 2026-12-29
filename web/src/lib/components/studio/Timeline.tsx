@@ -200,14 +200,14 @@ export function Timeline({ project }: { project: Project }) {
             }}
           >
             {Array.from({ length: Math.ceil(span / step) }, (_, i) => (
-              <span key={i} className="pointer-events-none absolute top-1 border-l border-[#FFF1D6]/30 pl-1 text-[10px] tabular-nums text-[#FFF1D6]/65" style={{ left: HEAD + i * step * zoom }}>{i * step}s</span>
+              <span key={i} className="pointer-events-none absolute top-1 border-l border-[#FFF1D6]/30 pl-1 text-[11px] tabular-nums text-[#FFF1D6]/65" style={{ left: HEAD + i * step * zoom }}>{i * step}s</span>
             ))}
             {project.loop && <span className="pointer-events-none absolute bottom-0 h-1.5 bg-[#54D6A5]" style={{ left: HEAD + project.loop.start * zoom, width: (project.loop.end - project.loop.start) * zoom }} />}
             {cues.map((r) => <span key={r.event.id} title={`${r.event.name}, ${r.why}`} className="pointer-events-none absolute bottom-0 h-2 w-2 -translate-x-1 rotate-45 bg-[#FFCA58]" style={{ left: HEAD + r.at! * zoom }} />)}
             {project.markers.map((m) => (
               <button
                 key={m.id} type="button" title={`${m.label}. Double-click or press Delete to remove.`} aria-label={`Go to ${m.label}`}
-                className="absolute top-0 h-6 w-2 -translate-x-1 bg-[#9B78FF]" style={{ left: HEAD + m.at * zoom }}
+                className="absolute top-0 h-6 w-2 -translate-x-1 bg-[#9B78FF] before:absolute before:inset-y-0 before:-inset-x-2" style={{ left: HEAD + m.at * zoom }}
                 onPointerDown={(e) => e.stopPropagation()} onClick={() => player.seek(m.at)}
                 onDoubleClick={() => studio.edit((p) => ({ ...p, markers: p.markers.filter((k) => k.id !== m.id) }))}
                 onKeyDown={(e) => { if (e.key === "Delete" || e.key === "Backspace") { e.stopPropagation(); studio.edit((p) => ({ ...p, markers: p.markers.filter((k) => k.id !== m.id) })); } }}
@@ -233,7 +233,7 @@ export function Timeline({ project }: { project: Project }) {
           </div>
           {project.performers.map((a, row) => (
             <div key={a.id} className={`absolute flex w-full border-b border-[#FFF1D6]/8 ${performerId === a.id ? "bg-[#FFF1D6]/7" : row % 2 ? "bg-[#FFF1D6]/[0.025]" : ""}`} style={{ top: TOP + row * ROW, height: ROW }}>
-              <button type="button" onClick={() => studio.select(a.id)} className={`sticky left-0 z-10 shrink-0 bg-[#1C2040] px-3 text-left text-xs font-bold outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#FFCA58] ${a.mute ? "text-[#FFF1D6]/40" : ""}`} style={{ width: HEAD }}>
+              <button type="button" onClick={() => studio.select(a.id)} className={`sticky left-0 z-10 shrink-0 bg-[#1C2040] px-3 text-left text-xs font-bold outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#FFCA58] ${a.mute ? "text-[#FFF1D6]/55" : ""}`} style={{ width: HEAD }}>
                 <span className="flex items-center gap-2"><span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: a.color, opacity: a.mute ? 0.35 : 1 }} aria-hidden /><span className="truncate">{a.name}</span></span>
                 <span data-level={a.id} aria-hidden className="mt-1.5 block h-[3px] overflow-hidden rounded-full bg-[#0E1020]"><span className="block h-full origin-left" style={{ background: a.color, transform: "scaleX(var(--level, 0))" }} /></span>
               </button>

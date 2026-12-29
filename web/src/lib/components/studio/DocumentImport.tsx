@@ -4,10 +4,29 @@ import React, { useEffect, useRef, useState } from "react";
 import { FileUp } from "lucide-react";
 import { GLASS, Heading, Steps } from "./Room";
 import { Button, Field, Select } from "@/lib/components/ui";
+import { api, UPLOAD_LIMIT } from "@/lib/api";
 import { DOCUMENT_LANGUAGES, fromPages, type DocumentState, type Paragraph, type Source } from "@/lib/project/source";
 
 const TYPES = ["application/pdf", "image/png", "image/jpeg"];
-const MAX = { files: 10, bytes: 20_000_000 };
+const MAX_FILES = 10;
+/** A phone photo is often bigger than the host accepts. Made smaller it still has far more detail than reading needs. */
+async function fit(file: File): Promise<File | null> {
+  if (file.size <= UPLOAD_LIMIT) return file;
+  if (!file.type.startsWith("image/")) return null;
+  const picture = await createImageBitmap(file).catch(() => null);
+  if (!picture) return null;
+  const canvas = document.createElement("canvas"), scale = Math.min(1, 3000 / Math.max(picture.width, picture.height));
+  canvas.width = Math.round(picture.width * scale); canvas.height = Math.round(picture.height * scale);
+  const g = canvas.getContext("2d")!;
+  // Paper, where a PNG is see-through.
+  g.fillStyle = "#fff"; g.fillRect(0, 0, canvas.width, canvas.height); g.drawImage(picture, 0, 0, canvas.width, canvas.height);
+  picture.close();
+  for (const quality of [0.9, 0.75]) {
+    const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/jpeg", quality));
+    if (blob && blob.size <= UPLOAD_LIMIT) return new File([blob], file.name, { type: "image/jpeg" });
+  }
+  return null;
+}
 /** The uploaded page beside its text. It lives in this tab only. */
 export interface Original { url: string; type: string; from: number; to: number; name: string }
 interface Item { file: File; url: string; attempt: string; paragraphs: Paragraph[] | null; pages: number; failed: number; job?: string }
@@ -17,7 +36,7 @@ export const wait = (ms: number, signal: AbortSignal) => new Promise<void>((ok, 
   signal.addEventListener("abort", () => { clearTimeout(t); no(new DOMException("Stopped", "AbortError")); }, { once: true });
 });
 export async function ask<T>(url: string, init: RequestInit): Promise<T> {
-  const res = await fetch(url, init);
+  const res = await api(url, init);
   const json = (await res.json().catch(() => ({}))) as T & { error?: string };
   if (!res.ok) throw new Error(json.error ?? "The server did not answer.");
   return json;
@@ -34,15 +53,16 @@ export function DocumentImport({ live, onSource, onBack }: { live: boolean; onSo
   const handed = useRef(false), urls = useRef<string[]>([]);
   useEffect(() => () => { stop.current?.abort(); if (!handed.current) urls.current.forEach((u) => URL.revokeObjectURL(u)); }, []);
 
-  const add = (files: Iterable<File>) => {
+  const add = async (files: Iterable<File>) => {
     const good: Item[] = [], bad: string[] = [];
-    for (const file of files) {
-      if (!TYPES.includes(file.type)) bad.push(`${file.name} is not a PDF, PNG or JPEG.`);
-      else if (file.size > MAX.bytes) bad.push(`${file.name} is over 20 MB.`);
-      else if (items.length + good.length >= MAX.files) bad.push(`Only ${MAX.files} files fit in one story.`);
+    for (const chosen of [...files]) {
+      const file = TYPES.includes(chosen.type) ? await fit(chosen) : null;
+      if (!TYPES.includes(chosen.type)) bad.push(`${chosen.name} is not a PDF, PNG or JPEG.`);
+      else if (!file) bad.push(`${chosen.name} is over 4.3 MB. Split it, or send photos of the pages.`);
+      else if (items.length + good.length >= MAX_FILES) bad.push(`Only ${MAX_FILES} files fit in one story.`);
       else { const url = URL.createObjectURL(file); urls.current.push(url); good.push({ file, url, attempt: crypto.randomUUID(), paragraphs: null, pages: 0, failed: 0 }); }
     }
-    setItems([...items, ...good]);
+    setItems((l) => [...l, ...good]);
     setError(bad.join(" "));
   };
   // A different setting is a different reading, so the last one must not be handed back.
@@ -132,7 +152,7 @@ export function DocumentImport({ live, onSource, onBack }: { live: boolean; onSo
                 <FileUp className="h-5 w-5" aria-hidden />{items.length ? "Add more pages" : "Choose files or photos"}
                 <input type="file" className="sr-only" multiple disabled={busy} accept={TYPES.join(",")} onChange={(e) => { add(e.target.files ?? []); e.target.value = ""; }} />
               </label>
-              <p className="mt-3 text-sm text-[#FFF1D6]/80">Or drop them here. PDF, PNG or JPEG, up to 20 pages and 20 MB in each file.</p>
+              <p className="mt-3 text-sm text-[#FFF1D6]/80">Or drop them here. PDF, PNG or JPEG, up to 20 pages and 4.3 MB in each file. Big photos are made smaller for you.</p>
             </div>
           </div>
         </div>

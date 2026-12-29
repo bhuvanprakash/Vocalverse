@@ -129,10 +129,10 @@ function Compare({ project, onClose }: { project: Project; onClose: () => void }
         <ol className="divide-y divide-[#FFF1D6]/10">
           {rows.map((r) => (
             <li key={(r.mine ?? r.theirs)!.id} className={`grid grid-cols-2 gap-3 py-2 ${r.same ? "opacity-55" : ""}`}>
-              <div>{line(project, r.mine) ?? <p className="text-xs text-[#FFF1D6]/50">Not in this version</p>}
+              <div>{line(project, r.mine) ?? <p className="text-xs text-[#FFF1D6]/70">Not in this version</p>}
                 {r.mine && review.has(r.mine.id) && <p className="text-xs text-[#FFCA58]">{review.get(r.mine.id)!.join("; ")} <Button tone="quiet" className="px-1" onClick={() => { player.pause(); studio.select(r.mine!.performerId, r.mine!.id); onClose(); }}>Open</Button></p>}</div>
               <div>
-                {line(other, r.theirs) ?? <p className="text-xs text-[#FFF1D6]/50">Not in {theirName}</p>}
+                {line(other, r.theirs) ?? <p className="text-xs text-[#FFF1D6]/70">Not in {theirName}</p>}
                 {!r.same && r.theirs && <Button tone="quiet" className="px-1 text-[#FFCA58]" onClick={() => studio.edit((p) => borrowClip(p, viewOf(p, other.variationId), r.theirs!.id))}>Use this performance here</Button>}
               </div>
             </li>

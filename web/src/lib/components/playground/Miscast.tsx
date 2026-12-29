@@ -13,6 +13,7 @@ import { download, fileName } from "@/lib/project/files";
 import { loadTake } from "@/lib/project/recorded";
 import { createProject, useStudio } from "@/lib/project/store";
 import { Wave } from "./Wave";
+import { api } from "@/lib/api";
 
 /** Each comes with a line written by hand, so it can be performed without asking a model to write. */
 const PAIRS: [object: string, as: string, line: string, emotion: Emotion, photo: string][] = [
@@ -76,7 +77,7 @@ export function Miscast() {
     }
   };
   const write = () => guard("writing", async () => {
-    const res = await fetch("/api/studio/line", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ object, personality, style, language, seconds }) });
+    const res = await api("/api/studio/line", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ object, personality, style, language, seconds }) });
     const json = (await res.json().catch(() => ({}))) as { text?: string; emotion?: Emotion; error?: string };
     if (!res.ok || !json.text) throw new Error(json.error ?? "Could not write a line.");
     setLine({ text: json.text, emotion: json.emotion ?? "neutral" });

@@ -58,7 +58,7 @@ export function Ratings() {
             {[1, 2, 3, 4, 5].map((n) => (
               <span key={n} className={`flex flex-wrap items-center sm:gap-0.5 border-l border-t border-[#FFF1D6]/10 pl-1.5 ${n > 3 ? "bg-[#54D6A5]/8" : ""}`}>
                 {s.list.filter((e) => e.rating === n).map((e) => (
-                  <button key={e.id} type="button" aria-label={`${s.name}: ${e.text} Rated ${n} of 5`} onPointerEnter={() => setAt(e)} onFocus={() => setAt(e)} className="grid h-7 w-5 place-items-center focus-visible:outline-2 focus-visible:outline-[#FFCA58]"><span className={`h-3 w-3 rounded-full bg-[#54D6A5] ${at?.id === e.id ? "ring-2 ring-[#FFF1D6]" : ""}`} /></button>
+                  <button key={e.id} type="button" aria-label={`${s.name}: ${e.text} Rated ${n} of 5`} onPointerEnter={() => setAt(e)} onFocus={() => setAt(e)} className="grid h-7 w-5 sm:w-6 place-items-center focus-visible:outline-2 focus-visible:outline-[#FFCA58]"><span className={`h-3 w-3 rounded-full bg-[#54D6A5] ${at?.id === e.id ? "ring-2 ring-[#FFF1D6]" : ""}`} /></button>
                 ))}
               </span>
             ))}

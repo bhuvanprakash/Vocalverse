@@ -6,6 +6,7 @@ import type { integrations } from "@/lib/server/registry";
 import { PRODUCT_ICON } from "./glyphs";
 import { GLASS } from "@/lib/components/studio/Room";
 import { Front } from "./Front";
+import { api } from "@/lib/api";
 
 type Answer = ReturnType<typeof integrations>;
 type Product = Answer["products"][number];
@@ -31,7 +32,7 @@ const when = (at: string) => new Date(at).toLocaleTimeString([], { hour: "2-digi
 export function Products() {
   const [got, setGot] = useState<Answer | null>(null);
   const [error, setError] = useState("");
-  useEffect(() => { fetch("/api/integrations").then((r) => r.json()).then(setGot, () => setError("The server did not answer.")); }, []);
+  useEffect(() => { api("/api/integrations").then((r) => r.json()).then(setGot, () => setError("The server did not answer.")); }, []);
   if (error) return <p role="alert" className="text-sm text-[#FF8B92]">{error}</p>;
   if (!got) return <p className="text-sm text-[#FFF1D6]/70">Asking the server…</p>;
   const works = got.products.filter((p) => p.module && (p.state === "verified" || p.state === "checked")).length;
