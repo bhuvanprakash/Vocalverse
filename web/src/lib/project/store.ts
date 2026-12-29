@@ -16,6 +16,7 @@ import { describeChange, isDestructive, Unclear } from "./timeline";
 import { assetsInUse } from "./uses";
 import { addVariation, openVariation, REALITIES, type Reality } from "./variations";
 import type { VoiceSettings } from "@/lib/types";
+import { api } from "@/lib/api";
 
 export interface Task {
   state: "queued" | "working" | "failed";
@@ -92,7 +93,7 @@ export const studio = {
   },
 
   async checkLive(): Promise<void> {
-    const info = (await fetch("/api/speech").then((r) => r.json()).catch(() => null)) as { live?: boolean; model?: string; models?: string[] } | null;
+    const info = (await api("/api/speech").then((r) => r.json()).catch(() => null)) as { live?: boolean; model?: string; models?: string[] } | null;
     if (info?.model) setVoiceFamily(info.model);
     set({ live: Boolean(info?.live), models: info?.models ?? [] });
   },
@@ -320,7 +321,7 @@ export const studio = {
     const texts: string[] = [];
     // The route takes 30 lines at a time.
     for (let i = 0; i < todo.length; i += 30) {
-      const res = await fetch("/api/translate", {
+      const res = await api("/api/translate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ texts: todo.slice(i, i + 30).map((c) => c.original?.text ?? c.text), target }),
@@ -373,7 +374,7 @@ export const studio = {
         };
         type Reply = { json: { error?: string; actions?: unknown[] } | null; ok: boolean };
         const ask = async (rejected?: { actions: unknown[]; reason: string }): Promise<Reply> => {
-          const res = await fetch("/api/studio/direct", {
+          const res = await api("/api/studio/direct", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ command, revision: start.revision, scene, ...(rejected ? { rejected } : {}) }),

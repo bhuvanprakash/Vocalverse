@@ -1,6 +1,7 @@
 import { matchLocalCommand, validateDirectorPatch } from "@/lib/director/plan";
 import { readSceneCommand, type SceneState } from "@/lib/director/scene";
 import type { ActorState, DirectorPatch, Genre } from "@/lib/types";
+import { api } from "@/lib/api";
 
 /**
  * What the words say about the scene is read here, at once and for nothing. Whatever is left (moods, performers, things nobody has
@@ -21,7 +22,7 @@ export async function requestDirection(
   const local = (): DirectorPatch => matchLocalCommand(read.rest, revision + 1, genre, mix);
   const both = (patch: DirectorPatch): DirectorPatch => ({ ...patch, scene: [...read.ops, ...(patch.scene ?? [])] });
   try {
-    const res = await fetch("/api/direct", {
+    const res = await api("/api/direct", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ command: read.rest, revision, genre, mix, scene: { things: scene.guests.map((g) => `${g.count} ${g.name}`), place: scene.place ?? "station", sky: scene.sky ?? "night", weather: scene.weather } }),

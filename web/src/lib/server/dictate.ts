@@ -1,9 +1,10 @@
 import { z } from "zod";
 import type { DictationState } from "../project/source";
+import { UPLOAD_LIMIT } from "../api";
 import { LANGUAGES } from "./schemas";
 import { sarvam, SarvamError } from "./sarvam";
 
-export const MAX_RECORDING = 25_000_000;
+export const MAX_RECORDING = UPLOAD_LIMIT;
 const PRODUCT = "Dictate";
 /** One request takes 30 seconds or 10 MB. Anything longer is a job. */
 const CLIP = { seconds: 28, bytes: 9_500_000 };
@@ -27,7 +28,7 @@ export function isSound(b: Uint8Array): boolean {
 export async function startDictation(form: FormData, signal: AbortSignal): Promise<{ job: string } | DictationState> {
   const audio = form.get("audio");
   if (!(audio instanceof Blob) || !audio.size) throw new SarvamError("There is no recording to send.", 400);
-  if (audio.size > MAX_RECORDING) throw new SarvamError("That recording is over 25 MB.", 413);
+  if (audio.size > MAX_RECORDING) throw new SarvamError("That recording is over 4.3 MB.", 413);
   if (!isSound(new Uint8Array(await audio.slice(0, 16).arrayBuffer()))) throw new SarvamError("That file is not a sound recording this app knows.", 415);
   const seconds = Number(form.get("seconds")) || Infinity;
   const language = z.enum(["auto", ...LANGUAGES]).catch("auto").parse(form.get("language"));

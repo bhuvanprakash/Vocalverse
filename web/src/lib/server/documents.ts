@@ -1,8 +1,9 @@
 import { z } from "zod";
 import { DOCUMENT_LANGUAGES, type DocumentPage, type DocumentState } from "../project/source";
+import { UPLOAD_LIMIT } from "../api";
 import { sarvam, SarvamError } from "./sarvam";
 
-export const MAX_DOCUMENT = 20_000_000;
+export const MAX_DOCUMENT = UPLOAD_LIMIT;
 const PRODUCT = "Document AI";
 
 /** What a file really is, from its first bytes. The name and the declared type prove nothing. */
@@ -18,7 +19,7 @@ export function kindOf(bytes: Uint8Array): { type: string; ext: string } | null 
 export async function startDocument(form: FormData, signal: AbortSignal): Promise<{ job: string }> {
   const file = form.get("file");
   if (!(file instanceof Blob) || !file.size) throw new SarvamError("Choose a PDF, PNG or JPEG first.", 400);
-  if (file.size > MAX_DOCUMENT) throw new SarvamError("That file is over 20 MB.", 413);
+  if (file.size > MAX_DOCUMENT) throw new SarvamError("That file is over 4.3 MB.", 413);
   const bytes = new Uint8Array(await file.arrayBuffer());
   const kind = kindOf(bytes);
   if (!kind) throw new SarvamError("That file is not a PDF, PNG or JPEG inside, whatever its name says.", 415);

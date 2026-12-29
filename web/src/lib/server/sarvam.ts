@@ -67,7 +67,8 @@ export async function sarvam<T>(
     }
     if (res.ok) {
       health[product] = { ok: new Date().toISOString() };
-      return (res.status === 204 ? null : await res.json()) as T;
+      if (res.status === 204) return null as T;
+      return (await res.json().catch(() => { throw new SarvamError(`${product} sent an answer that was cut off. Try again.`, 502); })) as T;
     }
     if (attempt < retries && (res.status === 429 || res.status >= 500)) {
       onRetry?.();

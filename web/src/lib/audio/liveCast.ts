@@ -2,6 +2,7 @@ import auditions from "@content/auditions.json";
 import { ACTOR_IDS, type ActorId } from "@/lib/types";
 import { vocalEngine } from "@/lib/audio/engine";
 import { isRegular, PLATFORM_ZERO, SHOW_TAKES, transport, useShowStore } from "@/lib/store/show";
+import { api } from "@/lib/api";
 
 interface AuditionRow {
   id: string;
@@ -57,7 +58,7 @@ class HttpError extends Error {
 }
 
 async function speak(line: Line): Promise<void> {
-  const res = await fetch("/api/speech", {
+  const res = await api("/api/speech", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ text: line.text, actor: line.actor, language: languageFor(line.text), pace: line.pace }),
@@ -79,7 +80,7 @@ async function loadMissing(lines: Line[]): Promise<string[]> {
         await speak(line);
         if (line.take) vocalEngine.setTake(line.actor, line.key);
       } catch (err) {
-        errors.push(`${line.key}: ${err instanceof Error ? err.message : "failed"}`);
+        errors.push(err instanceof Error ? err.message : "A voice could not be made.");
         if (err instanceof HttpError && [401, 402, 403, 503].includes(err.status)) queue.length = 0;
       }
     }

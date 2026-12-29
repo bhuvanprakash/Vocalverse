@@ -4,6 +4,7 @@ import type { VoiceSettings } from "@/lib/types";
 import { db } from "./db";
 import { fromBase64 } from "./files";
 import { newId, type Asset } from "./schema";
+import { api } from "@/lib/api";
 
 const buffers = new Map<string, AudioBuffer>();
 const peakCache = new Map<string, Float32Array>();
@@ -89,7 +90,7 @@ export async function requestSpeech(
   body: { text: string; language: string; voice: VoiceSettings; model?: string; trial?: number },
   signal?: AbortSignal
 ): Promise<Spoken> {
-  const res = await fetch("/api/speech", {
+  const res = await api("/api/speech", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),

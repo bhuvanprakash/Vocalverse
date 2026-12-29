@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
-import { allowRequest } from "@/lib/server/cache";
+import { UPLOAD_LIMIT } from "@/lib/api";
+import { isSound } from "@/lib/server/dictate";
+import { uploadRoute } from "@/lib/server/http";
 import { SarvamError } from "@/lib/server/sarvam";
 import { transcribeWithSaaras } from "@/lib/server/saaras";
 
@@ -17,25 +19,10 @@ export async function GET() {
   });
 }
 
-export async function POST(request: Request) {
-  const ip = request.headers.get("x-forwarded-for") ?? "local";
-  if (!allowRequest(`stt:${ip}`, 10, 60_000)) {
-    return NextResponse.json({ error: "Rate limit exceeded." }, { status: 429 });
-  }
-  const contentType = request.headers.get("content-type") ?? "";
-  if (contentType.includes("multipart/form-data")) {
-    const form = await request.formData();
-    const audio = form.get("audio");
-    if (!(audio instanceof Blob)) {
-      return NextResponse.json({ error: "Missing audio blob." }, { status: 400 });
-    }
-    if (audio.size > 5_000_000) return NextResponse.json({ error: "Recording too long." }, { status: 413 });
-    try {
-      return NextResponse.json({ transcript: await transcribeWithSaaras(audio) });
-    } catch (err) {
-      const status = err instanceof SarvamError ? err.status : 500;
-      return NextResponse.json({ error: err instanceof SarvamError ? err.message : "Transcription failed." }, { status });
-    }
-  }
-  return NextResponse.json({ error: "Unsupported request." }, { status: 400 });
-}
+/** A spoken direction, 25 seconds at most. */
+export const POST = uploadRoute("stt", 10, UPLOAD_LIMIT, async (form) => {
+  const audio = form.get("audio");
+  if (!(audio instanceof Blob) || !audio.size) throw new SarvamError("There is no recording to send.", 400);
+  if (!isSound(new Uint8Array(await audio.slice(0, 16).arrayBuffer()))) throw new SarvamError("That is not a sound recording this app knows.", 415);
+  return { transcript: await transcribeWithSaaras(audio) };
+});

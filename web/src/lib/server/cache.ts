@@ -28,6 +28,8 @@ const rateBuckets = new Map<string, number[]>();
 
 export function allowRequest(key: string, limit = 15, windowMs = 60_000): boolean {
   const now = Date.now();
+  // Visitors who have gone quiet are forgotten, or this would grow for as long as the server runs.
+  if (rateBuckets.size > 2000) for (const [k, seen] of rateBuckets) if (now - seen[seen.length - 1] >= windowMs) rateBuckets.delete(k);
   const list = (rateBuckets.get(key) ?? []).filter((ts) => now - ts < windowMs);
   if (list.length >= limit) {
     rateBuckets.set(key, list);
