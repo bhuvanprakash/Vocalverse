@@ -6,7 +6,7 @@
 
 **Bring a story in an Indian language. Sarvam casts it, voices it, and hands you a stage to direct.**
 
-[Open the live site](https://vocalverse-iota.vercel.app) · [Studio](https://vocalverse-iota.vercel.app/studio) · [Lab](https://vocalverse-iota.vercel.app/lab) · [Demo script](docs/demo.md)
+[Open the live site](https://vocalverse-iota.vercel.app) · [Watch the demo](docs/demo.mp4) · [Studio](https://vocalverse-iota.vercel.app/studio) · [Lab](https://vocalverse-iota.vercel.app/lab) · [Demo script](docs/demo.md)
 
 Sarvam Year-End Hackathon, Beta Testers track
 
@@ -15,6 +15,18 @@ Sarvam Year-End Hackathon, Beta Testers track
 Upload a page, tell a story aloud, or describe a world in one sentence. VOCALVERSE turns it into a cast, a script, a 3D set and a timeline you can edit, then exports the sound and the video.
 
 There is no sound library. The train, the rain and the pigeon in the opening show are all played by Bulbul voices.
+
+## Watch it: 15 seconds
+
+<div align="center">
+<a href="docs/demo.mp4"><img src="docs/shots/demo.webp" alt="Screen recording of the Studio: a new Hindi line is typed for the train, voiced again and played back on the 3D station" width="100%" /></a>
+
+**[Play it with sound](docs/demo.mp4)**
+</div>
+
+The train gets a new line in Hindi. Bulbul performs it, the clip grows to fit on the timeline, and the camera goes to the engine as it speaks. Then the clip is slowed down and played again.
+
+## The idea
 
 | Before the reveal | After the reveal |
 | --- | --- |
@@ -25,9 +37,9 @@ There is no sound library. The train, the rain and the pigeon in the opening sho
 
 No account and no install. Headphones help.
 
-1. **Watch.** Open the [live site](https://vocalverse-iota.vercel.app) and press **Enter Platform Zero**. A train goes on strike. This one-minute show uses saved recordings, so it plays even if the voice service is busy.
-2. **Reveal.** Press **Reveal the cast**.
-3. **Turn a voice into a train.** Press the gold button and listen. The person goes back inside the engine as "छुक छुक" becomes steam. Try **Storm**, where three people turn into a train leaving in the rain. Then press **Use my voice** and become the train yourself.
+1. **Drag a person into a train.** Open the [live site](https://vocalverse-iota.vercel.app), scroll down once and move the slider. Rain, thunder, a horse and four more sounds are beside it.
+2. **Watch.** Go back up and press **Enter Platform Zero**. A train goes on strike. This one-minute show uses saved recordings, so it plays even if the voice service is busy.
+3. **Reveal.** Press **Reveal the cast**, then the gold button: the person goes back inside the engine as "छुक छुक" becomes steam. Try **Storm**, where three people turn into a train leaving in the rain. Press **Use my voice** to become the train yourself.
 4. **Direct.** Type `make it horror but keep the train cheerful`. Everyone changes except the train. Then try `add 10 butterflies`, `put a tiger on the train` or `take us to the moon`.
 5. **Make your own.** Open the [Studio](https://vocalverse-iota.vercel.app/studio), choose **Describe a world**, and write one sentence. You read the script before any voice is made.
 6. **Test the voices.** Open the [Lab](https://vocalverse-iota.vercel.app/lab) and try **Voice DNA** or the **Blind challenge**.
@@ -87,9 +99,14 @@ One listener judged 60 recordings from `bulbul:v4-flash`. That is enough to choo
 
 Bulbul is a strong actor and a weak sound effect: it tends to say the word instead of becoming the object. Our requests to Sarvam are an emotion setting, a way to ask for a sound rather than a word, and a seed for repeating a good take. Details are in the [beta feedback](docs/beta-feedback.md).
 
-![The Voice DNA tab compares three Bulbul voices by waveform, pitch, speed and pauses](docs/shots/voice-dna.jpg)
+| Every recording, kept or rejected | Voices compared by measurement |
+| --- | --- |
+| ![The Lab's Findings tab: 87% of spoken lines kept, 22% of imitated sounds kept, one square for each recording](docs/shots/findings.jpg) | ![The Voice DNA tab compares three Bulbul voices by waveform and pitch](docs/shots/voice-dna.jpg) |
+| **Findings.** Each square is one real recording. Press a green one with an arrow to hear it. | **Voice DNA.** Pitch and pauses come from the audio. Opinions come only from you. |
 
 ## What is new about it
+
+![A person halfway through turning into a red steam engine, above a slider that runs from Person to Train](docs/shots/turn.jpg)
 
 - **The voice is the whole soundtrack.** Most tools add a voice to a scene. Here the scene is made of voices.
 - **A voice becomes the thing it names.** Our own engine cuts one recorded voice into steam, wheels and a whistle, or into thousands of raindrops. It can also make thunder, wind, the sea, a horse, a heartbeat and a pressure cooker. One slider goes from the person to the object. It works on your own voice too: the recording stays on the page and is never sent anywhere. In the Studio, any line can turn into its real sound and goes into the exported audio. It adds no sound files, noise generators or oscillators, and a test proves it: give it silence and it returns silence.
@@ -110,6 +127,8 @@ Bulbul is a strong actor and a weak sound effect: it tends to say the word inste
 | **Export** | WAV or a small AAC file at online, podcast or broadcast loudness, separate voices, subtitles, or a video reel up to Full HD. The Playground tools export seamless loops and separate voices too, and a voice turning into a sound can be saved as a video to post |
 
 There is also a [Playground](https://vocalverse-iota.vercel.app/playground) with the voice-to-sound slider and a drum machine made only of spoken words. Projects are saved in your browser.
+
+![The Beat Machine: five spoken Hindi words arranged as a drum pattern](docs/shots/beats.jpg)
 
 ## Run it yourself
 
